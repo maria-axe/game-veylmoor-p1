@@ -1,8 +1,8 @@
-import type RAPIER from '@dimforge/rapier3d-compat';
+import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Input } from '../input/input';
 import type { Carol } from '../player/carol';
-import { type Interactable, pickTarget } from './interaction';
+import { type Interactable, pickTarget, type Sees } from './interaction';
 import { isTouchDevice } from './settings';
 
 /** What the loop needs from the world. */
@@ -29,14 +29,29 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
   // on phones the shadows are redrawn every other frame
   renderer.shadowMap.autoUpdate = !touch;
   let frame = 0;
+  let target: Interactable | undefined;
+  const view = new THREE.Vector3();
+  const sees: Sees = (from, to) => {
+    const eye = from.clone().setY(from.y + 0.6);
+    const direction = to.clone().sub(eye);
+    // every spot is just in front of its surface, so there is next to no slack
+    const length = Math.max(0, direction.length() - 0.03);
+    const ray = new RAPIER.Ray(eye, direction.normalize());
+    return !world.castRay(ray, length, false, undefined, undefined, undefined, undefined, (other) => level.walls.has(other.handle));
+  };
 
   return (dt: number) => {
     carol.update(dt, input);
     world.timestep = dt;
     world.step();
 
-    const target = pickTarget(level.interactables, carol.position, carol.facing);
-    if (input.takeInteract()) target?.use();
+    // the camera of the last frame is what the player is looking at
+    camera.getWorldDirection(view).setY(0).normalize();
+    target = pickTarget(level.interactables, carol.position, view, target, sees);
+    if (input.takeInteract() && target) {
+      carol.faceTowards(target.position);
+      target.use();
+    }
     // read after using it, so the text changes at once
     const action = target?.prompt() ?? null;
     showPrompt(action);

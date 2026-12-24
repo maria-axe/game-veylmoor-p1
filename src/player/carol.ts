@@ -27,6 +27,7 @@ export class Carol {
   private velocity = new THREE.Vector3();
   private frame = 1 / 60;
   private isAirborne = false;
+  private lookAt: number | null = null;
 
   constructor(scene: THREE.Scene, private world: RAPIER.World) {
     scene.add(this.model);
@@ -53,9 +54,9 @@ export class Carol {
     return this.model.position;
   }
 
-  /** Which way she is facing. */
-  get facing() {
-    return new THREE.Vector3(0, 0, -1).applyQuaternion(this.model.quaternion);
+  /** Turns to what she is using, over the next frames. */
+  faceTowards(point: THREE.Vector3) {
+    this.lookAt = Math.atan2(this.model.position.x - point.x, this.model.position.z - point.z);
   }
 
   /** The elevator takes her to another area, along z. */
@@ -81,7 +82,10 @@ export class Carol {
     // going back she keeps looking ahead and steps backwards
     const isBacking = move.y < -0.3;
     const facing = isBacking ? -1 : 1;
-    if (step.lengthSq() > 0) this.turnTowards(Math.atan2(-step.x * facing, -step.z * facing), dt);
+    if (step.lengthSq() > 0) {
+      this.lookAt = null;
+      this.turnTowards(Math.atan2(-step.x * facing, -step.z * facing), dt);
+    } else if (this.lookAt !== null) this.turnTowards(this.lookAt, dt);
     step.copy(this.velocity).multiplyScalar(dt);
     this.holdBack(step, isRunning);
 

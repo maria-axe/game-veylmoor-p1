@@ -106,7 +106,7 @@ export class Elevator extends Location {
 
   private callButton(z: number): Interactable {
     return {
-      position: new THREE.Vector3(9.98, 1.15, z + 0.6),
+      position: new THREE.Vector3(9.97, 1.15, z + 0.84),
       prompt: () => (this.isOpen || this.travel || this.isInside() ? null : 'Chamar o elevador'),
       use: () => {
         playDing();

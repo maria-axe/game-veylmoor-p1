@@ -41,13 +41,23 @@ export class FrontDoor implements Interactable {
     if (!isHome) this.door.slam();
   }
 
+  /** Both faces of the doorway and, when open, also the leaf, which swung into the corridor. */
+  points() {
+    const doorway = [-12.18, -12.26].map((z) => new THREE.Vector3(3.2, 1.1, z));
+    if (!this.door.isOpen) return doorway;
+    return [...doorway, this.door.hinge.localToWorld(new THREE.Vector3(-0.6, 1.1, 0))];
+  }
+
   prompt() {
-    return !this.isHome ? null : this.door.isOpen ? 'Fechar a porta' : 'Abrir a porta';
+    if (!this.isHome || (this.door.isOpen && this.isInDoorway())) return null;
+    return this.door.isOpen ? 'Fechar a porta' : 'Abrir a porta';
+  }
+
+  private isInDoorway() {
+    return Math.abs(this.viewer.z + 12.3) < 0.5 && Math.abs(this.viewer.x - 3.2) < 0.7;
   }
 
   use() {
-    // does not close on top of her
-    if (this.door.isOpen && Math.abs(this.viewer.z + 12.3) < 0.75 && Math.abs(this.viewer.x - 3.2) < 0.8) return;
     this.door.setOpen(!this.door.isOpen);
   }
 

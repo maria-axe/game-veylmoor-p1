@@ -50,7 +50,7 @@ export class Bedroom extends Location {
 
   override update(dt: number, viewer: THREE.Vector3) {
     this.mirror.visible = this.mirror.position.distanceToSquared(viewer) < 14;
-    this.door.update(dt);
+    this.door.update(dt, viewer);
   }
 
   private buildShell() {

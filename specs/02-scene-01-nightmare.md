@@ -14,7 +14,7 @@ Target length: 4 to 6 minutes. Third person. She does not understand the nightma
 | ID | Requirement | Acceptance |
 |---|---|---|
 | R1 | Walk and look in third person | Keyboard, mouse and touch; Carol and camera do not pass through walls |
-| R2 | Interact | A prompt with the action appears near lamp, door, glass and tap, when facing them |
+| R2 | Interact | A prompt with the action appears near lamp, door, glass and tap, when the camera looks at them; never through a wall; doors open and close |
 | R3 | Nightmare | The door opens by itself; no going back; on the threshold, cut to the bedroom |
 | R4 | Waking up | Starts dark, with heavy breathing; the lamp lights when used |
 | R5 | Water | Take, fill and drink, in this order |
