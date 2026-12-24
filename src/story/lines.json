@@ -1,0 +1,4 @@
+{
+  "call": { "speaker": "Voz", "audio": "audio/chamado.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
+  "someone": { "speaker": "Carol", "audio": "audio/fala_alguem.wav", "en": "Hello?... Is someone there?", "pt": "Tem alguém aí?", "seconds": 2.4 }
+}

@@ -1,0 +1,8 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: Georgia, serif; touch-action: none; user-select: none; }
+canvas { display: block; }
+#hud { position: fixed; inset: 0; pointer-events: none; color: #eee; }
+#subtitle { position: absolute; left: 5%; right: 5%; bottom: 8%; text-align: center; font-size: clamp(16px, 3vw, 24px); text-shadow: 0 0 6px #000, 0 0 2px #000; }
+#interact { position: absolute; right: 6%; bottom: 20%; pointer-events: auto; padding: 14px 20px; }
+button { font: inherit; color: #eee; background: #1a1414dd; border: 1px solid #766; border-radius: 8px; }
+#start { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 16px 48px; font-size: 24px; }
+[hidden] { display: none !important; }
