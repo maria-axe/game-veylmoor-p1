@@ -8,5 +8,8 @@
     npm run dev              # on the PC: http://localhost:5173
     npm run dev -- --host    # on Android, same Wi-Fi network: use the "Network" address
 
+The city seen from the building is "Baltimore Inner Harbor Skyline Night Panorama" by Joe Ravi, on
+Wikimedia Commons (CC BY-SA 3.0), resized; `public/textures/city.jpg` keeps that license.
+
 PC: WASD to move, Shift to run, Space to jump, mouse to look, E to interact, F3 for performance.
 Phone: the left half of the screen walks, the right half looks, buttons to jump and interact.
