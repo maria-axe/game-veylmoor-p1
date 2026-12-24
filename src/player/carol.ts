@@ -12,7 +12,7 @@ const GRAVITY = 9.81;
 
 type Pose = 'idle' | 'walk' | 'run' | 'jump';
 const HALF = 0.5;
-const RADIUS = 0.3;
+const RADIUS = 0.23; // estreita o bastante para passar entre os móveis
 /** Altura do centro do corpo quando ela está no chão. */
 const REST = HALF + RADIUS + 0.02;
 
@@ -79,6 +79,8 @@ export class Carol {
   private pose: Pose = 'idle';
   private fall = 0; // velocidade vertical
   private velocity = new THREE.Vector3();
+  private reach = 1.6; // distância atual da câmera
+  private frame = 1 / 60;
   private airborne = false;
   readonly ready: Promise<void>;
 
@@ -132,7 +134,17 @@ export class Carol {
     return this.model.position;
   }
 
+  /** O elevador a leva para outra área, em z. */
+  shift(dz: number) {
+    const p = this.body.translation();
+    const next = { x: p.x, y: p.y, z: p.z + dz };
+    this.body.setTranslation(next, true);
+    this.body.setNextKinematicTranslation(next);
+    this.model.position.z = next.z;
+  }
+
   update(dt: number, input: Input) {
+    this.frame = dt;
     const look = input.takeLook();
     this.yaw -= look.x * 0.0025;
     this.pitch = THREE.MathUtils.clamp(this.pitch - look.y * 0.0025, -0.6, 0.22);
@@ -149,6 +161,7 @@ export class Carol {
       this.model.rotation.y += turn * (1 - Math.exp(-12 * dt));
     }
     step.copy(this.velocity).multiplyScalar(dt);
+    this.holdBack(step, running);
 
     if (input.takeJump() && !this.airborne) {
       this.airborne = true;
@@ -173,6 +186,40 @@ export class Carol {
     this.mixer?.update(dt);
   }
 
+  /**
+   * O corpo desenhado vai além da cápsula, principalmente correndo. Antes de andar, olha
+   * à frente e para mais cedo de cara com um obstáculo, sem ficar mais larga dos lados.
+   */
+  private holdBack(step: THREE.Vector3, running: boolean) {
+    const length = Math.hypot(step.x, step.z);
+    if (length < 1e-5) return;
+    const direction = { x: step.x / length, y: 0, z: step.z / length };
+    const thin = 0.12;
+    const front = running ? 0.56 : 0.38; // do centro até onde chegam pés e cabeça
+    // três sondas lado a lado: só conta obstáculo largo, de frente. Quina de porta, pé de
+    // cadeira ou parede em ângulo ficam com a cápsula, que desliza sem agarrar.
+    const centre = this.body.translation();
+    const probe = (side: number) =>
+      this.world.castShape(
+        { x: centre.x - direction.z * side, y: centre.y, z: centre.z + direction.x * side },
+        { x: 0, y: 0, z: 0, w: 1 }, direction, new RAPIER.Capsule(0.5, thin),
+        0, front - thin + length, true, undefined, undefined, this.collider,
+      );
+    const hit = probe(0);
+    if (!hit || !probe(-0.2) || !probe(0.2)) return;
+    const normal = new THREE.Vector3(hit.normal1.x, 0, hit.normal1.z).normalize();
+    let facing = normal.x * direction.x + normal.z * direction.z;
+    if (facing > 0) {
+      normal.negate();
+      facing = -facing;
+    }
+    if (facing > -0.8) return;
+    // tira só a parte do passo que vai contra o obstáculo: de lado ela continua deslizando
+    const into = -(step.x * normal.x + step.z * normal.z);
+    const allowed = Math.max(0, hit.time_of_impact - (front - thin)) * -facing;
+    if (into > allowed) step.addScaledVector(normal, into - allowed);
+  }
+
   private setPose(pose: Pose) {
     if (pose === this.pose || !this.actions) return;
     const from = this.actions[this.pose];
@@ -186,17 +233,27 @@ export class Carol {
     from.crossFadeTo(to, pose === 'jump' ? 0.1 : 0.25, false);
   }
 
-  /** A câmera se aproxima quando há parede atrás. */
+  /**
+   * Câmera sobre o ombro. Primeiro vai da cabeça para o lado, depois para trás: assim ela
+   * não passa pelo batente das portas. Encosta na hora quando há parede e se afasta devagar.
+   */
   placeCamera(camera: THREE.PerspectiveCamera, walls: Set<number>) {
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     const head = this.position.clone().add(new THREE.Vector3(0, 0.6, 0));
-    const offset = new THREE.Vector3(0.4, 0.25, 1.7).applyQuaternion(camera.quaternion);
-    const distance = offset.length();
-    const direction = offset.normalize();
-    const hit = this.world.castShape(head, { x: 0, y: 0, z: 0, w: 1 }, direction, new RAPIER.Ball(0.15), 0, distance, true, undefined, undefined, undefined, undefined, (other) => walls.has(other.handle));
-    const reach = hit ? hit.time_of_impact : distance;
-    camera.position.copy(head).addScaledVector(direction, reach);
-    camera.position.y = Math.min(camera.position.y, 2.55); // abaixo do teto
-    this.model.visible = reach > 0.45; // encostada na parede, o boneco taparia a tela
+    const ball = new RAPIER.Ball(0.2);
+    const free = (from: THREE.Vector3, direction: THREE.Vector3, distance: number) => {
+      const hit = this.world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, direction, ball, 0, distance, true, undefined, undefined, undefined, undefined, (other) => walls.has(other.handle));
+      return hit ? hit.time_of_impact : distance;
+    };
+    const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.yaw);
+    const shoulder = head.clone().addScaledVector(right, free(head, right, 0.35));
+    const back = new THREE.Vector3(0, 0.25, 1.6).applyQuaternion(camera.quaternion);
+    const distance = back.length();
+    const direction = back.normalize();
+    const room = free(shoulder, direction, distance);
+    this.reach = room < this.reach ? room : THREE.MathUtils.damp(this.reach, room, 4, this.frame);
+    camera.position.copy(shoulder).addScaledVector(direction, this.reach);
+    camera.position.y = Math.min(camera.position.y, 2.5); // abaixo do teto
+    this.model.visible = this.reach > 0.45; // encostada na parede, o boneco taparia a tela
   }
 }

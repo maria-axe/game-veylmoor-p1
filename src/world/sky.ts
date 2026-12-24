@@ -13,6 +13,7 @@ const vertexShader = /* glsl */ `
 // até um plano distante, então a vista muda quando a câmera se mexe.
 const fragmentShader = /* glsl */ `
   uniform float time;
+  uniform float shift; // quanto esta janela está deslocada da do quarto
   uniform sampler2D surface;
   varying vec3 vWorld;
 
@@ -39,7 +40,7 @@ const fragmentShader = /* glsl */ `
   vec2 look(float depth) {
     vec3 ray = vWorld - cameraPosition;
     float t = (vWorld.x + depth - cameraPosition.x) / ray.x;
-    return (cameraPosition + ray * t).zy;
+    return (cameraPosition + ray * t).zy - vec2(shift, 0.0);
   }
 
   /** Uma camada de estrelas: uma por célula, cada uma piscando no seu ritmo. */
@@ -141,12 +142,12 @@ const fragmentShader = /* glsl */ `
 `;
 
 /** Vista animada da janela. */
-export function buildSky(scene: THREE.Scene) {
+export function buildSky(scene: THREE.Scene, at: { x: number; y: number; z: number }) {
   const surface = new THREE.TextureLoader().load('textures/moon.jpg');
   surface.colorSpace = THREE.SRGBColorSpace;
-  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { time: { value: 0 }, surface: { value: surface } } });
+  const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { time: { value: 0 }, surface: { value: surface }, shift: { value: at.z - 1.2 } } });
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.2), material);
-  sky.position.set(2.595, 1.6, 1.2);
+  sky.position.set(at.x, at.y, at.z);
   sky.rotation.y = -Math.PI / 2;
   sky.onBeforeRender = () => (material.uniforms.time.value = performance.now() / 1000);
   scene.add(sky);

@@ -6,7 +6,7 @@ Duração alvo: 4 a 6 minutos. Terceira pessoa. Ela não entende o pesadelo a pr
 1. **Pesadelo:** diante de uma cabana estranha, a porta se abre; ela caminha até lá.
 2. **Despertar:** acorda no quarto escuro, senta na cama, fala e acende o abajur.
 3. **Cozinha:** pega o copo, enche e bebe.
-4. **A voz:** a porta dos fundos se abre sozinha e uma voz sussurra lá de fora.
+4. **A voz:** a porta de entrada, na sala, se abre sozinha e uma voz sussurra lá de fora.
 5. **As mãos:** duas mãos secas, de garras negras, tentam agarrá-la; ela grita e acorda de novo.
 6. **O copo:** com o abajur aceso, há um copo pela metade na mesa de cabeceira.
 
@@ -27,3 +27,5 @@ Prédio e elevador, moto, rua, estrada, posto e cabana, como no `game-veylmoor`.
 ## Atenção com assets do projeto antigo
 - A moto de lá tem origem duvidosa e não deve ser reutilizada.
 - O grito (Pixabay) não pode ser distribuído como arquivo solto, o que um jogo web faz. Trocar.
+
+Obs. (2026-12-24): a voz não toca no apartamento por enquanto; ela fica para a cena do sonho, a montar depois.

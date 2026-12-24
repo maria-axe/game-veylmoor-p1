@@ -10,8 +10,21 @@
 <body>
   <div id="hud">
     <div id="subtitle"></div>
-    <button id="interact" hidden>Abrir (E)</button>
+    <button id="interact" aria-label="Interagir" hidden>✋</button>
     <button id="jump" hidden>Pular</button>
+  </div>
+  <div id="floors" class="panel" hidden>
+    <p>Andar</p>
+    <div id="floor-buttons"></div>
+    <button id="close-floors">Fechar</button>
+  </div>
+  <div id="loading" hidden role="status">
+    <p id="loading-title">Carregando</p>
+    <div id="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
+      <div class="track"><div class="blood"><i></i></div></div>
+      <div class="edge"><b></b><b></b><b></b></div>
+    </div>
+    <p id="loading-text">Abrindo o apartamento...</p>
   </div>
   <div id="menu">
     <h1>VEYLMOOR</h1>

@@ -1,9 +1,12 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { model, photo } from './assets';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { buildApartment } from './apartment';
+import { carpet, painting, sketch } from './art';
+import { photo } from './assets';
+import { createBuilder, mat } from './builder';
+import { buildDesk, DESK_TOP } from './desk';
 import { buildSky } from './sky';
 
 export interface Interactable {
@@ -13,147 +16,12 @@ export interface Interactable {
   use(): void;
 }
 
-type Vec3 = [number, number, number];
-
-interface Placement {
-  x: number;
-  z: number;
-  /** Altura da base. */
-  y?: number;
-  turn?: number;
-  scale?: number;
-  solid?: boolean;
-}
-
-const mat = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...params });
-
-/** Sorteio com semente: os livros ficam sempre no mesmo lugar. */
-let seed = 11;
-const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
-/** Imagem desenhada por código: quadros, desenhos e tapete. */
-function drawn(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  draw(canvas.getContext('2d')!);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-/** Desenho a lápis da cabana do pesadelo, sempre um pouco diferente. */
-const sketch = (index: number) =>
-  drawn(150, 200, (ctx) => {
-    ctx.fillStyle = '#b3a88e';
-    ctx.fillRect(0, 0, 150, 200);
-    ctx.strokeStyle = 'rgba(25,18,12,0.75)';
-    const line = (x1: number, y1: number, x2: number, y2: number) => {
-      for (let pass = 0; pass < 2; pass++) {
-        ctx.beginPath();
-        ctx.moveTo(x1 + random() * 3, y1 + random() * 3);
-        ctx.lineTo(x2 + random() * 3, y2 + random() * 3);
-        ctx.stroke();
-      }
-    };
-    for (let i = 0; i < 9 + index; i++) {
-      const x = random() * 150;
-      line(x, 30 + random() * 40, x, 160);
-      line(x, 70, x - 12, 55);
-      line(x, 95, x + 13, 80);
-    }
-    ctx.fillStyle = '#b3a88e';
-    ctx.fillRect(40, 95, 70, 65);
-    line(45, 160, 45, 120);
-    line(105, 160, 105, 120);
-    line(38, 122, 75, 95);
-    line(75, 95, 112, 122);
-    line(45, 160, 105, 160);
-    ctx.fillStyle = '#1a120c';
-    ctx.fillRect(67, 132, 16, 28);
-    // rabiscos nervosos, cada vez mais fortes
-    for (let i = 0; i < index * 5; i++) line(random() * 150, random() * 200, random() * 150, random() * 200);
-  });
-
-/** Pintura escura para as molduras: paisagem de floresta com lua. */
-const painting = (width: number, height: number) =>
-  drawn(width, height, (ctx) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#22303a');
-    sky.addColorStop(0.65, '#8a7a58');
-    sky.addColorStop(1, '#14100a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#d8cfa8';
-    ctx.beginPath();
-    ctx.arc(width * 0.7, height * 0.22, height * 0.06, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < 70; i++) {
-      const x = random() * width;
-      const base = height * (0.66 + random() * 0.3);
-      const tall = height * (0.15 + random() * 0.35);
-      ctx.fillStyle = `rgba(${10 + random() * 20},${18 + random() * 20},14,0.92)`;
-      ctx.beginPath();
-      ctx.moveTo(x, base - tall);
-      ctx.lineTo(x + tall * 0.2, base);
-      ctx.lineTo(x - tall * 0.2, base);
-      ctx.fill();
-    }
-  });
-
-/** Tapete com bordas e losangos. */
-const carpet = () =>
-  drawn(512, 384, (ctx) => {
-    ctx.fillStyle = '#4a1516';
-    ctx.fillRect(0, 0, 512, 384);
-    for (const [inset, color, width] of [[14, '#b39a68', 6], [30, '#1b1420', 16], [50, '#8a6a42', 4]] as const) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.strokeRect(inset, inset, 512 - inset * 2, 384 - inset * 2);
-    }
-    for (let x = 90; x < 440; x += 55) {
-      for (let y = 90; y < 310; y += 50) {
-        const centre = Math.hypot(x - 256, y - 192) < 90;
-        ctx.fillStyle = centre ? '#6e4a30' : '#2a1622';
-        ctx.beginPath();
-        ctx.moveTo(x, y - 18);
-        ctx.lineTo(x + 20, y);
-        ctx.lineTo(x, y + 18);
-        ctx.lineTo(x - 20, y);
-        ctx.fill();
-      }
-    }
-    for (let i = 0; i < 9000; i++) {
-      ctx.fillStyle = random() < 0.6 ? 'rgba(0,0,0,0.25)' : 'rgba(255,230,200,0.12)';
-      ctx.fillRect(random() * 512, random() * 384, 2, 2);
-    }
-  });
-
-export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: () => void) {
+export function buildRoom(scene: THREE.Scene, world: RAPIER.World) {
+  const b = createBuilder(scene, world);
+  const { random, trim, brass, mesh, box, solid, wall, walls, place, loading, bookRow, bookMaterials, shelfHeights } = b;
   const floor = photo('floor', 3, 3, 0xb8a594);
   floor.roughness = 0.6;
-  const trim = mat({ color: 0x1f130c, roughness: 0.5 });
-  const brass = mat({ color: 0xb08d4a, metalness: 0.8, roughness: 0.35 });
   const paper = mat({ color: 0xbfb6a0, roughness: 1 });
-
-  const mesh = (geometry: THREE.BufferGeometry, material: THREE.Material, pos: Vec3, parent: THREE.Object3D = scene) => {
-    const m = new THREE.Mesh(geometry, material);
-    m.position.set(...pos);
-    m.castShadow = m.receiveShadow = true;
-    parent.add(m);
-    return m;
-  };
-  const box = (size: Vec3, material: THREE.Material, pos: Vec3, parent?: THREE.Object3D) => mesh(new THREE.BoxGeometry(...size), material, pos, parent);
-  const solid = (size: Vec3, pos: Vec3) =>
-    world.createCollider(RAPIER.ColliderDesc.cuboid(size[0] / 2, size[1] / 2, size[2] / 2).setTranslation(...pos));
-  /** Só as paredes e a porta empurram a câmera; móveis não. */
-  const walls = new Set<number>();
-  const wall = (size: Vec3, pos: Vec3) => {
-    const length = Math.max(size[0], size[2]);
-    box(size, photo('wall', length / 2, size[1] / 2, 0x9a948a), pos).castShadow = false;
-    walls.add(solid(size, pos).handle);
-  };
 
   // Casca do quarto: x de -2.6 a 2.6, z de -2.5 a 2.8. A porta fica em x = 0.6.
   box([5.2, 0.2, 5.3], floor, [0, -0.1, 0.15]);
@@ -170,72 +38,6 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
     box([w, 0.14, d], trim, [x, 0.07, z]);
     box([w, 0.08, d], trim, [x, 2.66, z]);
   }
-
-  // Corredor atrás da porta
-  box([1.6, 0.2, 3.6], floor, [0.6, -0.1, -4.3]);
-  solid([1.6, 0.2, 3.6], [0.6, -0.1, -4.3]);
-  wall([0.2, 2.7, 3.4], [-0.2, 1.35, -4.4]);
-  wall([0.2, 2.7, 3.4], [1.4, 1.35, -4.4]);
-  wall([1.6, 2.7, 0.2], [0.6, 1.35, -6.1]);
-
-  // ---------- Móveis e objetos ----------
-  const loading: Promise<unknown>[] = [];
-
-  /** Coloca o modelo pelo centro e pela base, sem depender da origem do arquivo. */
-  const place = (name: string, { x, z, y = 0, turn = 0, scale = 1, solid: isSolid = false }: Placement) => {
-    const promise = model(name).then((object) => {
-      object.rotation.y = turn;
-      object.scale.setScalar(scale);
-      const bounds = new THREE.Box3().setFromObject(object);
-      const center = bounds.getCenter(new THREE.Vector3());
-      object.position.set(x - center.x, y - bounds.min.y, z - center.z);
-      scene.add(object);
-      object.updateMatrixWorld(true);
-      if (isSolid) {
-        const size = bounds.getSize(new THREE.Vector3());
-        solid([size.x, size.y, size.z], [x, y + size.y / 2, z]);
-      }
-      return object;
-    });
-    loading.push(promise);
-    return promise;
-  };
-
-  const bookColors = [0x5a1f1a, 0x1f3040, 0x2f3b24, 0x6b4a22, 0x2a1d2e, 0x7a6a50, 0x161616, 0x8a3a20];
-  const bookMaterials = bookColors.map((color) => mat({ color, roughness: 0.65 }));
-
-  /** Uma fileira de livros de tamanhos diferentes, alguns tombados. Junta tudo numa malha por cor. */
-  const bookRow = (x: number, y: number, z: number, width: number, maxHeight: number) => {
-    const parts = new Map<THREE.Material, THREE.BufferGeometry[]>();
-    const add = (material: THREE.Material, geometry: THREE.BufferGeometry) => parts.set(material, [...(parts.get(material) ?? []), geometry]);
-    let at = -width / 2;
-    while (at < width / 2 - 0.05) {
-      if (random() < 0.08) at += 0.08 + random() * 0.1; // vão
-      const thick = 0.022 + random() * 0.035;
-      const height = maxHeight * (0.6 + random() * 0.38);
-      const depth = 0.13 + random() * 0.05;
-      const lean = random() < 0.07 ? 0.25 : 0;
-      if (lean) at += height * 0.12;
-      const settle = (geometry: THREE.BufferGeometry) => geometry.rotateZ(lean).translate(x + at + thick / 2, y + height / 2, z + (random() - 0.5) * 0.02);
-      add(bookMaterials[Math.floor(random() * bookMaterials.length)], settle(new THREE.BoxGeometry(thick, height, depth)));
-      add(brass, settle(new THREE.BoxGeometry(thick + 0.001, 0.012, 0.002).translate(0, -height * 0.22, depth / 2))); // faixa na lombada
-      at += thick + 0.003;
-    }
-    for (const [material, geometries] of parts) mesh(mergeGeometries(geometries), material, [0, 0, 0]);
-  };
-
-  /** Procura as prateleiras do modelo com um raio de cima para baixo. */
-  const shelfHeights = (object: THREE.Object3D, x: number, z: number) => {
-    const ray = new THREE.Raycaster(new THREE.Vector3(x, 3, z), new THREE.Vector3(0, -1, 0));
-    const normal = new THREE.Vector3();
-    const heights: number[] = [];
-    for (const hit of ray.intersectObject(object, true)) {
-      normal.copy(hit.face!.normal).transformDirection(hit.object.matrixWorld);
-      const y = hit.point.y;
-      if (normal.y > 0.8 && y > 0.05 && y < 1.9 && heights.every((other) => Math.abs(other - y) > 0.2)) heights.push(y);
-    }
-    return heights.sort((a, b) => a - b);
-  };
 
   // Cama, com mesa de cabeceira, despertador e porta-retrato
   place('GothicBed_01', { x: -1.55, z: 0.95, turn: Math.PI / 2, solid: true });
@@ -267,16 +69,13 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
   mesh(new THREE.PlaneGeometry(0.43, 0.26), mat({ map: painting(430, 260) }), [-0.55, 2.125, -2.462]);
 
   // Escrivaninha sob a janela
-  place('WoodenTable_03', { x: 2.25, z: 1.2, turn: -Math.PI / 2, solid: true }).then((desk) => {
-    const top = new THREE.Box3().setFromObject(desk).max.y;
-    place('desk_lamp_arm_01', { x: 2.33, z: 1.68, y: top, turn: Math.PI, scale: 0.7 });
-    place('book_encyclopedia_set_01', { x: 2.4, z: 0.85, y: top, turn: -Math.PI / 2, scale: 0.85 });
-    place('Camera_01', { x: 2.1, z: 0.75, y: top, turn: 0.6 });
-    for (let i = 0; i < 7; i++) {
-      box([0.21, 0.002, 0.29], paper, [2.05 + random() * 0.2, top + 0.002 * (i + 1), 1.15 + random() * 0.3]).rotation.y = random() * 1.4;
-    }
-  });
-  place('painted_wooden_chair_01', { x: 1.65, z: 1.15, turn: Math.PI / 2 + 0.25, solid: true });
+  const computer = buildDesk(b);
+  place('desk_lamp_arm_01', { x: 2.33, z: 1.68, y: DESK_TOP, turn: Math.PI, scale: 0.7 });
+  place('book_encyclopedia_set_01', { x: 2.4, z: 0.85, y: DESK_TOP, turn: -Math.PI / 2, scale: 0.85 });
+  place('Camera_01', { x: 2.1, z: 0.75, y: DESK_TOP, turn: 0.6 });
+  for (let i = 0; i < 7; i++) {
+    box([0.21, 0.002, 0.29], paper, [2.05 + random() * 0.2, DESK_TOP + 0.002 * (i + 1), 1.15 + random() * 0.3]).rotation.y = random() * 1.4;
+  }
 
   // Cômoda com espelho, vaso e castiçais
   place('GothicCommode_01', { x: 2.28, z: -1.2, turn: -Math.PI / 2, solid: true }).then((commode) => {
@@ -299,7 +98,7 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
 
   // Canto de leitura, planta e livros empilhados no chão
   place('ArmChair_01', { x: -1.95, z: 2.25, turn: Math.PI * 0.75, solid: true });
-  place('potted_plant_02', { x: 2.15, z: 2.35, solid: true });
+  place('potted_plant_02', { x: 0.1, z: 2.55, solid: true });
   for (const [x, z, count] of [[-1.1, 2.5, 7], [-0.82, 2.55, 4], [-2.35, -1.45, 9], [1.25, -2.25, 5]]) {
     let y = 0;
     for (let i = 0; i < count; i++) {
@@ -308,6 +107,7 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
       book.rotation.y = (random() - 0.5) * 0.8;
       y += height;
     }
+    solid([0.28, y, 0.2], [x, y / 2, z]);
   }
   // Desenhos que a Carol fez da cabana, pregados na parede
   for (let i = 0; i < 9; i++) {
@@ -323,7 +123,7 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
   rug.castShadow = false;
 
   // ---------- Janela com luar e cortinas ----------
-  buildSky(scene);
+  buildSky(scene, { x: 2.595, y: 1.6, z: 1.2 });
   for (const y of [0.98, 1.6, 2.22]) box([0.08, 0.06, 1.2], trim, [2.57, y, 1.2]);
   for (const z of [0.62, 1.2, 1.78]) box([0.08, 1.3, 0.05], trim, [2.57, 1.6, z]);
   const curtain = photo('wool', 2, 3, 0x6a2a32);
@@ -360,9 +160,6 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
 
   // ---------- Luzes ----------
   scene.add(new THREE.HemisphereLight(0x8090bc, 0x2a2018, 1.4));
-  const corridorLight = new THREE.PointLight(0x7f90c0, 2.5, 5);
-  corridorLight.position.set(0.6, 2.4, -5.2);
-  scene.add(corridorLight);
   const deskLight = new THREE.PointLight(0xffc880, 1.2, 3);
   deskLight.position.set(2.1, 1.25, 1.45);
   scene.add(deskLight);
@@ -376,6 +173,8 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
   const flame = mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc060 }), [-2.38, 0.9, -0.46]);
   flame.scale.y = 1.8;
   flame.visible = false;
+
+  const home = buildApartment(b);
 
   let lampOn = false;
   let doorOpen = false;
@@ -396,9 +195,12 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
       use() {
         doorOpen = true;
         world.removeCollider(doorCollider, false);
-        onDoorOpen();
+        // a folha aberta fica no corredor e também não se atravessa
+        walls.add(solid([0.08, 2.2, 1.2], [-0.02, 1.1, -3.2]).handle);
       },
     },
+    computer,
+    ...home.interactables,
   ];
 
   return {
@@ -406,8 +208,30 @@ export function buildRoom(scene: THREE.Scene, world: RAPIER.World, onDoorOpen: (
     walls,
     /** Resolve quando todos os móveis chegaram. */
     ready: Promise.all(loading),
-    update(dt: number) {
+    /** Desenha cada espelho uma vez antes do jogo, para o reflexo não demorar na primeira vez. */
+    warmUp(renderer: THREE.WebGLRenderer) {
+      const eye = new THREE.PerspectiveCamera(80, 1, 0.1, 200);
+      // um quadro sem descartar nada envia todas as texturas e formas para a placa de vídeo
+      const culled: THREE.Object3D[] = [];
+      scene.traverse((object) => {
+        if (object.frustumCulled) culled.push(object);
+        object.frustumCulled = false;
+      });
+      eye.position.set(0, 2, 1);
+      renderer.render(scene, eye);
+      culled.forEach((object) => (object.frustumCulled = true));
+      for (const mirror of [glass, home.mirror]) {
+        mirror.visible = true;
+        eye.position.set(0, 0, 1.2).applyQuaternion(mirror.quaternion).add(mirror.position);
+        eye.lookAt(mirror.position);
+        renderer.render(scene, eye);
+      }
+    },
+    update(dt: number, carol: THREE.Vector3) {
+      const shift = home.update(dt, carol);
+      glass.visible = glass.position.distanceToSquared(carol) < 14;
       if (doorOpen) pivot.rotation.y = THREE.MathUtils.damp(pivot.rotation.y, 1.6, 2, dt);
+      return shift;
     },
   };
 }
