@@ -102,6 +102,13 @@ export class CarolAnimation {
     from.crossFadeTo(to, pose === 'jump' ? 0.1 : 0.25, false);
   }
 
+  /** Walking and running played in reverse are steps backwards. */
+  setBackwards(isBackwards: boolean) {
+    for (const action of [this.actions.walk, this.actions.run]) {
+      action.timeScale = Math.abs(action.timeScale) * (isBackwards ? -1 : 1);
+    }
+  }
+
   update(dt: number) {
     this.mixer.update(dt);
   }

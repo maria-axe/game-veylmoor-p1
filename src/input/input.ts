@@ -27,7 +27,10 @@ export class Input {
       this.lookY += e.movementY;
     });
     canvas.addEventListener('click', (e) => {
-      if ((e as PointerEvent).pointerType !== 'touch') canvas.requestPointerLock();
+      if ((e as PointerEvent).pointerType === 'touch') return;
+      // raw mouse, without the system's acceleration; not every system allows it
+      const locking: Promise<void> | undefined = canvas.requestPointerLock({ unadjustedMovement: true });
+      locking?.catch(() => canvas.requestPointerLock());
     });
     button.addEventListener('pointerdown', () => (this.interactPressed = true));
 

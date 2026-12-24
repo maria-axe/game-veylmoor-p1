@@ -1,38 +1,74 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 
+/** Radius of the ball that feels for walls: thin, so door frames do not catch it. */
+const RADIUS = 0.1;
+/** Under the top of the doorways, so walking through one does not pull the camera in. */
+const TOP = 2.05;
+const SHOULDER = 0.3;
+/**
+ * Never closer than this, so it never goes into her head. With her back to a wall the
+ * camera ends up inside it (and a wall is not drawn from inside), not beyond it.
+ */
+const CLOSEST = 0.4;
+/** How much higher the camera sits when it is close, to look over her head. */
+const RAISE = 0.4;
+/** Seconds to wait before easing back out, so a passing edge does not make it pump. */
+const WAIT = 0.35;
+
 /**
  * Over-the-shoulder camera. It goes from the head to the side first, then back, so it
- * does not pass through door frames. Snaps in at a wall and eases back out.
+ * does not pass through door frames. Against a wall it comes closer at once and eases
+ * back out. Only the mouse tilts it.
  */
 export class FollowCamera {
   yaw = 0;
   private pitch = -0.15;
   private reach = 1.6; // current distance
+  private side = SHOULDER; // current shoulder offset
+  private held = 0; // time left before easing out
 
   look(dx: number, dy: number) {
     this.yaw -= dx * 0.0025;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0025, -0.6, 0.22);
   }
 
-  /** Places the camera; returns false when it is so close that the model would cover the screen. */
+  /** Places the camera behind the target. */
   place(camera: THREE.PerspectiveCamera, world: RAPIER.World, target: THREE.Vector3, walls: Set<number>, dt: number) {
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     const head = target.clone().add(new THREE.Vector3(0, 0.6, 0));
-    const ball = new RAPIER.Ball(0.2);
+    const ball = new RAPIER.Ball(RADIUS);
     const free = (from: THREE.Vector3, direction: THREE.Vector3, distance: number) => {
-      const hit = world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, direction, ball, 0, distance, true, undefined, undefined, undefined, undefined, (other) => walls.has(other.handle));
+      // starting against a wall does not count when moving away from it
+      const hit = world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, direction, ball, 0, distance, false, undefined, undefined, undefined, undefined, (other) => walls.has(other.handle));
       return hit ? hit.time_of_impact : distance;
     };
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.yaw);
-    const shoulder = head.clone().addScaledVector(right, free(head, right, 0.35));
+    const side = free(head, right, SHOULDER);
+    this.side = side < this.side ? side : THREE.MathUtils.damp(this.side, side, 3, dt);
+    // close up she is kept nearer the middle of the screen
+    const shoulder = head.clone().addScaledVector(right, this.side * THREE.MathUtils.clamp(this.reach, 0.2, 1));
+
     const back = new THREE.Vector3(0, 0.25, 1.6).applyQuaternion(camera.quaternion);
-    const distance = back.length();
+    const length = back.length();
     const direction = back.normalize();
-    const room = free(shoulder, direction, distance);
-    this.reach = room < this.reach ? room : THREE.MathUtils.damp(this.reach, room, 4, dt);
+    const underCeiling = direction.y > 0 ? (TOP - shoulder.y) / direction.y : length;
+    const room = Math.max(CLOSEST, free(shoulder, direction, Math.max(0, Math.min(length, underCeiling))));
+
+    if (room < this.reach) {
+      this.reach = room;
+      this.held = WAIT;
+    } else if ((this.held -= dt) <= 0) {
+      this.reach = THREE.MathUtils.damp(this.reach, room, 3, dt);
+    }
     camera.position.copy(shoulder).addScaledVector(direction, this.reach);
-    camera.position.y = Math.min(camera.position.y, 2.5); // below the ceiling
-    return this.reach > 0.45;
+    const closeness = THREE.MathUtils.clamp((1.4 - this.reach) / (1.4 - CLOSEST), 0, 1);
+    camera.position.y = Math.min(camera.position.y + RAISE * closeness, TOP + 0.1);
+    // close up, what sits right against the lens (a picture, the edge of a shelf) is not drawn
+    const near = 0.05 + 0.23 * closeness;
+    if (Math.abs(camera.near - near) > 0.005) {
+      camera.near = near;
+      camera.updateProjectionMatrix();
+    }
   }
 }

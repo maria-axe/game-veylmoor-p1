@@ -77,8 +77,11 @@ export class Carol {
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     const step = new THREE.Vector3(move.x, 0, -move.y).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.camera.yaw).multiplyScalar(speed);
     // starts, stops and turns gradually
-    this.velocity.lerp(step, 1 - Math.exp(-9 * dt));
-    if (step.lengthSq() > 0) this.turnTowards(Math.atan2(-step.x, -step.z), dt);
+    this.velocity.lerp(step, 1 - Math.exp(-18 * dt));
+    // going back she keeps looking ahead and steps backwards
+    const isBacking = move.y < -0.3;
+    const facing = isBacking ? -1 : 1;
+    if (step.lengthSq() > 0) this.turnTowards(Math.atan2(-step.x * facing, -step.z * facing), dt);
     step.copy(this.velocity).multiplyScalar(dt);
     this.holdBack(step, isRunning);
 
@@ -89,11 +92,12 @@ export class Carol {
     const moved = this.moveBody(step, dt);
     const isMoving = Math.hypot(moved.x, moved.z) > 0.25 * dt; // over 25 cm/s
     this.animation?.setPose(this.isAirborne ? 'jump' : !isMoving ? 'idle' : isRunning ? 'run' : 'walk');
+    this.animation?.setBackwards(isBacking && !this.isAirborne);
     this.animation?.update(dt);
   }
 
   placeCamera(camera: THREE.PerspectiveCamera, walls: Set<number>) {
-    this.model.visible = this.camera.place(camera, this.world, this.position, walls, this.frame);
+    this.camera.place(camera, this.world, this.position, walls, this.frame);
   }
 
   private turnTowards(heading: number, dt: number) {
