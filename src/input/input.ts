@@ -6,18 +6,23 @@ export class Input {
   private lookX = 0;
   private lookY = 0;
   private interactPressed = false;
+  private jumpPressed = false;
   private moveTouch: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private lookTouch: { id: number; x: number; y: number } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement) {
+  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement, jumpButton: HTMLButtonElement) {
+    jumpButton.addEventListener('pointerdown', () => (this.jumpPressed = true));
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (e.code === 'KeyE' && !e.repeat) this.interactPressed = true;
+      if (e.code === 'Space' && !e.repeat) this.jumpPressed = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas) return;
+      // no Linux o navegador às vezes entrega um salto enorme: ignora
+      if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
       this.lookX += e.movementX;
       this.lookY += e.movementY;
     });
@@ -62,6 +67,18 @@ export class Input {
     }
     const length = Math.max(1, Math.hypot(x, y));
     return { x: x / length, y: y / length };
+  }
+
+  /** Shift no teclado; no toque, arrastar o dedo bem longe. */
+  running() {
+    if (this.moveTouch) return Math.hypot(this.moveTouch.dx, this.moveTouch.dy) > 110;
+    return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+  }
+
+  takeJump() {
+    const pressed = this.jumpPressed;
+    this.jumpPressed = false;
+    return pressed;
   }
 
   takeLook() {

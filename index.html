@@ -5,16 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Veylmoor</title>
   <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
   <div id="hud">
     <div id="subtitle"></div>
     <button id="interact" hidden>Abrir (E)</button>
+    <button id="jump" hidden>Pular</button>
   </div>
   <div id="menu">
     <h1>VEYLMOOR</h1>
     <nav>
-      <button id="start">Novo jogo</button>
+      <button id="start" disabled>Carregando...</button>
       <button id="continue" disabled title="Disponível quando o jogo tiver salvamento">Continuar</button>
       <button id="open-settings">Configurações</button>
       <button data-open="controls">Controles</button>
@@ -30,8 +32,8 @@
   </div>
   <div id="controls" class="panel" role="dialog" aria-label="Controles" hidden>
     <h2>Controles</h2>
-    <p><b>No computador</b><br>WASD: andar<br>Mouse: olhar (clique na tela antes)<br>E: interagir</p>
-    <p><b>No celular</b><br>Metade esquerda da tela: andar<br>Metade direita: olhar<br>Botão na tela: interagir</p>
+    <p><b>No computador</b><br>WASD: andar<br>Shift: correr<br>Espaço: pular<br>Mouse: olhar (clique na tela antes)<br>E: interagir</p>
+    <p><b>No celular</b><br>Metade esquerda da tela: andar (arraste longe para correr)<br>Botão Pular<br>Metade direita: olhar<br>Botão na tela: interagir</p>
     <button data-close>Voltar</button>
   </div>
   <div id="credits" class="panel" role="dialog" aria-label="Créditos" hidden>
