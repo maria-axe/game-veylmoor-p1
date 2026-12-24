@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import type { Reflector } from 'three/addons/objects/Reflector.js';
 import { APARTMENT_ROOMS, apartmentDoorways } from './locations/apartment/apartment-rooms';
 import { Bathroom } from './locations/apartment/bathroom/bathroom';
 import { Bedroom } from './locations/apartment/bedroom/bedroom';
@@ -58,8 +59,20 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     ready: loadModels(),
 
     /** Draws everything and each mirror once, so nothing stutters the first time. */
-    warmUp(renderer: THREE.WebGLRenderer) {
+    async warmUp(renderer: THREE.WebGLRenderer) {
       const eye = new THREE.PerspectiveCamera(80, 1, 0.1, 200);
+      // shaders are compiled first, all at once: compiling while drawing is one at a time.
+      // The screen and the mirrors need different ones.
+      const targets = [null, (builder.mirrors[0] as Reflector).getRenderTarget()];
+      for (const target of targets) {
+        // set again each time: the cover keeps drawing while we wait
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.setRenderTarget(target);
+        const compiled = renderer.compileAsync(scene, eye);
+        renderer.setRenderTarget(null);
+        await compiled;
+      }
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
       // one frame without culling sends every texture and shape to the graphics card
       const culled: THREE.Object3D[] = [];
       scene.traverse((object) => {

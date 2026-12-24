@@ -7,7 +7,7 @@ const nextFrames = () => new Promise((done) => requestAnimationFrame(() => reque
  * Takes the player from the menu into the game. The bar only reaches the end when the
  * game is really ready.
  */
-export async function loadGame(screen: LoadingScreen, assets: Promise<unknown>[], enterGame: () => void) {
+export async function loadGame(screen: LoadingScreen, assets: Promise<unknown>[], enterGame: () => Promise<void>) {
   screen.show();
   // files have been arriving since the menu; the bar still fills slowly
   screen.fill(0.85, 3.5);
@@ -16,7 +16,7 @@ export async function loadGame(screen: LoadingScreen, assets: Promise<unknown>[]
   screen.fill(0.96, 6);
   // let the screen draw the message before the game freezes for a moment
   await nextFrames();
-  enterGame(); // the first frame is drawn still under the loading screen
+  await enterGame(); // the first frame is drawn still under the loading screen
   await nextFrames();
   screen.say('Pronto');
   screen.fill(1, 0.5);

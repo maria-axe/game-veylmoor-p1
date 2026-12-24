@@ -64,9 +64,8 @@ start.addEventListener('click', async () => {
   unlockSoundEffects();
   start.disabled = true;
   start.textContent = 'Carregando...';
-  await loadGame(new LoadingScreen(), [level.ready, carol.ready], () => {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    level.warmUp(renderer);
+  await loadGame(new LoadingScreen(), [level.ready, carol.ready], async () => {
+    await level.warmUp(renderer);
     isPlaying = true;
     menu.hidden = true;
   });
