@@ -1,37 +1,188 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v3.4.50",
+    "generator": "glTF-Transform v4.5.1",
     "version": "2.0"
   },
-  "scene": 0,
-  "scenes": [
+  "accessors": [
     {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 30318,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6479,
+      "max": [
+        21818,
+        32767,
+        9233
+      ],
+      "min": [
+        -21818,
+        -32767,
+        -9233
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 6479,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 6479,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
     }
   ],
-  "nodes": [
+  "bufferViews": [
     {
-      "mesh": 0,
-      "name": "wooden_bookshelf_worn"
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 60636,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 11410,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 30318
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 60636,
+      "byteLength": 51832,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 11412,
+          "byteLength": 24024,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 6479
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 112468,
+      "byteLength": 25916,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 35436,
+          "byteLength": 16691,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 6479
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 138384,
+      "byteLength": 51832,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 52128,
+          "byteLength": 31317,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 6479
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "wooden_bookshelf_worn_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/wooden_bookshelf_worn_nor_gl_1k.jpg"
+    },
+    {
+      "name": "wooden_bookshelf_worn_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/wooden_bookshelf_worn_diff_1k.jpg"
+    },
+    {
+      "name": "wooden_bookshelf_worn_metal-wooden_bookshelf_worn_rough",
+      "mimeType": "image/jpeg",
+      "uri": "textures/wooden_bookshelf_worn_arm_1k.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "wooden_bookshelf_worn.bin",
+      "byteLength": 83448
+    },
+    {
+      "byteLength": 190216,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
     }
   ],
   "materials": [
     {
-      "doubleSided": true,
       "name": "wooden_bookshelf_worn",
-      "normalTexture": {
-        "index": 0
-      },
+      "doubleSided": true,
       "pbrMetallicRoughness": {
         "baseColorTexture": {
-          "index": 1
+          "index": 0
         },
         "metallicRoughnessTexture": {
           "index": 2
         }
+      },
+      "normalTexture": {
+        "index": 1
       }
     }
   ],
@@ -41,119 +192,48 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "TEXCOORD_0": 1,
-            "NORMAL": 2
+            "POSITION": 1,
+            "TEXCOORD_0": 2,
+            "NORMAL": 3
           },
-          "indices": 3,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 0
         }
       ]
     }
   ],
-  "textures": [
+  "nodes": [
     {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/jpeg",
-      "name": "wooden_bookshelf_worn_nor_gl",
-      "uri": "textures/wooden_bookshelf_worn_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "wooden_bookshelf_worn_diff",
-      "uri": "textures/wooden_bookshelf_worn_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "wooden_bookshelf_worn_metal-wooden_bookshelf_worn_rough",
-      "uri": "textures/wooden_bookshelf_worn_arm_1k.jpg"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 6479,
-      "max": [
-        0.68697589635849,
-        2.0634419918060303,
-        0.29065099358558655
+      "name": "wooden_bookshelf_worn",
+      "translation": [
+        0,
+        1.0317209661006927,
+        -1.4901161193847656e-8
       ],
-      "min": [
-        -0.68697589635849,
-        -5.960464477539063e-8,
-        -0.29065102338790894
+      "scale": [
+        1.0317210257053375,
+        1.0317210257053375,
+        1.0317210257053375
       ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 6479,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 6479,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 30318,
-      "type": "SCALAR"
+      "mesh": 0
     }
   ],
-  "bufferViews": [
+  "scenes": [
     {
-      "buffer": 0,
-      "byteLength": 77748,
-      "byteOffset": 0,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 51832,
-      "byteOffset": 77748,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 77748,
-      "byteOffset": 129580,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 60636,
-      "byteOffset": 207328,
-      "target": 34963
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
     }
   ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ],
-  "buffers": [
-    {
-      "byteLength": 267964,
-      "uri": "wooden_bookshelf_worn.bin"
-    }
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ]
 }

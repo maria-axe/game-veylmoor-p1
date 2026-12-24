@@ -1,43 +1,282 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v5.1.20",
+    "generator": "glTF-Transform v4.5.1",
     "version": "2.0"
   },
-  "scene": 0,
-  "scenes": [
+  "accessors": [
     {
-      "name": "Scene",
-      "nodes": [
-        0,
-        1
-      ]
-    }
-  ],
-  "nodes": [
-    {
-      "mesh": 0,
-      "name": "dining_table"
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 480,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
     },
     {
-      "mesh": 1,
-      "name": "dining_table_cloth"
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 2664,
+      "normalized": false,
+      "byteOffset": 960,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 226,
+      "max": [
+        32767,
+        12657,
+        18446
+      ],
+      "min": [
+        -32767,
+        -12657,
+        -18446
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 226,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 226,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 546,
+      "max": [
+        32767,
+        6972,
+        20194
+      ],
+      "min": [
+        -32767,
+        -6972,
+        -20194
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 546,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 5
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 546,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 6
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 6288,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 1214,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 3144
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 6288,
+      "byteLength": 1808,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 1216,
+          "byteLength": 1194,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 226
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 8096,
+      "byteLength": 1808,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 2412,
+          "byteLength": 1236,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 226
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 9904,
+      "byteLength": 904,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 3648,
+          "byteLength": 862,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 226
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 10808,
+      "byteLength": 4368,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 4512,
+          "byteLength": 2960,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 546
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 15176,
+      "byteLength": 4368,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 7472,
+          "byteLength": 3385,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 546
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 19544,
+      "byteLength": 2184,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 10860,
+          "byteLength": 1883,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 546
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "dining_table_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/dining_table_nor_gl_1k.jpg"
+    },
+    {
+      "name": "dining_table_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/dining_table_diff_1k.jpg"
+    },
+    {
+      "name": "dining_table_rough",
+      "mimeType": "image/jpeg",
+      "uri": "textures/dining_table_arm_1k.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "dining_table.bin",
+      "byteLength": 12744
+    },
+    {
+      "byteLength": 21728,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
     }
   ],
   "materials": [
     {
-      "doubleSided": true,
       "name": "dining_table",
-      "normalTexture": {
-        "index": 0
-      },
+      "doubleSided": true,
       "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 1
-        },
         "metallicFactor": 0,
+        "baseColorTexture": {
+          "index": 0
+        },
         "metallicRoughnessTexture": {
           "index": 2
         }
+      },
+      "normalTexture": {
+        "index": 1
       }
     }
   ],
@@ -47,12 +286,13 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "POSITION": 2,
+            "NORMAL": 3,
+            "TEXCOORD_0": 4
           },
-          "indices": 3,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 0
         }
       ]
     },
@@ -61,177 +301,63 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 4,
-            "NORMAL": 5,
-            "TEXCOORD_0": 6
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7
           },
-          "indices": 7,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 1
         }
       ]
     }
   ],
-  "textures": [
+  "nodes": [
     {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/jpeg",
-      "name": "dining_table_nor_gl",
-      "uri": "textures/dining_table_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "dining_table_diff",
-      "uri": "textures/dining_table_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "dining_table_rough",
-      "uri": "textures/dining_table_arm_1k.jpg"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 226,
-      "max": [
+      "name": "dining_table",
+      "translation": [
+        0,
+        0.3910715701058507,
+        -0.005746394395828247
+      ],
+      "scale": [
         1.0235159397125244,
-        0.7864182591438293,
-        0.5704334378242493
+        1.0235159397125244,
+        1.0235159397125244
       ],
-      "min": [
-        -1.0235159397125244,
-        -0.004275118932127953,
-        -0.5819262266159058
+      "mesh": 0
+    },
+    {
+      "name": "dining_table_cloth",
+      "translation": [
+        -0.004941046237945557,
+        0.6326677799224854,
+        0.016923964023590088
       ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 226,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 226,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 480,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 4,
-      "componentType": 5126,
-      "count": 546,
-      "max": [
-        1.1230069398880005,
-        0.872714102268219,
-        0.712041974067688
+      "scale": [
+        1.127947986125946,
+        1.127947986125946,
+        1.127947986125946
       ],
-      "min": [
-        -1.1328890323638916,
-        0.3926214575767517,
-        -0.6781940460205078
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 5,
-      "componentType": 5126,
-      "count": 546,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 6,
-      "componentType": 5126,
-      "count": 546,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 7,
-      "componentType": 5123,
-      "count": 2664,
-      "type": "SCALAR"
+      "mesh": 1
     }
   ],
-  "bufferViews": [
+  "scenes": [
     {
-      "buffer": 0,
-      "byteLength": 2712,
-      "byteOffset": 0,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 2712,
-      "byteOffset": 2712,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 1808,
-      "byteOffset": 5424,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 960,
-      "byteOffset": 7232,
-      "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteLength": 6552,
-      "byteOffset": 8192,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 6552,
-      "byteOffset": 14744,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 4368,
-      "byteOffset": 21296,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 5328,
-      "byteOffset": 25664,
-      "target": 34963
+      "name": "Scene",
+      "nodes": [
+        0,
+        1
+      ]
     }
   ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ],
-  "buffers": [
-    {
-      "byteLength": 30992,
-      "uri": "dining_table.bin"
-    }
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ]
 }

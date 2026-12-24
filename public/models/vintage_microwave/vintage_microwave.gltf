@@ -1,53 +1,306 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v5.1.20",
+    "generator": "glTF-Transform v4.5.1",
     "version": "2.0"
   },
-  "scene": 0,
-  "scenes": [
+  "accessors": [
     {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 24150,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 210,
+      "normalized": false,
+      "byteOffset": 48300,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 5829,
+      "max": [
+        32767,
+        16045,
+        22754
+      ],
+      "min": [
+        -32767,
+        -16045,
+        -22754
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 5829,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 5829,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 64,
+      "max": [
+        26775,
+        11941,
+        20302
+      ],
+      "min": [
+        -25515,
+        -7576,
+        20130
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 64,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 5
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 64,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 6
     }
   ],
-  "nodes": [
+  "bufferViews": [
     {
-      "mesh": 0,
-      "name": "vintage_microwave"
-    }
-  ],
-  "materials": [
-    {
-      "doubleSided": true,
-      "name": "vintage_microwave",
-      "normalTexture": {
-        "index": 0
-      },
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 1
-        },
-        "metallicRoughnessTexture": {
-          "index": 2
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 48720,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 8990,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 24360
         }
       }
     },
     {
-      "alphaMode": "BLEND",
+      "buffer": 1,
+      "byteOffset": 48720,
+      "byteLength": 46632,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 8992,
+          "byteLength": 23820,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5829
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 95352,
+      "byteLength": 46632,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 32812,
+          "byteLength": 30052,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5829
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 141984,
+      "byteLength": 23316,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 62864,
+          "byteLength": 15384,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 5829
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 165300,
+      "byteLength": 512,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 78248,
+          "byteLength": 243,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 64
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 165812,
+      "byteLength": 512,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 78492,
+          "byteLength": 41,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 64
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 166324,
+      "byteLength": 256,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 78536,
+          "byteLength": 219,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 64
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    },
+    {
+      "source": 3,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "vintage_microwave_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/vintage_microwave_nor_gl_1k.jpg"
+    },
+    {
+      "name": "vintage_microwave_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/vintage_microwave_diff_1k.jpg"
+    },
+    {
+      "name": "vintage_microwave_metal-vintage_microwave_rough",
+      "mimeType": "image/jpeg",
+      "uri": "textures/vintage_microwave_arm_1k.jpg"
+    },
+    {
+      "name": "vintage_microwave_diff-vintage_microwave_alpha",
+      "mimeType": "image/jpeg",
+      "uri": "textures/vintage_microwave_diff_1k.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "vintage_microwave.bin",
+      "byteLength": 78756
+    },
+    {
+      "byteLength": 166580,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "vintage_microwave",
       "doubleSided": true,
-      "name": "vintage_microwave_glass",
-      "normalTexture": {
-        "index": 3
-      },
       "pbrMetallicRoughness": {
         "baseColorTexture": {
-          "index": 4
+          "index": 0
         },
         "metallicRoughnessTexture": {
-          "index": 5
+          "index": 2
         }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    },
+    {
+      "name": "vintage_microwave_glass",
+      "alphaMode": "BLEND",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 3
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
       }
     }
   ],
@@ -57,203 +310,58 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "POSITION": 2,
+            "NORMAL": 3,
+            "TEXCOORD_0": 4
           },
-          "indices": 3,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 0
         },
         {
           "attributes": {
-            "POSITION": 4,
-            "NORMAL": 5,
-            "TEXCOORD_0": 6
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7
           },
-          "indices": 7,
-          "material": 1
+          "mode": 4,
+          "material": 1,
+          "indices": 1
         }
       ]
     }
   ],
-  "textures": [
+  "nodes": [
     {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    },
-    {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 3
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/jpeg",
-      "name": "vintage_microwave_nor_gl",
-      "uri": "textures/vintage_microwave_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "vintage_microwave_diff",
-      "uri": "textures/vintage_microwave_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "vintage_microwave_metal-vintage_microwave_rough",
-      "uri": "textures/vintage_microwave_arm_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "vintage_microwave_diff-vintage_microwave_alpha",
-      "uri": "textures/vintage_microwave_diff_1k.jpg"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 5829,
-      "max": [
-        0.5699540376663208,
-        0.525826096534729,
-        0.38639992475509644
+      "name": "vintage_microwave",
+      "translation": [
+        0.033098459243774414,
+        0.2629130184650421,
+        0.013622283935546875
       ],
-      "min": [
-        -0.503757119178772,
-        -5.960464477539063e-8,
-        -0.3591553568840027
+      "scale": [
+        0.5368555784225464,
+        0.5368555784225464,
+        0.5368555784225464
       ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 5829,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 5829,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 24150,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 4,
-      "componentType": 5126,
-      "count": 64,
-      "max": [
-        0.4717576503753662,
-        0.4585443139076233,
-        0.3462364673614502
-      ],
-      "min": [
-        -0.38495486974716187,
-        0.1388038992881775,
-        0.3434358239173889
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 5,
-      "componentType": 5126,
-      "count": 64,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 6,
-      "componentType": 5126,
-      "count": 64,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 7,
-      "componentType": 5123,
-      "count": 210,
-      "type": "SCALAR"
+      "mesh": 0
     }
   ],
-  "bufferViews": [
+  "scenes": [
     {
-      "buffer": 0,
-      "byteLength": 69948,
-      "byteOffset": 0,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 69948,
-      "byteOffset": 69948,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 46632,
-      "byteOffset": 139896,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 48300,
-      "byteOffset": 186528,
-      "target": 34963
-    },
-    {
-      "buffer": 0,
-      "byteLength": 768,
-      "byteOffset": 234828,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 768,
-      "byteOffset": 235596,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 512,
-      "byteOffset": 236364,
-      "target": 34962
-    },
-    {
-      "buffer": 0,
-      "byteLength": 420,
-      "byteOffset": 236876,
-      "target": 34963
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
     }
   ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ],
-  "buffers": [
-    {
-      "byteLength": 237296,
-      "uri": "vintage_microwave.bin"
-    }
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ]
 }

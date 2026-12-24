@@ -8,4 +8,7 @@ long_white_tiles (kitchentile).
 `public/textures/moon.jpg`: Moon map from the "CGI Moon Kit", NASA's Scientific Visualization Studio
 (Lunar Reconnaissance Orbiter images). https://svs.gsfc.nasa.gov/4720 (credit: NASA).
 
+The model geometry is compressed with Meshopt (glTF-Transform `meshopt`, level medium). A model added later
+works with or without it.
+
 The model textures were reduced to 512 px (except the bed and the sofa).

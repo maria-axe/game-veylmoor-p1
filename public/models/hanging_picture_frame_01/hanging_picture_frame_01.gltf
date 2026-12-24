@@ -1,66 +1,406 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v1.6.16",
+    "generator": "glTF-Transform v4.5.1",
     "version": "2.0"
   },
-  "scene": 0,
-  "scenes": [
+  "accessors": [
     {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 6,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 7746,
+      "normalized": false,
+      "byteOffset": 12,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 4,
+      "max": [
+        22282,
+        31907,
+        152
+      ],
+      "min": [
+        -22282,
+        -31907,
+        152
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 4,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 4,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 4,
+      "max": [
+        19994,
+        29671,
+        -20
+      ],
+      "min": [
+        -19994,
+        -29671,
+        -20
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 4
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 4,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 5
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 2209,
+      "max": [
+        23142,
+        32767,
+        612
+      ],
+      "min": [
+        -23142,
+        -32767,
+        -612
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 6
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 2209,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 7
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 2209,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 8
     }
   ],
-  "nodes": [
+  "bufferViews": [
     {
-      "mesh": 0,
-      "name": "hanging_picture_frame_01"
-    }
-  ],
-  "materials": [
-    {
-      "alphaMode": "BLEND",
-      "doubleSided": true,
-      "name": "hanging_picture_frame_01_glass",
-      "normalTexture": {
-        "index": 0
-      },
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 1
-        },
-        "metallicRoughnessTexture": {
-          "index": 2
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 15504,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 2743,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 7752
         }
       }
     },
     {
+      "buffer": 1,
+      "byteOffset": 15504,
+      "byteLength": 32,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 2744,
+          "byteLength": 63,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 4
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 15536,
+      "byteLength": 32,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 2808,
+          "byteLength": 41,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 4
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 15568,
+      "byteLength": 16,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 2852,
+          "byteLength": 59,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 4
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 15584,
+      "byteLength": 32,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 2912,
+          "byteLength": 63,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 4
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 15616,
+      "byteLength": 16,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 2976,
+          "byteLength": 58,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 4
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 15632,
+      "byteLength": 17672,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 3036,
+          "byteLength": 8523,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 2209
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 33304,
+      "byteLength": 17672,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 11560,
+          "byteLength": 13407,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 2209
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 50976,
+      "byteLength": 8836,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 24968,
+          "byteLength": 6167,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 2209
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    },
+    {
+      "source": 3,
+      "sampler": 0
+    },
+    {
+      "source": 4,
+      "sampler": 0
+    },
+    {
+      "source": 6,
+      "sampler": 0
+    },
+    {
+      "source": 5,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "hanging_picture_frame_01_artwork_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_artwork_nor_gl_1k.jpg"
+    },
+    {
+      "name": "hanging_picture_frame_01_diff-hanging_picture_frame_01_opacity",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_diff_1k.jpg"
+    },
+    {
+      "name": "hanging_picture_frame_01_metallic-hanging_picture_frame_01_roughness",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_arm_1k.jpg"
+    },
+    {
+      "name": "hanging_picture_frame_01_artwork_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_artwork_diff_1k.jpg"
+    },
+    {
+      "name": "hanging_picture_frame_01_artwork_roughness",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_artwork_roughness_1k.jpg"
+    },
+    {
+      "name": "hanging_picture_frame_01_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_nor_gl_1k.jpg"
+    },
+    {
+      "name": "hanging_picture_frame_01_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/hanging_picture_frame_01_diff_1k.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "hanging_picture_frame_01.bin",
+      "byteLength": 31136
+    },
+    {
+      "byteLength": 59812,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "hanging_picture_frame_01_glass",
+      "alphaMode": "BLEND",
       "doubleSided": true,
-      "name": "hanging_picture_frame_01_artwork",
       "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    },
+    {
+      "name": "hanging_picture_frame_01_artwork",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "metallicFactor": 0,
         "baseColorTexture": {
           "index": 3
         },
-        "metallicFactor": 0,
         "metallicRoughnessTexture": {
           "index": 4
         }
       }
     },
     {
-      "doubleSided": true,
       "name": "hanging_picture_frame_01",
-      "normalTexture": {
-        "index": 5
-      },
+      "doubleSided": true,
       "pbrMetallicRoughness": {
         "baseColorTexture": {
-          "index": 6
+          "index": 5
         },
         "metallicRoughnessTexture": {
-          "index": 7
+          "index": 2
         }
+      },
+      "normalTexture": {
+        "index": 6
       }
     }
   ],
@@ -70,21 +410,23 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "POSITION": 2,
+            "NORMAL": 3,
+            "TEXCOORD_0": 4
           },
-          "indices": 3,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 0
         },
         {
           "attributes": {
-            "POSITION": 4,
-            "NORMAL": 5,
-            "TEXCOORD_0": 6
+            "POSITION": 5,
+            "TEXCOORD_0": 6,
+            "NORMAL": 3
           },
-          "indices": 3,
-          "material": 1
+          "mode": 4,
+          "material": 1,
+          "indices": 0
         },
         {
           "attributes": {
@@ -92,248 +434,44 @@
             "NORMAL": 8,
             "TEXCOORD_0": 9
           },
-          "indices": 10,
-          "material": 2
+          "mode": 4,
+          "material": 2,
+          "indices": 1
         }
       ]
     }
   ],
-  "textures": [
+  "nodes": [
     {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    },
-    {
-      "sampler": 0,
-      "source": 3
-    },
-    {
-      "sampler": 0,
-      "source": 4
-    },
-    {
-      "sampler": 0,
-      "source": 5
-    },
-    {
-      "sampler": 0,
-      "source": 6
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_artwork_nor_gl",
-      "uri": "textures/hanging_picture_frame_01_artwork_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_diff-hanging_picture_frame_01_opacity",
-      "uri": "textures/hanging_picture_frame_01_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_metallic-hanging_picture_frame_01_roughness",
-      "uri": "textures/hanging_picture_frame_01_arm_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_artwork_diff",
-      "uri": "textures/hanging_picture_frame_01_artwork_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_artwork_roughness",
-      "uri": "textures/hanging_picture_frame_01_artwork_roughness_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_nor_gl",
-      "uri": "textures/hanging_picture_frame_01_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "hanging_picture_frame_01_diff",
-      "uri": "textures/hanging_picture_frame_01_diff_1k.jpg"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 4,
-      "max": [
-        0.28592872619628906,
-        0.4094582498073578,
-        0.009911571629345417
+      "name": "hanging_picture_frame_01",
+      "translation": [
+        0,
+        0,
+        0.007979965364938835
       ],
-      "min": [
-        -0.28592872619628906,
-        -0.4094582498073578,
-        0.009911516681313515
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 4,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 4,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 6,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 4,
-      "componentType": 5126,
-      "count": 4,
-      "max": [
-        0.25658878684043884,
-        0.3807816803455353,
-        0.007744472939521074
-      ],
-      "min": [
-        -0.25658878684043884,
-        -0.3807816803455353,
-        0.007744423113763332
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 5,
-      "componentType": 5126,
-      "count": 4,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 6,
-      "componentType": 5126,
-      "count": 4,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 7,
-      "componentType": 5126,
-      "count": 2209,
-      "max": [
-        0.296999990940094,
+      "scale": [
         0.4204999804496765,
-        0.015854623168706894
+        0.4204999804496765,
+        0.4204999804496765
       ],
-      "min": [
-        -0.296999990940094,
-        -0.4204999804496765,
-        0.00010530756117077544
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 8,
-      "componentType": 5126,
-      "count": 2209,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 9,
-      "componentType": 5126,
-      "count": 2209,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 10,
-      "componentType": 5123,
-      "count": 7746,
-      "type": "SCALAR"
+      "mesh": 0
     }
   ],
-  "bufferViews": [
+  "scenes": [
     {
-      "buffer": 0,
-      "byteLength": 48,
-      "byteOffset": 0
-    },
-    {
-      "buffer": 0,
-      "byteLength": 48,
-      "byteOffset": 48
-    },
-    {
-      "buffer": 0,
-      "byteLength": 32,
-      "byteOffset": 96
-    },
-    {
-      "buffer": 0,
-      "byteLength": 12,
-      "byteOffset": 128
-    },
-    {
-      "buffer": 0,
-      "byteLength": 48,
-      "byteOffset": 140
-    },
-    {
-      "buffer": 0,
-      "byteLength": 48,
-      "byteOffset": 188
-    },
-    {
-      "buffer": 0,
-      "byteLength": 32,
-      "byteOffset": 236
-    },
-    {
-      "buffer": 0,
-      "byteLength": 26508,
-      "byteOffset": 268
-    },
-    {
-      "buffer": 0,
-      "byteLength": 26508,
-      "byteOffset": 26776
-    },
-    {
-      "buffer": 0,
-      "byteLength": 17672,
-      "byteOffset": 53284
-    },
-    {
-      "buffer": 0,
-      "byteLength": 15492,
-      "byteOffset": 70956
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
     }
   ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ],
-  "buffers": [
-    {
-      "byteLength": 86448,
-      "uri": "hanging_picture_frame_01.bin"
-    }
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ]
 }

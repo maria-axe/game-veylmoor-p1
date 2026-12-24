@@ -1,57 +1,301 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v3.2.40",
+    "generator": "glTF-Transform v4.5.1",
     "version": "2.0"
   },
-  "scene": 0,
-  "scenes": [
+  "accessors": [
     {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 67794,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 4512,
+      "normalized": false,
+      "byteOffset": 135588,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 17533,
+      "max": [
+        7404,
+        32767,
+        22534
+      ],
+      "min": [
+        -7404,
+        -32767,
+        -22534
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 17533,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 17533,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 973,
+      "max": [
+        3324,
+        28203,
+        -11125
+      ],
+      "min": [
+        -1428,
+        21326,
+        -16337
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 4
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 973,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 5
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5123,
+      "count": 973,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 6
     }
   ],
-  "nodes": [
+  "bufferViews": [
     {
-      "mesh": 0,
-      "name": "desk_lamp_arm_01"
-    }
-  ],
-  "materials": [
-    {
-      "doubleSided": true,
-      "name": "desk_lamp_arm_01",
-      "normalTexture": {
-        "index": 0
-      },
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 1
-        },
-        "metallicRoughnessTexture": {
-          "index": 2
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 144612,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 27239,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 72306
         }
       }
     },
     {
+      "buffer": 1,
+      "byteOffset": 144612,
+      "byteLength": 140264,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 27240,
+          "byteLength": 69916,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 17533
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 284876,
+      "byteLength": 140264,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 97156,
+          "byteLength": 79524,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 17533
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 425140,
+      "byteLength": 70132,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 176680,
+          "byteLength": 48228,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 17533
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 495272,
+      "byteLength": 7784,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 224908,
+          "byteLength": 4126,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 973
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 503056,
+      "byteLength": 7784,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 229036,
+          "byteLength": 5895,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 973
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 510840,
+      "byteLength": 3892,
+      "target": 34962,
+      "byteStride": 4,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 234932,
+          "byteLength": 2898,
+          "mode": "ATTRIBUTES",
+          "byteStride": 4,
+          "count": 973
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "desk_lamp_arm_01_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/desk_lamp_arm_01_nor_gl_1k.jpg"
+    },
+    {
+      "name": "desk_lamp_arm_01_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/desk_lamp_arm_01_diff_1k.jpg"
+    },
+    {
+      "name": "desk_lamp_arm_01_metal-desk_lamp_arm_01_rough",
+      "mimeType": "image/jpeg",
+      "uri": "textures/desk_lamp_arm_01_arm_1k.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "desk_lamp_arm_01.bin",
+      "byteLength": 237832
+    },
+    {
+      "byteLength": 514732,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "name": "desk_lamp_arm_01",
       "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
+      "normalTexture": {
+        "index": 1
+      }
+    },
+    {
+      "name": "desk_lamp_arm_01_light",
+      "doubleSided": true,
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicRoughnessTexture": {
+          "index": 2
+        }
+      },
       "emissiveFactor": [
         1,
         0.9837890267372131,
         0.649111270904541
       ],
-      "name": "desk_lamp_arm_01_light",
       "normalTexture": {
-        "index": 3
-      },
-      "pbrMetallicRoughness": {
-        "baseColorTexture": {
-          "index": 4
-        },
-        "metallicRoughnessTexture": {
-          "index": 5
-        }
+        "index": 1
       }
     }
   ],
@@ -61,190 +305,58 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "POSITION": 2,
+            "NORMAL": 3,
+            "TEXCOORD_0": 4
           },
-          "indices": 3,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 0
         },
         {
           "attributes": {
-            "POSITION": 4,
-            "NORMAL": 5,
-            "TEXCOORD_0": 6
+            "POSITION": 5,
+            "NORMAL": 6,
+            "TEXCOORD_0": 7
           },
-          "indices": 7,
-          "material": 1
+          "mode": 4,
+          "material": 1,
+          "indices": 1
         }
       ]
     }
   ],
-  "textures": [
+  "nodes": [
     {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    },
-    {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/jpeg",
-      "name": "desk_lamp_arm_01_nor_gl",
-      "uri": "textures/desk_lamp_arm_01_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "desk_lamp_arm_01_diff",
-      "uri": "textures/desk_lamp_arm_01_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "desk_lamp_arm_01_metal-desk_lamp_arm_01_rough",
-      "uri": "textures/desk_lamp_arm_01_arm_1k.jpg"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 17533,
-      "max": [
-        0.08325615525245667,
-        0.8046169281005859,
-        0.3172350823879242
+      "name": "desk_lamp_arm_01",
+      "translation": [
+        -0.017608508467674255,
+        0.35831157863140106,
+        0.01029878854751587
       ],
-      "min": [
-        -0.11847317218780518,
-        -0.08799377083778381,
-        -0.29663750529289246
+      "scale": [
+        0.4463053494691849,
+        0.4463053494691849,
+        0.4463053494691849
       ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 17533,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 17533,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 67794,
-      "type": "SCALAR"
-    },
-    {
-      "bufferView": 4,
-      "componentType": 5126,
-      "count": 973,
-      "max": [
-        0.027660036459565163,
-        0.7424256801605225,
-        -0.1412101536989212
-      ],
-      "min": [
-        -0.03705751523375511,
-        0.6487915515899658,
-        -0.21220247447490692
-      ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 5,
-      "componentType": 5126,
-      "count": 973,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 6,
-      "componentType": 5126,
-      "count": 973,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 7,
-      "componentType": 5123,
-      "count": 4512,
-      "type": "SCALAR"
+      "mesh": 0
     }
   ],
-  "bufferViews": [
+  "scenes": [
     {
-      "buffer": 0,
-      "byteLength": 210396,
-      "byteOffset": 0
-    },
-    {
-      "buffer": 0,
-      "byteLength": 210396,
-      "byteOffset": 210396
-    },
-    {
-      "buffer": 0,
-      "byteLength": 140264,
-      "byteOffset": 420792
-    },
-    {
-      "buffer": 0,
-      "byteLength": 135588,
-      "byteOffset": 561056
-    },
-    {
-      "buffer": 0,
-      "byteLength": 11676,
-      "byteOffset": 696644
-    },
-    {
-      "buffer": 0,
-      "byteLength": 11676,
-      "byteOffset": 708320
-    },
-    {
-      "buffer": 0,
-      "byteLength": 7784,
-      "byteOffset": 719996
-    },
-    {
-      "buffer": 0,
-      "byteLength": 9024,
-      "byteOffset": 727780
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
     }
   ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ],
-  "buffers": [
-    {
-      "byteLength": 736804,
-      "uri": "desk_lamp_arm_01.bin"
-    }
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ]
 }

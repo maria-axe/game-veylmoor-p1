@@ -1,37 +1,188 @@
 {
   "asset": {
-    "generator": "Khronos glTF Blender I/O v1.6.16",
+    "generator": "glTF-Transform v4.5.1",
     "version": "2.0"
   },
-  "scene": 0,
-  "scenes": [
+  "accessors": [
     {
-      "name": "Scene",
-      "nodes": [
-        0
-      ]
+      "type": "SCALAR",
+      "componentType": 5123,
+      "count": 22698,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 0
+    },
+    {
+      "type": "VEC2",
+      "componentType": 5126,
+      "count": 5506,
+      "normalized": false,
+      "byteOffset": 0,
+      "bufferView": 1
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 5506,
+      "max": [
+        32767,
+        20154,
+        12513
+      ],
+      "min": [
+        -32767,
+        -20154,
+        -12513
+      ],
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 2
+    },
+    {
+      "type": "VEC3",
+      "componentType": 5122,
+      "count": 5506,
+      "normalized": true,
+      "byteOffset": 0,
+      "bufferView": 3
     }
   ],
-  "nodes": [
+  "bufferViews": [
     {
-      "mesh": 0,
-      "name": "ClassicConsole_01"
+      "buffer": 1,
+      "byteOffset": 0,
+      "byteLength": 45396,
+      "target": 34963,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 0,
+          "byteLength": 8444,
+          "mode": "TRIANGLES",
+          "byteStride": 2,
+          "count": 22698
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 45396,
+      "byteLength": 44048,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 8444,
+          "byteLength": 31590,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5506
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 89444,
+      "byteLength": 44048,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 40036,
+          "byteLength": 25659,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5506
+        }
+      }
+    },
+    {
+      "buffer": 1,
+      "byteOffset": 133492,
+      "byteLength": 44048,
+      "target": 34962,
+      "byteStride": 8,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "buffer": 0,
+          "byteOffset": 65696,
+          "byteLength": 32771,
+          "mode": "ATTRIBUTES",
+          "byteStride": 8,
+          "count": 5506
+        }
+      }
+    }
+  ],
+  "samplers": [
+    {
+      "magFilter": 9729,
+      "minFilter": 9987,
+      "wrapS": 10497,
+      "wrapT": 10497
+    }
+  ],
+  "textures": [
+    {
+      "source": 1,
+      "sampler": 0
+    },
+    {
+      "source": 0,
+      "sampler": 0
+    },
+    {
+      "source": 2,
+      "sampler": 0
+    }
+  ],
+  "images": [
+    {
+      "name": "ClassicConsole_01_nor_gl",
+      "mimeType": "image/jpeg",
+      "uri": "textures/ClassicConsole_01_nor_gl_1k.jpg"
+    },
+    {
+      "name": "ClassicConsole_01_diff",
+      "mimeType": "image/jpeg",
+      "uri": "textures/ClassicConsole_01_diff_1k.jpg"
+    },
+    {
+      "name": "ClassicConsole_01_metallic-ClassicConsole_01_roughness",
+      "mimeType": "image/jpeg",
+      "uri": "textures/ClassicConsole_01_arm_1k.jpg"
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "ClassicConsole_01.bin",
+      "byteLength": 98468
+    },
+    {
+      "byteLength": 177540,
+      "extensions": {
+        "EXT_meshopt_compression": {
+          "fallback": true
+        }
+      }
     }
   ],
   "materials": [
     {
-      "doubleSided": true,
       "name": "ClassicConsole_01",
-      "normalTexture": {
-        "index": 0
-      },
+      "doubleSided": true,
       "pbrMetallicRoughness": {
         "baseColorTexture": {
-          "index": 1
+          "index": 0
         },
         "metallicRoughnessTexture": {
           "index": 2
         }
+      },
+      "normalTexture": {
+        "index": 1
       }
     }
   ],
@@ -41,115 +192,48 @@
       "primitives": [
         {
           "attributes": {
-            "POSITION": 0,
-            "NORMAL": 1,
-            "TEXCOORD_0": 2
+            "TEXCOORD_0": 1,
+            "POSITION": 2,
+            "NORMAL": 3
           },
-          "indices": 3,
-          "material": 0
+          "mode": 4,
+          "material": 0,
+          "indices": 0
         }
       ]
     }
   ],
-  "textures": [
+  "nodes": [
     {
-      "sampler": 0,
-      "source": 0
-    },
-    {
-      "sampler": 0,
-      "source": 1
-    },
-    {
-      "sampler": 0,
-      "source": 2
-    }
-  ],
-  "images": [
-    {
-      "mimeType": "image/jpeg",
-      "name": "ClassicConsole_01_nor_gl",
-      "uri": "textures/ClassicConsole_01_nor_gl_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "ClassicConsole_01_diff",
-      "uri": "textures/ClassicConsole_01_diff_1k.jpg"
-    },
-    {
-      "mimeType": "image/jpeg",
-      "name": "ClassicConsole_01_metallic-ClassicConsole_01_roughness",
-      "uri": "textures/ClassicConsole_01_arm_1k.jpg"
-    }
-  ],
-  "accessors": [
-    {
-      "bufferView": 0,
-      "componentType": 5126,
-      "count": 5506,
-      "max": [
-        0.772200882434845,
-        0.9490662217140198,
-        0.250885546207428
+      "name": "ClassicConsole_01",
+      "translation": [
+        0.0006906986236572266,
+        0.47453051666684587,
+        -0.04375216364860535
       ],
-      "min": [
-        -0.7708194851875305,
-        -0.000005188380328036146,
-        -0.33838987350463867
+      "scale": [
+        0.7715101838111877,
+        0.7715101838111877,
+        0.7715101838111877
       ],
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 1,
-      "componentType": 5126,
-      "count": 5506,
-      "type": "VEC3"
-    },
-    {
-      "bufferView": 2,
-      "componentType": 5126,
-      "count": 5506,
-      "type": "VEC2"
-    },
-    {
-      "bufferView": 3,
-      "componentType": 5123,
-      "count": 22698,
-      "type": "SCALAR"
+      "mesh": 0
     }
   ],
-  "bufferViews": [
+  "scenes": [
     {
-      "buffer": 0,
-      "byteLength": 66072,
-      "byteOffset": 0
-    },
-    {
-      "buffer": 0,
-      "byteLength": 66072,
-      "byteOffset": 66072
-    },
-    {
-      "buffer": 0,
-      "byteLength": 44048,
-      "byteOffset": 132144
-    },
-    {
-      "buffer": 0,
-      "byteLength": 45396,
-      "byteOffset": 176192
+      "name": "Scene",
+      "nodes": [
+        0
+      ]
     }
   ],
-  "samplers": [
-    {
-      "magFilter": 9729,
-      "minFilter": 9987
-    }
+  "scene": 0,
+  "extensionsUsed": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ],
-  "buffers": [
-    {
-      "byteLength": 221588,
-      "uri": "ClassicConsole_01.bin"
-    }
+  "extensionsRequired": [
+    "EXT_meshopt_compression",
+    "KHR_mesh_quantization"
   ]
 }
