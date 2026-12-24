@@ -46,12 +46,13 @@ export class FollowCamera {
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.yaw);
     const side = free(head, right, SHOULDER);
     this.side = side < this.side ? side : THREE.MathUtils.damp(this.side, side, 3, dt);
-    // close up she is kept nearer the middle of the screen
-    const shoulder = head.clone().addScaledVector(right, this.side * THREE.MathUtils.clamp(this.reach, 0.2, 1));
-
     const back = new THREE.Vector3(0, 0.25, 1.6).applyQuaternion(camera.quaternion);
     const length = back.length();
     const direction = back.normalize();
+    // close up she is kept nearer the middle of the screen. This is measured from the head:
+    // taken from the camera's own distance, it fed back into it and pumped by door frames
+    const behind = free(head, direction, length);
+    const shoulder = head.clone().addScaledVector(right, this.side * THREE.MathUtils.clamp(behind, 0.2, 1));
     const underCeiling = direction.y > 0 ? (TOP - shoulder.y) / direction.y : length;
     const room = Math.max(CLOSEST, free(shoulder, direction, Math.max(0, Math.min(length, underCeiling))));
 
