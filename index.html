@@ -11,7 +11,35 @@
     <div id="subtitle"></div>
     <button id="interact" hidden>Abrir (E)</button>
   </div>
-  <button id="start">Jogar</button>
+  <div id="menu">
+    <h1>VEYLMOOR</h1>
+    <nav>
+      <button id="start">Novo jogo</button>
+      <button id="continue" disabled title="Disponível quando o jogo tiver salvamento">Continuar</button>
+      <button id="open-settings">Configurações</button>
+      <button data-open="controls">Controles</button>
+      <button data-open="credits">Créditos</button>
+    </nav>
+  </div>
+  <div id="settings" class="panel" role="dialog" aria-label="Configurações" hidden>
+    <h2>Configurações</h2>
+    <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
+    <label>Sensibilidade da câmera <input id="sensitivity" type="range" min="0.3" max="2" step="0.1"></label>
+    <label>Legendas <input id="subtitles" type="checkbox"></label>
+    <button id="close-settings">Voltar</button>
+  </div>
+  <div id="controls" class="panel" role="dialog" aria-label="Controles" hidden>
+    <h2>Controles</h2>
+    <p><b>No computador</b><br>WASD: andar<br>Mouse: olhar (clique na tela antes)<br>E: interagir</p>
+    <p><b>No celular</b><br>Metade esquerda da tela: andar<br>Metade direita: olhar<br>Botão na tela: interagir</p>
+    <button data-close>Voltar</button>
+  </div>
+  <div id="credits" class="panel" role="dialog" aria-label="Créditos" hidden>
+    <h2>Créditos</h2>
+    <p>Veylmoor (nome provisório)<br>Um jogo de Maria Ferro</p>
+    <p>Foto da capa: Unsplash<br>Feito com Three.js e Rapier</p>
+    <button data-close>Voltar</button>
+  </div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

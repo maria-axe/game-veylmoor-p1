@@ -1,3 +1,4 @@
+import { settings } from '../menu/settings';
 import lines from '../story/lines.json';
 import { showSubtitle } from '../ui/hud';
 
@@ -21,5 +22,6 @@ export function unlockAudio() {
 
 export function say(id: LineId) {
   showSubtitle(lines[id].pt, lines[id].seconds);
+  players.get(id)!.volume = settings.volume;
   players.get(id)!.play().catch((error) => console.warn('Áudio não tocou', error));
 }

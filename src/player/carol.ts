@@ -20,10 +20,11 @@ export class Carol {
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(RADIUS, HALF * 2), material);
     const nose = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.15), material);
     nose.position.set(0, 0.5, -0.33);
+    torso.castShadow = true;
     this.model.add(torso, nose);
     scene.add(this.model);
 
-    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, HALF + RADIUS + 0.02, 2));
+    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0.3, HALF + RADIUS + 0.02, 1.2));
     this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS), this.body);
     this.controller = world.createCharacterController(0.02);
   }
@@ -52,7 +53,7 @@ export class Carol {
   placeCamera(camera: THREE.PerspectiveCamera) {
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
     const head = this.position.clone().add(new THREE.Vector3(0, 0.6, 0));
-    const offset = new THREE.Vector3(0.45, 0.1, 2).applyQuaternion(camera.quaternion);
+    const offset = new THREE.Vector3(0.4, 0.25, 1.7).applyQuaternion(camera.quaternion);
     const distance = offset.length();
     const direction = offset.normalize();
     const hit = this.world.castShape(head, { x: 0, y: 0, z: 0, w: 1 }, direction, new RAPIER.Ball(0.15), 0, distance, true, undefined, undefined, this.collider);

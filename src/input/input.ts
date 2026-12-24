@@ -1,3 +1,5 @@
+import { settings } from '../menu/settings';
+
 /** Teclado, mouse e toque convertidos nas mesmas ações. */
 export class Input {
   private keys = new Set<string>();
@@ -63,7 +65,7 @@ export class Input {
   }
 
   takeLook() {
-    const look = { x: this.lookX, y: this.lookY };
+    const look = { x: this.lookX * settings.sensitivity, y: this.lookY * settings.sensitivity };
     this.lookX = this.lookY = 0;
     return look;
   }
