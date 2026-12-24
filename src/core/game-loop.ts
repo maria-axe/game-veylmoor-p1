@@ -26,6 +26,9 @@ interface GameParts {
 /** Returns the function that advances and draws one frame of the game. */
 export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scene, { world, level, carol, input, camera, interactButton, showPrompt }: GameParts) {
   const touch = isTouchDevice();
+  // on phones the shadows are redrawn every other frame
+  renderer.shadowMap.autoUpdate = !touch;
+  let frame = 0;
 
   return (dt: number) => {
     carol.update(dt, input);
@@ -54,6 +57,7 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;
     level.cull(camera);
+    if (touch) renderer.shadowMap.needsUpdate = frame++ % 2 === 0;
     renderer.render(scene, camera);
   };
 }

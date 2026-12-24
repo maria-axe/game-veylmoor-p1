@@ -12,6 +12,8 @@ import { AREA_OFFSETS, CABIN_Z, Elevator } from './locations/building/elevator/e
 import { Garage } from './locations/building/garage/garage';
 import { Rooftop } from './locations/building/rooftop/rooftop';
 import { Builder } from './shared/builder';
+import type { Location } from './shared/location';
+import { compileShaders, prepareGraphics } from './shared/prepare-graphics';
 import { RoomVisibility } from './shared/room-visibility';
 
 /** Assembles every place. Places never build one another: they are connected here. */
@@ -35,13 +37,25 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const corridor = new Corridor(builder);
   const elevator = new Elevator(builder);
   elevator.onFloorChange((floor) => corridor.showFloor(floor));
-  const locations = [
-    ...apartment,
-    corridor,
-    elevator,
-    new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop),
-    new Garage(builder, CABIN_Z + AREA_OFFSETS.garage),
-  ];
+  const locations: Location[] = [...apartment, corridor, elevator];
+  const interactables = locations.flatMap((location) => location.interactables);
+
+  // the rooftop and the garage are only built when she first goes there
+  const later: Record<string, (() => Location) | undefined> = {
+    L: () => new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop),
+    G: () => new Garage(builder, CABIN_Z + AREA_OFFSETS.garage),
+  };
+  let gpu: THREE.WebGLRenderer | undefined;
+  elevator.onDeparture((floor) => {
+    const build = later[floor];
+    if (!build) return;
+    delete later[floor];
+    const location = build();
+    locations.push(location);
+    interactables.push(...location.interactables);
+    // the trip hides the wait
+    if (gpu) void compileShaders(gpu, scene);
+  });
 
   /** Waits for every model, including the ones placed on top of others. */
   const loadModels = async () => {
@@ -52,26 +66,26 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     }
   };
 
+  const ready = loadModels().then(() => rooms.merge());
+  let prepared: Promise<void> | undefined;
+  /** Gets textures and shaders ready, without drawing. Safe to call while the menu shows. */
+  const prepare = (renderer: THREE.WebGLRenderer) => {
+    gpu = renderer;
+    const mirrorTarget = (builder.mirrors[0] as Reflector).getRenderTarget();
+    return (prepared ??= ready.then(() => prepareGraphics(renderer, scene, [null, mirrorTarget])));
+  };
+
   return {
-    interactables: locations.flatMap((location) => location.interactables),
+    interactables,
+    prepare,
     walls: builder.walls,
     /** Resolves when all the furniture has arrived. */
-    ready: loadModels(),
+    ready,
 
     /** Draws everything and each mirror once, so nothing stutters the first time. */
     async warmUp(renderer: THREE.WebGLRenderer) {
       const eye = new THREE.PerspectiveCamera(80, 1, 0.1, 200);
-      // shaders are compiled first, all at once: compiling while drawing is one at a time.
-      // The screen and the mirrors need different ones.
-      const targets = [null, (builder.mirrors[0] as Reflector).getRenderTarget()];
-      for (const target of targets) {
-        // set again each time: the cover keeps drawing while we wait
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.setRenderTarget(target);
-        const compiled = renderer.compileAsync(scene, eye);
-        renderer.setRenderTarget(null);
-        await compiled;
-      }
+      await prepare(renderer);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       // one frame without culling sends every texture and shape to the graphics card
       const culled: THREE.Object3D[] = [];

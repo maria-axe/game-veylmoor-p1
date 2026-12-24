@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStatic } from './merge-static';
 
 /** Floor area of a room, walls included. */
 export interface RoomArea {
@@ -85,6 +86,11 @@ export class RoomVisibility {
     let hasLight = false;
     object.traverse((child) => (hasLight ||= (child as THREE.Light).isLight === true));
     if (!hasLight) this.groups.get(room)?.add(object);
+  }
+
+  /** Call once everything has arrived. */
+  merge() {
+    this.groups.forEach(mergeStatic);
   }
 
   /** Call after the camera is placed and before drawing. */

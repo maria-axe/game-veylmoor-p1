@@ -33,6 +33,7 @@ export class ComputerDesk implements Interactable {
     builder.roundedBox([0.26, 0.014, 0.18], metal, [1.1, DESK_TOP + 0.007, 2.68], 0.005);
     this.screen = builder.mesh(new THREE.PlaneGeometry(0.71, 0.4), this.screenOff, [1.1, 1.14, 2.646]);
     this.screen.rotation.y = Math.PI;
+    this.screen.userData.isDynamic = true;
 
     // keyboard with keys, mouse and mousepad (her right hand is on the -x side)
     builder.roundedBox([0.95, 0.006, 0.34], black, [0.98, DESK_TOP + 0.003, 2.34], 0.002);

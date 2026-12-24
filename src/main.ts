@@ -73,6 +73,11 @@ start.addEventListener('click', async () => {
   rain.stop();
 });
 
+// get the house ready while the player is still on the menu
+Promise.all([level.ready, carol.ready])
+  .then(() => level.prepare(renderer))
+  .catch((error) => console.error('Could not prepare the game', error));
+
 const timer = new THREE.Timer();
 const performanceMeter = createPerformanceMeter(renderer);
 renderer.setAnimationLoop(() => {

@@ -17,7 +17,8 @@ menus and action prompts.
         carol-animation.ts, follow-camera.ts
       world/
         create-world.ts        assembles every place and connects them
-        shared/                builder, location, light-pool, materials, assets, art, random
+        shared/                builder, location, light-pool, materials, assets, art, random,
+                               room-visibility, merge-static, prepare-graphics
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
                                sign, picture-frame, ceiling-lamp, pleated-curtain, window-sky
         locations/             one folder per place
@@ -57,6 +58,14 @@ menus and action prompts.
 | Variables | camelCase, no abbreviations | `elevator`, not `lift2` |
 | Fixed constants | UPPER_CASE | `WALK_SPEED` |
 | Booleans | read as a question | `isOpen` |
+
+## Performance rules
+- A new indoor room must be registered with its area and doorways (see `apartment-rooms.ts`) and built
+  through `builder.build(name, ...)`, or it is always drawn.
+- Still things sharing a material are merged once loaded. Anything that moves, hides or swaps material needs
+  `userData.isDynamic = true`.
+- A place far from the start is built only when Carol goes there.
+- On touch devices, shadows and mirrors are redrawn every other frame.
 
 ## Dependency rules
 - `core` does not import `world`.

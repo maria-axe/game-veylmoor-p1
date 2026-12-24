@@ -19,6 +19,7 @@ export class LightSwitch implements Interactable {
     const plate = builder.group(position, turn);
     builder.box([0.09, 0.13, 0.014], ivory, [0, 0, 0], plate);
     this.key = builder.box([0.035, 0.055, 0.014], ivory, [0, 0, 0.012], plate);
+    this.key.userData.isDynamic = true;
     this.apply();
   }
 

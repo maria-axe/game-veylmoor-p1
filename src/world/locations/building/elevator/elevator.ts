@@ -28,6 +28,7 @@ export class Elevator extends Location {
   private viewer = new THREE.Vector3();
   private shift = 0;
   private floorListeners: ((floor: string) => void)[] = [];
+  private departureListeners: ((floor: string) => void)[] = [];
 
   constructor(builder: Builder) {
     super(builder);
@@ -44,6 +45,11 @@ export class Elevator extends Location {
 
   onFloorChange(listener: (floor: string) => void) {
     this.floorListeners.push(listener);
+  }
+
+  /** Called as the doors close, before the trip. */
+  onDeparture(listener: (floor: string) => void) {
+    this.departureListeners.push(listener);
   }
 
   /** How far Carol must be moved along z after changing areas; reading it clears it. */
@@ -78,6 +84,7 @@ export class Elevator extends Location {
     if (this.travel || !this.isInside() || floor === this.floor) return;
     playSwitch(true);
     this.setOpen(false);
+    this.departureListeners.forEach((listener) => listener(floor));
     const steps = Math.abs(FLOOR_NAMES.indexOf(floor) - FLOOR_NAMES.indexOf(this.floor));
     this.travel = { to: floor, time: 0, duration: 2 + steps * 0.6 };
     playMotor(this.travel.duration);

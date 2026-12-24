@@ -21,6 +21,7 @@ export class OilLamp implements Interactable {
     this.flame = builder.mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc060 }), [-2.38, 0.9, -0.46]);
     this.flame.scale.y = 1.8;
     this.flame.visible = false;
+    this.flame.userData.isDynamic = true;
   }
 
   prompt() {
