@@ -1,0 +1,13 @@
+.panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(360px, 90vw); box-sizing: border-box; padding: 20px 24px; max-height: 96vh; overflow: auto; color: #ddd; background: #100c0cf2; border: 1px solid #766; border-radius: 10px; display: flex; flex-direction: column; gap: 14px; }
+.panel h2 { margin: 0; font-weight: normal; text-align: center; }
+.panel label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.panel button { padding: 10px; }
+input { accent-color: #a22; touch-action: auto; }
+.panel p { margin: 0; line-height: 1.6; text-align: center; }
+#floors[hidden] { display: none; }
+#floors { width: min(240px, 80vw); text-align: center; z-index: 5; }
+#floors p { margin: 0; letter-spacing: 0.2em; }
+#floor-buttons { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+#floor-buttons button, #close-floors { padding: 10px; cursor: pointer; }
+#floor-buttons .wide { grid-column: 1 / -1; }
+#floors { max-height: 96vh; }

@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import type { Builder, Vec3 } from '../shared/builder';
+
+/** A door on hinges with its collider. Put the leaf meshes inside "hinge". */
+export class SwingDoor {
+  readonly hinge: THREE.Group;
+  isOpen = false;
+  private collider: RAPIER.Collider;
+
+  constructor(builder: Builder, hingeAt: Vec3, closed: { size: Vec3; position: Vec3 }, private openAngle: number, private speed: number) {
+    this.hinge = builder.group(hingeAt);
+    this.collider = builder.solid(closed.size, closed.position);
+    builder.walls.add(this.collider.handle);
+  }
+
+  setOpen(isOpen: boolean) {
+    this.isOpen = isOpen;
+    this.collider.setEnabled(!isOpen);
+  }
+
+  /** Shuts at once, without animation. */
+  slam() {
+    this.setOpen(false);
+    this.hinge.rotation.y = 0;
+  }
+
+  update(dt: number) {
+    this.hinge.rotation.y = THREE.MathUtils.damp(this.hinge.rotation.y, this.isOpen ? this.openAngle : 0, this.speed, dt);
+  }
+}

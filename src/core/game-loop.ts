@@ -1,0 +1,57 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+import type { Input } from '../input/input';
+import type { Carol } from '../player/carol';
+import { type Interactable, pickTarget } from './interaction';
+import { isTouchDevice } from './settings';
+
+/** What the loop needs from the world. */
+export interface Level {
+  interactables: Interactable[];
+  walls: Set<number>;
+  update(dt: number, viewer: THREE.Vector3): number;
+}
+
+interface GameParts {
+  world: RAPIER.World;
+  level: Level;
+  carol: Carol;
+  input: Input;
+  camera: THREE.PerspectiveCamera;
+  interactButton: HTMLButtonElement;
+  showPrompt(text: string | null): void;
+}
+
+/** Returns the function that advances and draws one frame of the game. */
+export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scene, { world, level, carol, input, camera, interactButton, showPrompt }: GameParts) {
+  const touch = isTouchDevice();
+
+  return (dt: number) => {
+    carol.update(dt, input);
+    world.timestep = dt;
+    world.step();
+
+    const target = pickTarget(level.interactables, carol.position, carol.facing);
+    if (input.takeInteract()) target?.use();
+    // read after using it, so the text changes at once
+    const action = target?.prompt() ?? null;
+    showPrompt(action);
+    // on touch, also a button to press
+    interactButton.hidden = !action || !touch;
+    if (action) interactButton.setAttribute('aria-label', action);
+
+    const shift = level.update(dt, carol.position);
+    if (shift) carol.shift(shift);
+    carol.placeCamera(camera, level.walls);
+
+    // rooftop and garage are far along z; from elsewhere they are not even drawn
+    const far = carol.position.z < -40 ? 50 : 22;
+    if (camera.far !== far) {
+      camera.far = far;
+      camera.updateProjectionMatrix();
+    }
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.3;
+    renderer.render(scene, camera);
+  };
+}

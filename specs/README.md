@@ -1,13 +1,13 @@
-# Specs do Veylmoor P1
+# Veylmoor P1 specs
 
-Fluxo: cada etapa só começa depois que a anterior for aprovada.
+Flow: each step only starts after the previous one is approved.
 
-| Etapa | Documento | Status |
+| Step | Document | Status |
 |---|---|---|
-| 1. Visão | `00-visao.md` | aprovada em 2026-12-24 |
-| 2. Técnica | `01-tecnica.md` | aprovada em 2026-12-24 |
-| 3. Cena 1 | `02-cena-01-pesadelo.md` | aprovada em 2026-12-24 |
-| 4. Falas e legendas | `03-falas.md` | aprovada em 2026-12-24 |
-| 5. Arquitetura | `04-arquitetura.md` | aguardando aprovação |
+| 1. Vision | `00-vision.md` | approved 2026-12-24 |
+| 2. Technical | `01-technical.md` | approved 2026-12-24 |
+| 3. Scene 1 | `02-scene-01-nightmare.md` | approved 2026-12-24 |
+| 4. Lines and subtitles | `03-lines.md` | approved 2026-12-24 |
+| 5. Architecture | `04-architecture.md` | applied to the code 2026-12-24 |
 
-A história vem do projeto `game-veylmoor` (Unity). Aqui é sem engine e em terceira pessoa.
+The story comes from the `game-veylmoor` project (Unity). Here there is no engine and the camera is third person.

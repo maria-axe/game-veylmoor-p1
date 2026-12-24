@@ -1,6 +1,6 @@
-import { settings } from '../menu/settings';
+import { settings } from '../core/settings';
 
-/** Teclado, mouse e toque convertidos nas mesmas ações. */
+/** Keyboard, mouse and touch turned into the same actions. */
 export class Input {
   private keys = new Set<string>();
   private lookX = 0;
@@ -21,7 +21,7 @@ export class Input {
     addEventListener('blur', () => this.keys.clear());
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas) return;
-      // no Linux o navegador às vezes entrega um salto enorme: ignora
+      // on Linux the browser sometimes reports a huge jump: ignore it
       if (Math.abs(e.movementX) > 300 || Math.abs(e.movementY) > 300) return;
       this.lookX += e.movementX;
       this.lookY += e.movementY;
@@ -57,7 +57,7 @@ export class Input {
     canvas.addEventListener('pointercancel', end);
   }
 
-  /** x: direita, y: frente. Comprimento máximo 1. */
+  /** x: right, y: forward. Length at most 1. */
   move(): { x: number; y: number } {
     let x = Number(this.keys.has('KeyD')) - Number(this.keys.has('KeyA'));
     let y = Number(this.keys.has('KeyW')) - Number(this.keys.has('KeyS'));
@@ -69,7 +69,7 @@ export class Input {
     return { x: x / length, y: y / length };
   }
 
-  /** Shift no teclado; no toque, arrastar o dedo bem longe. */
+  /** Shift on the keyboard; on touch, drag the finger far. */
   running() {
     if (this.moveTouch) return Math.hypot(this.moveTouch.dx, this.moveTouch.dy) > 110;
     return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');

@@ -5,11 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <title>Veylmoor</title>
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="/src/style.css">
+  <link rel="stylesheet" href="/src/ui/styles/base.css">
+  <link rel="stylesheet" href="/src/ui/styles/hud.css">
+  <link rel="stylesheet" href="/src/ui/styles/menu.css">
+  <link rel="stylesheet" href="/src/ui/styles/title.css">
+  <link rel="stylesheet" href="/src/ui/styles/panels.css">
+  <link rel="stylesheet" href="/src/ui/styles/loading.css">
 </head>
 <body>
   <div id="hud">
     <div id="subtitle"></div>
+    <div id="performance" hidden></div>
+    <div id="prompt" hidden><kbd>E</kbd><span></span></div>
     <button id="interact" aria-label="Interagir" hidden>✋</button>
     <button id="jump" hidden>Pular</button>
   </div>
@@ -41,6 +48,7 @@
     <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
     <label>Sensibilidade da câmera <input id="sensitivity" type="range" min="0.3" max="2" step="0.1"></label>
     <label>Legendas <input id="subtitles" type="checkbox"></label>
+    <label>Mostrar desempenho (F3) <input id="show-performance" type="checkbox"></label>
     <button id="close-settings">Voltar</button>
   </div>
   <div id="controls" class="panel" role="dialog" aria-label="Controles" hidden>

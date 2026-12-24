@@ -1,12 +1,12 @@
 # Veylmoor P1
 
-Jogo de terror 3D, sem engine (TypeScript + Three.js). Specs em `specs/`.
+3D horror game with no engine (TypeScript + Three.js). Specs in `specs/`.
 
-## Rodar
+## Run
 
     npm install
-    npm run dev              # no PC: http://localhost:5173
-    npm run dev -- --host    # no Android, na mesma rede Wi-Fi: use o endereço "Network"
+    npm run dev              # on the PC: http://localhost:5173
+    npm run dev -- --host    # on Android, same Wi-Fi network: use the "Network" address
 
-PC: WASD para andar, mouse para olhar, E para interagir.
-Celular: metade esquerda da tela anda, metade direita olha, botão para interagir.
+PC: WASD to move, Shift to run, Space to jump, mouse to look, E to interact, F3 for performance.
+Phone: the left half of the screen walks, the right half looks, buttons to jump and interact.

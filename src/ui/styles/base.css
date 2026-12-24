@@ -1,0 +1,6 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: Georgia, serif; touch-action: none; user-select: none; }
+canvas { display: block; }
+button { font: inherit; color: #eee; background: #1a1414dd; border: 1px solid #766; border-radius: 8px; }
+button:hover, button:focus-visible { border-color: #b33; color: #fff; }
+[hidden] { display: none !important; }
+button:disabled { opacity: 0.4; cursor: default; border-color: #766; }
