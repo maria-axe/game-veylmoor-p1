@@ -30,6 +30,10 @@ export class Builder {
   readonly loading: Promise<unknown>[] = [];
   /** Every mirror, so they can be drawn once before the game starts. */
   readonly mirrors: THREE.Object3D[] = [];
+  /** Told about each model when it arrives, and the things built on top of it. */
+  onArrival?: (room: string, object: THREE.Object3D) => void;
+  /** The room being built now. */
+  room?: string;
   readonly random = createRandom(11);
   readonly trim = createMaterial({ color: 0x1f130c, roughness: 0.5 });
   readonly brass = createMaterial({ color: 0xb08d4a, metalness: 0.8, roughness: 0.35 });
@@ -78,7 +82,9 @@ export class Builder {
 
   wall(size: Vec3, position: Vec3, material?: THREE.Material) {
     const length = Math.max(size[0], size[2]);
-    this.box(size, material ?? createPhotoMaterial('wall', length / 2, size[1] / 2, 0x9a948a), position).castShadow = false;
+    const mesh = this.box(size, material ?? createPhotoMaterial('wall', length / 2, size[1] / 2, 0x9a948a), position);
+    mesh.castShadow = false;
+    mesh.userData.isStructure = true;
     this.walls.add(this.solid(size, position).handle);
   }
 
@@ -86,19 +92,25 @@ export class Builder {
   floor(x0: number, x1: number, z0: number, z1: number, material: THREE.Material) {
     const size: Vec3 = [x1 - x0, 0.2, z1 - z0];
     const centre: Vec3 = [(x0 + x1) / 2, -0.1, (z0 + z1) / 2];
-    this.box(size, material, centre);
+    this.box(size, material, centre).userData.isStructure = true;
     this.solid(size, centre);
   }
 
   /** Floor and ceiling of an indoor room. */
   shell(x0: number, x1: number, z0: number, z1: number, material: THREE.Material) {
     this.floor(x0, x1, z0, z1, material);
-    this.box([x1 - x0, 0.1, z1 - z0], createMaterial({ color: 0x55504a }), [(x0 + x1) / 2, 2.75, (z0 + z1) / 2]).castShadow = false;
+    this.ceiling([x1 - x0, 0.1, z1 - z0], [(x0 + x1) / 2, 2.75, (z0 + z1) / 2]);
+  }
+
+  ceiling(size: Vec3, position: Vec3) {
+    const mesh = this.box(size, createMaterial({ color: 0x55504a }), position);
+    mesh.castShadow = false;
+    mesh.userData.isStructure = true;
   }
 
   /** The piece of floor under a doorway. */
   threshold(size: Vec3, position: Vec3, material: THREE.Material = createPhotoMaterial('floor', 0.5, 0.5, 0xa89080)) {
-    this.box(size, material, position);
+    this.box(size, material, position).userData.isStructure = true;
     this.solid(size, position);
   }
 
@@ -110,6 +122,7 @@ export class Builder {
 
   /** Places a model by its centre and base, whatever the origin of the file. */
   place(name: string, { x, z, y = 0, turn = 0, scale = 1, solid = false }: Placement) {
+    const { room } = this;
     const promise = loadModel(name).then((object) => {
       object.rotation.y = turn;
       object.scale.setScalar(scale);
@@ -118,6 +131,7 @@ export class Builder {
       object.position.set(x - center.x, y - bounds.min.y, z - center.z);
       this.scene.add(object);
       object.updateMatrixWorld(true);
+      if (room) this.onArrival?.(room, object);
       if (solid) {
         const size = bounds.getSize(new THREE.Vector3());
         this.solid([size.x, size.y, size.z], [x, y + size.y / 2, z]);
@@ -130,7 +144,19 @@ export class Builder {
 
   /** Places things on top of another model once it arrives. */
   placeOn(base: Promise<THREE.Object3D>, then: (top: number, base: THREE.Object3D) => void) {
-    this.loading.push(base.then((object) => then(new THREE.Box3().setFromObject(object).max.y, object)));
+    const { room } = this;
+    this.loading.push(base.then((object) => this.build(room, () => then(new THREE.Box3().setFromObject(object).max.y, object))));
+  }
+
+  /** Runs a piece of building and reports what it added to the scene as part of the room. */
+  build<T>(room: string | undefined, make: () => T): T {
+    const before = new Set(this.scene.children);
+    const outer = this.room;
+    this.room = room;
+    const made = make();
+    this.room = outer;
+    if (room) for (const object of this.scene.children.filter((child) => !before.has(child))) this.onArrival?.(room, object);
+    return made;
   }
 
   /** A row of books of different sizes, some leaning; one mesh per colour. */

@@ -44,6 +44,10 @@ export class Bedroom extends Location {
     this.interactables.push(lamp, this.door, computer, lightSwitch);
   }
 
+  get isDoorOpen() {
+    return this.door.isOpen;
+  }
+
   override update(dt: number, viewer: THREE.Vector3) {
     this.mirror.visible = this.mirror.position.distanceToSquared(viewer) < 14;
     this.door.update(dt);
@@ -54,7 +58,7 @@ export class Bedroom extends Location {
     const floor = createPhotoMaterial('floor', 3, 3, 0xb8a594);
     floor.roughness = 0.6;
     builder.floor(-2.6, 2.6, -2.5, 2.8, floor);
-    builder.box([5.2, 0.1, 5.3], createMaterial({ color: 0x55504a }), [0, 2.75, 0.15]).castShadow = false;
+    builder.ceiling([5.2, 0.1, 5.3], [0, 2.75, 0.15]);
     builder.wall([5.2, 2.7, 0.2], [0, 1.35, 2.9]);
     builder.wall([0.2, 2.7, 5.3], [-2.7, 1.35, 0.15]);
     builder.wall([0.2, 2.7, 5.3], [2.7, 1.35, 0.15]);

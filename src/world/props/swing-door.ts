@@ -10,6 +10,7 @@ export class SwingDoor {
 
   constructor(builder: Builder, hingeAt: Vec3, closed: { size: Vec3; position: Vec3 }, private openAngle: number, private speed: number) {
     this.hinge = builder.group(hingeAt);
+    this.hinge.userData.isStructure = true;
     this.collider = builder.solid(closed.size, closed.position);
     builder.walls.add(this.collider.handle);
   }

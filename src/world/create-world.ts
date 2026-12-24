@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { APARTMENT_ROOMS, apartmentDoorways } from './locations/apartment/apartment-rooms';
 import { Bathroom } from './locations/apartment/bathroom/bathroom';
 import { Bedroom } from './locations/apartment/bedroom/bedroom';
 import { Hallway } from './locations/apartment/hallway/hallway';
@@ -10,21 +11,31 @@ import { AREA_OFFSETS, CABIN_Z, Elevator } from './locations/building/elevator/e
 import { Garage } from './locations/building/garage/garage';
 import { Rooftop } from './locations/building/rooftop/rooftop';
 import { Builder } from './shared/builder';
+import { RoomVisibility } from './shared/room-visibility';
 
 /** Assembles every place. Places never build one another: they are connected here. */
 export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const builder = new Builder(scene, world);
   scene.add(new THREE.HemisphereLight(0x8090bc, 0x2a2018, 1.4));
 
+  // the apartment is built room by room, so each one can be left out of the drawing
+  let bedroom!: Bedroom;
+  const rooms = new RoomVisibility(scene, APARTMENT_ROOMS, apartmentDoorways(() => bedroom.isDoorOpen), builder.mirrors);
+  builder.onArrival = (room, object) => rooms.add(room, object);
+  bedroom = builder.build('bedroom', () => new Bedroom(builder));
+  const apartment = [
+    bedroom,
+    builder.build('hallway', () => new Hallway(builder)),
+    builder.build('bathroom', () => new Bathroom(builder)),
+    builder.build('kitchen', () => new Kitchen(builder)),
+    builder.build('living', () => new LivingRoom(builder)),
+  ];
+
   const corridor = new Corridor(builder);
   const elevator = new Elevator(builder);
   elevator.onFloorChange((floor) => corridor.showFloor(floor));
   const locations = [
-    new Bedroom(builder),
-    new Hallway(builder),
-    new Bathroom(builder),
-    new Kitchen(builder),
-    new LivingRoom(builder),
+    ...apartment,
     corridor,
     elevator,
     new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop),
@@ -65,6 +76,9 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         renderer.render(scene, eye);
       }
     },
+
+    /** Hides the rooms that do not show. Call once the camera is in place. */
+    cull: (camera: THREE.PerspectiveCamera) => rooms.update(camera),
 
     /** Returns how far Carol must be moved along z when the elevator changes areas. */
     update(dt: number, viewer: THREE.Vector3) {

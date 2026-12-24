@@ -10,6 +10,7 @@ export interface Level {
   interactables: Interactable[];
   walls: Set<number>;
   update(dt: number, viewer: THREE.Vector3): number;
+  cull(camera: THREE.PerspectiveCamera): void;
 }
 
 interface GameParts {
@@ -52,6 +53,7 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     }
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;
+    level.cull(camera);
     renderer.render(scene, camera);
   };
 }
