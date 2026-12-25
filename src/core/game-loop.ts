@@ -73,7 +73,8 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     carol.placeCamera(camera, level.walls);
 
     // rooftop and garage are far along z; from elsewhere they are not even drawn
-    const far = carol.position.z < -40 ? 50 : 22;
+    // the garage opens onto the street, which is seen a long way
+    const far = carol.position.z < -60 ? 140 : carol.position.z < -40 ? 50 : 22;
     if (camera.far !== far) {
       camera.far = far;
       camera.updateProjectionMatrix();

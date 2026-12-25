@@ -4,6 +4,7 @@ import type { Controls, Interactable, Seat } from '../../../../core/interaction'
 import type { Grip } from '../../../../player/carol-hands';
 import { showSubtitle } from '../../../../ui/hud';
 import type { Builder } from '../../../shared/builder';
+import { CEILING, HALF } from './size';
 import { createShadowMaterial } from './vehicles';
 
 /** How far the driver's door swings, as the model says. */
@@ -41,6 +42,8 @@ export class CarolCar {
   private tyres: { node: THREE.Object3D; rest: THREE.Quaternion; steers: boolean }[] = [];
   private isOpen = false;
   private cabinLight;
+  /** One lamp for both headlights. Always in the scene, dark while she is away: adding it later would stall. */
+  private beam = new THREE.SpotLight(0xfff0d4, 0, 32, 0.62, 0.55, 1.1);
   private collider: RAPIER.Collider;
 
   private place: THREE.Vector3; // the middle of the car, on the floor
@@ -62,7 +65,10 @@ export class CarolCar {
   };
   private seat: Seat;
 
+  private garageZ: number;
+
   constructor(private builder: Builder, x: number, z: number) {
+    this.garageZ = z - HALF + 2.55;
     this.place = new THREE.Vector3(x, 0, z);
     // solid for walking and for the camera; built here to move it and to know which one it is
     this.collider = builder.solid([2.3, 2.1, 4.9], [x, 1.05, z]);
@@ -72,6 +78,8 @@ export class CarolCar {
       grips: this.grips,
       exit: this.exit,
       drive: (dt: number, controls: Controls) => this.drive(dt, controls),
+      // under the beams and the top of the door in the garage (and a step before it), free in the open
+      highest: (at: THREE.Vector3) => (at.x > -9.5 && Math.abs(at.z - this.garageZ) < HALF + 0.5 ? CEILING - 0.7 : 8),
     };
     this.seat = { position: new THREE.Vector3(), turn: 0, pose: 'drive', car, isLocked: () => !this.isOpen };
 
@@ -90,6 +98,7 @@ export class CarolCar {
     this.interactables = [door, driver];
     this.cabinLight = builder.lights.add(0xffe2bc, 1.6, 2.4, [x, 1.75, z - 0.3]);
     this.cabinLight.isOn = false;
+    builder.scene.add(this.beam, this.beam.target);
 
     builder.place('vehicles/carol-4x4.glb', { x, z }).then((model) => this.arrive(model));
   }
@@ -98,7 +107,10 @@ export class CarolCar {
     if (!this.hinge) return;
     this.hinge.rotation.y = THREE.MathUtils.damp(this.hinge.rotation.y, this.isOpen ? OPEN : 0, 7, dt);
     // the lamp inside lights up with the door, and stays while she is in there
-    this.cabinLight.isOn = this.isOpen || viewer.distanceTo(this.seat.position) < 0.8;
+    const isIn = viewer.distanceTo(this.seat.position) < 0.8;
+    this.cabinLight.isOn = this.isOpen || isIn;
+    // the headlights come on with the door shut behind her
+    this.beam.intensity = isIn && !this.isOpen ? 55 : 0;
   }
 
   private arrive(model: THREE.Object3D) {
@@ -152,6 +164,21 @@ export class CarolCar {
     return this.builder.world.intersectionWithShape(at, turn, shape, undefined, undefined, this.collider, undefined, (other) => other.parent() === null) !== null;
   }
 
+  /** Where the car can go: as asked, or else sliding along what it touches. Null: nowhere. */
+  private freeMove(place: THREE.Vector3, heading: number) {
+    // already inside something: any way out will do
+    if (this.collides(this.place, this.heading)) return { place, heading };
+    const ways = [
+      { place, heading },
+      { place, heading: this.heading },
+      { place: new THREE.Vector3(place.x, 0, this.place.z), heading: this.heading },
+      { place: new THREE.Vector3(this.place.x, 0, place.z), heading: this.heading },
+    ];
+    // a way that barely moves is no way
+    const asked = place.distanceTo(this.place);
+    return ways.find((way) => way.place.distanceTo(this.place) > asked * 0.25 && !this.collides(way.place, way.heading));
+  }
+
   private drive(dt: number, { throttle, steer, brake }: Controls) {
     if (!this.model) return 0;
     const slow = (by: number) => (this.speed = Math.sign(this.speed) * Math.max(0, Math.abs(this.speed) - by * dt));
@@ -170,12 +197,16 @@ export class CarolCar {
       const axle = this.place.clone().addScaledVector(ahead(this.heading), REAR_AXLE + this.offset.z);
       axle.addScaledVector(ahead(this.heading + turned / 2), this.speed * dt);
       const place = axle.addScaledVector(ahead(heading), -(REAR_AXLE + this.offset.z));
-      if (this.collides(place, heading) && !this.collides(this.place, this.heading)) {
+      const move = this.freeMove(place, heading);
+      if (!move) {
         this.speed = 0;
         turned = 0;
       } else {
-        this.place.copy(place);
-        this.heading = heading;
+        // grazing something takes a little speed off
+        if (move.heading !== heading || move.place !== place) this.speed *= Math.exp(-2 * dt);
+        turned = move.heading - this.heading;
+        this.place.copy(move.place);
+        this.heading = move.heading;
         this.rolled += (this.speed * dt) / TYRE;
       }
     }
@@ -208,6 +239,8 @@ export class CarolCar {
     at(this.exit, 1.75, 0.75 - this.offset.y, 0.1);
     at(this.seat.position, 0.42, 0.91, -0.14);
     at(this.center, 0, 1.3, 0);
+    at(this.beam.position, 0, 1.05, 2.5);
+    at(this.beam.target.position, 0, 0.35, 11);
     this.seat.turn = this.heading;
     this.cabinLight.position.copy(at(new THREE.Vector3(), 0, 1.75, -0.3));
     this.collider.setTranslation({ x: this.place.x, y: 1.05, z: this.place.z });

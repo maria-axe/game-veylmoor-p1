@@ -20,3 +20,6 @@ CC0 1.0. Each file name is the model name on the site.
 `vehicles/carol-4x4.glb`: "Soft-Top 4x4" by Vinish (https://vinish.dev/free-3d-models/offroad-4x4s),
 licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed here: repainted black,
 chrome wheels, bumpers, steps, grille and mirrors, and the driver's door split from the body.
+
+`public/textures/asphalt_*`, `brick_*` and `pavement_*`: Poly Haven (asphalt_02, red_brick_03,
+concrete_pavement), CC0.

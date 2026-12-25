@@ -10,6 +10,9 @@ const WALK_SPEED = 1.25;
 const RUN_SPEED = 3;
 const JUMP_SPEED = 3; // about half a metre up
 const GRAVITY = 9.81;
+/** How far down the view starts in the car: at the road through her eyes, and from outside. */
+const INSIDE_PITCH = -0.22;
+const OUTSIDE_PITCH = -0.3;
 const HALF = 0.5;
 const RADIUS = 0.23; // narrow enough to pass between the furniture
 /** Height of the body centre when she stands on the floor. */
@@ -33,6 +36,8 @@ export class Carol {
   /** How the player last chose to be in the car. */
   private isFirstPerson = true;
   private head?: THREE.Object3D;
+  /** Seconds since the player last moved the view. */
+  private unlooked = 0;
   /** How far the drawn body still is from the capsule after getting up. */
   private settle = new THREE.Vector3();
 
@@ -85,8 +90,7 @@ export class Carol {
     // looking where the car looks
     if (seat.car) {
       this.camera.yaw = seat.turn + Math.PI;
-      // a little down, to the wheel and her hands
-      this.camera.pitch = -0.46;
+      this.camera.pitch = this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH;
     }
   }
 
@@ -118,14 +122,16 @@ export class Carol {
     this.frame = dt;
     const look = input.takeLook();
     this.camera.look(look.x, look.y);
+    this.unlooked = look.x || look.y ? 0 : this.unlooked + dt;
     // through her eyes she turns her head, not all the way round
     if (this.seat?.car && this.isFirstPerson) this.camera.keepNear(this.seat.turn + Math.PI, 1.15);
 
     const move = input.move();
     if (input.takeView() && this.seat?.car) {
       this.isFirstPerson = !this.isFirstPerson;
-      // outside, from above the parked cars; inside, down to the wheel
-      this.camera.pitch = this.isFirstPerson ? -0.46 : -0.34;
+      // each view starts looking straight ahead
+      this.camera.yaw = this.seat.turn + Math.PI;
+      this.camera.pitch = this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH;
     }
     if (this.seat) {
       const jumps = input.takeJump();
@@ -162,6 +168,10 @@ export class Carol {
   private ride(seat: Seat, car: NonNullable<Seat['car']>, dt: number, input: Input) {
     const before = seat.position.clone();
     const move = input.move();
+    // once she drives off, a view left askew comes back to the road
+    if (Math.hypot(move.x, move.y) > 0.1 && this.unlooked > 1.2) {
+      this.camera.ease(seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH, 1 - Math.exp(-3 * dt));
+    }
     // with the door open the pedals do nothing
     const isShut = seat.isLocked?.() ?? false;
     const turned = car.drive(dt, isShut ? { throttle: move.y, steer: move.x, brake: input.braking() } : { throttle: 0, steer: 0, brake: true });
@@ -190,7 +200,7 @@ export class Carol {
     if (car) {
       // through her eyes the head itself is not drawn, or her hair would fill the view
       this.head?.scale.setScalar(this.isFirstPerson ? 0.001 : 1);
-      if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body);
+      if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body, car.highest, this.frame);
       const ahead = new THREE.Vector3(Math.sin(this.seat!.turn), 0, Math.cos(this.seat!.turn));
       const eye = this.head.getWorldPosition(new THREE.Vector3()).addScaledVector(ahead, 0.09);
       eye.y += 0.01;

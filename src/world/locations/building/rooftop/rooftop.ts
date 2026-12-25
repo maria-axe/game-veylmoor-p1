@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import type { Builder, Vec3 } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
@@ -10,12 +11,13 @@ import { createStringLights } from './string-lights';
 
 /** Leisure rooftop. The elevator door is at x = 10, z = doorZ. */
 export class Rooftop extends Location {
+  private sky: THREE.Mesh;
   private pool: Pool;
 
   constructor(builder: Builder, private z: number) {
     super(builder);
     const materials = createRooftopMaterials();
-    createNightSky(builder.scene, z);
+    this.sky = createNightSky(builder.scene, z);
     builder.floor(-6, 10, z - 7, z + 7, createPhotoMaterial('floor', 4, 4, 0xc09a78));
     this.buildEdges(materials);
     this.pool = new Pool(builder, -1.2, z - 2.6, z, materials);
@@ -25,7 +27,9 @@ export class Rooftop extends Location {
     this.buildLamps();
   }
 
-  override update(dt: number) {
+  override update(dt: number, viewer: THREE.Vector3) {
+    // from the street this dome would hang in the air
+    this.sky.visible = viewer.z > -60;
     this.pool.update(dt);
   }
 

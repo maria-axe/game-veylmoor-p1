@@ -11,9 +11,10 @@ import { Corridor } from './locations/building/corridor/corridor';
 import { AREA_OFFSETS, CABIN_Z, Elevator } from './locations/building/elevator/elevator';
 import { Garage } from './locations/building/garage/garage';
 import { Rooftop } from './locations/building/rooftop/rooftop';
+import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
 import type { Location } from './shared/location';
-import { compileShaders, prepareGraphics } from './shared/prepare-graphics';
+import { prepareGraphics } from './shared/prepare-graphics';
 import { RoomVisibility } from './shared/room-visibility';
 
 /** Assembles every place. Places never build one another: they are connected here. */
@@ -40,22 +41,17 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const locations: Location[] = [...apartment, corridor, elevator];
   const interactables = locations.flatMap((location) => location.interactables);
 
-  // the rooftop and the garage are only built when she first goes there
-  const later: Record<string, (() => Location) | undefined> = {
-    L: () => new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop),
-    G: () => new Garage(builder, CABIN_Z + AREA_OFFSETS.garage),
-  };
-  let gpu: THREE.WebGLRenderer | undefined;
-  elevator.onDeparture((floor) => {
-    const build = later[floor];
-    if (!build) return;
-    delete later[floor];
-    const location = build();
-    locations.push(location);
-    interactables.push(...location.interactables);
-    // the trip hides the wait
-    if (gpu) void compileShaders(gpu, scene);
-  });
+  // built with the rest, behind the loading screen: building them during a lift ride froze
+  // the game, since every new light makes the graphics card start all over again
+  const streetZ = CABIN_Z + AREA_OFFSETS.garage;
+  const far = [
+    new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop),
+    // the garage door opens onto the street
+    new Garage(builder, streetZ),
+    new Street(builder, streetZ),
+  ];
+  locations.push(...far);
+  interactables.push(...far.flatMap((location) => location.interactables));
 
   /** Waits for every model, including the ones placed on top of others. */
   const loadModels = async () => {
@@ -70,7 +66,6 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   let prepared: Promise<void> | undefined;
   /** Gets textures and shaders ready, without drawing. Safe to call while the menu shows. */
   const prepare = (renderer: THREE.WebGLRenderer) => {
-    gpu = renderer;
     const mirrorTarget = (builder.mirrors[0] as Reflector).getRenderTarget();
     return (prepared ??= ready.then(() => prepareGraphics(renderer, scene, [null, mirrorTarget])));
   };
@@ -113,8 +108,15 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       builder.lights.update(viewer);
       // outdoors the fog starts further away, so the rooftop and sky can be seen
       const fog = scene.fog as THREE.Fog;
-      fog.near = elevator.isOutdoors ? 12 : 6;
-      fog.far = elevator.isOutdoors ? 40 : 18;
+      const inStreet = isStreet(viewer, streetZ);
+      fog.near = inStreet ? 25 : elevator.isOutdoors ? 12 : 6;
+      fog.far = inStreet ? 95 : elevator.isOutdoors ? 40 : 18;
+      // walking up to the garage door, the street beyond it comes out of the dark
+      if (!inStreet && viewer.z < -60) {
+        const near = THREE.MathUtils.smoothstep(-viewer.x, -4, 7);
+        fog.near = THREE.MathUtils.lerp(12, 25, near);
+        fog.far = THREE.MathUtils.lerp(36, 95, near);
+      }
       return elevator.takeShift();
     },
   };

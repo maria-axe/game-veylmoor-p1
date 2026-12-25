@@ -7,4 +7,5 @@ export function createNightSky(scene: THREE.Scene, z: number) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(24, 48, 24), material);
   sky.position.set(2, -1, z);
   scene.add(sky);
+  return sky;
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
+import { HALF } from './size';
 
 /** The files are about 1.9 long: scale gives the real size; width and length are of the file. */
 const VEHICLES = {
@@ -33,9 +34,9 @@ export function parkVehicles(builder: Builder, z: number) {
     builder.mesh(patch, shadow, [x, 0.009, at]).castShadow = false;
   };
   // the back row looks towards +z, the front row towards -z
-  (['burgundy-hatchback-car', 'black-sedan-car', 'white-suv'] as const).forEach((name, i) => park(name, -6 + i * 2.8, z - 4.6, 0));
-  park('navy-blue-sedan-car', -6, z + 4.6, Math.PI);
-  park('blue-street-motorbike', -3.2, z + 5.2, Math.PI);
+  (['burgundy-hatchback-car', 'black-sedan-car', 'white-suv'] as const).forEach((name, i) => park(name, -6 + i * 2.8, z - HALF + 2.4, 0));
+  park('navy-blue-sedan-car', -6, z + HALF - 2.4, Math.PI);
+  park('blue-street-motorbike', -3.2, z + HALF - 1.8, Math.PI);
   // the last space is for Carol's own car, which brings its shadow along; the spaces beside and
   // across from it stay empty, or there would be no room to drive out
 }
