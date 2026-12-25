@@ -12,7 +12,7 @@ interface MirrorOptions {
   resolution: { desktop: [number, number]; touch: [number, number] };
 }
 
-/** On phones the reflection is redrawn every other frame: it costs a second drawing of the house. */
+/** The reflection is redrawn every other frame: it costs a second drawing of the house. */
 function reflectEveryOtherFrame(glass: Reflector) {
   const reflect = glass.onBeforeRender;
   let last = 0;
@@ -36,7 +36,7 @@ export class WallMirror {
     this.glass.position.set(...position);
     this.glass.rotation.y = turn;
     this.glass.userData.isDynamic = true;
-    if (isTouchDevice()) reflectEveryOtherFrame(this.glass);
+    reflectEveryOtherFrame(this.glass);
     builder.scene.add(this.glass);
     builder.mirrors.push(this.glass);
   }

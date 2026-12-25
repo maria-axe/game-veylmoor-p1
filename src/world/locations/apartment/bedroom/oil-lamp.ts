@@ -17,6 +17,9 @@ export class OilLamp implements Interactable {
     this.light.castShadow = !isTouchDevice();
     this.light.shadow.mapSize.set(1024, 1024);
     this.light.shadow.bias = -0.004;
+    // unlit, it casts nothing: its shadow is drawn once, to exist, and again when lit
+    this.light.shadow.autoUpdate = false;
+    this.light.shadow.needsUpdate = true;
     builder.scene.add(this.light);
     this.flame = builder.mesh(new THREE.SphereGeometry(0.022, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffc060 }), [-2.38, 0.9, -0.46]);
     this.flame.scale.y = 1.8;
@@ -31,6 +34,8 @@ export class OilLamp implements Interactable {
   use() {
     this.isLit = !this.isLit;
     this.light.intensity = this.isLit ? 8 : 0;
+    this.light.shadow.autoUpdate = this.isLit;
+    this.light.shadow.needsUpdate = true;
     this.flame.visible = this.isLit;
   }
 }
