@@ -11,11 +11,14 @@ import { groundHeight, HILL, setForest } from '../../shared/ground';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import type { CarolCar } from '../building/garage/carol-car';
 import { CITY_END } from '../outside/avenue-bend';
-import { buildCabin, CABIN_AT, inClearing, ROAD_END } from './cabin';
+import { buildCabin, CABIN_AT, FRONT, inClearing, ROAD_END } from './cabin';
+import { ashore, buildLake, isLake, shore } from './lake';
 import { buildOldStation, type OldStation } from './old-station';
 import { createForestSky } from './forest-sky';
 import { sway, windTime } from './sway';
 import { buildTrack } from './track';
+import { createLitter } from './cabin-woods';
+import { dressTrail } from './trail';
 import { board, paint } from '../outside/paint';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 
@@ -26,8 +29,16 @@ const PATH = samplePath([[0, 0], [-80, 0], [-170, -30], [-260, 10], [-350, 45], 
 /** The old gas station, on the north side near the end. */
 const LOT = { from: -874, to: -830, near: -7, far: -30 };
 /** The dirt road off to the left at the crossroads, up to the cabin. */
-const TRACK = samplePath([[-1181, 3], [-1181, 24], [-1187, 35], [-1198, CABIN_AT], [-1225, CABIN_AT], [-1252, CABIN_AT]], 2);
-const onTrack = (x: number, at: number) => TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 12);
+const TRACK = samplePath([
+  [-1181, 3], [-1181, 24], [-1187, 35], [-1198, 40], [-1225, 40],
+  // winding down through the old woods
+  [-1256, 42], [-1284, 52], [-1298, 72], [-1304, 94],
+  // then round the north shore of the lake, keeping the water on the left
+  ...[-68, -82, -96, -110, -124, -138, -150].map((degrees) => shore(THREE.MathUtils.degToRad(degrees), 11)),
+  // and in beside the house
+  [FRONT + 5, CABIN_AT - 20], [FRONT + 1, CABIN_AT - 9],
+], 2);
+const onTrack = (x: number, at: number, within = 12) => TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < within);
 const onRoad = (x: number, at: number) => PATH.some((other) => Math.hypot(other.x - x, other.at - at) < 8.4);
 const inLot = (x: number, at: number) => x > LOT.from && x < LOT.to && at < -4 && at > LOT.far;
 
@@ -50,6 +61,9 @@ export class Forest extends Location {
     return { isFuelPaid: this.station.isPaid, isCarAtPump: this.station.isCarAtPump() };
   }
   private hasCommented = false;
+  private pineShape!: THREE.BufferGeometry;
+  private pineLook!: THREE.Material;
+  private water!: THREE.Object3D;
 
   constructor(builder: Builder, private streetZ: number, private car: CarolCar) {
     super(builder);
@@ -58,8 +72,11 @@ export class Forest extends Location {
     builder.scene.add(this.group);
     this.buildRoad();
     this.plantTrees();
+    this.plantShores();
+    dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7));
+    this.water = buildLake(builder, this.group, this.z, this.sky.haze, this.sky.starlight);
     this.station = this.buildStation();
-    this.cabin = buildCabin(builder, this.group, this.z);
+    this.cabin = buildCabin(builder, this.group, this.z, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
     this.interactables.push(this.cabin.door);
     this.group.add(this.sky.mesh);
   }
@@ -81,7 +98,6 @@ export class Forest extends Location {
     this.car.moveTo(ROAD_END + 12, this.z, -Math.PI / 2, 0);
   }
 
-  /** True while she is out on the forest road. */
   private readonly sky = createForestSky();
 
   /** The colour of the fog, which the foot of the sky must match. */
@@ -91,6 +107,11 @@ export class Forest extends Location {
 
   isAt(viewer: THREE.Vector3) {
     return viewer.z < this.z + 400;
+  }
+
+  /** Round the lake and in the yard before the house. */
+  isByCabin(viewer: THREE.Vector3) {
+    return this.isAt(viewer) && viewer.x < FRONT + 34 && Math.abs(viewer.z - this.z - CABIN_AT) < 24;
   }
 
   isAtStation(viewer: THREE.Vector3) {
@@ -122,10 +143,12 @@ export class Forest extends Location {
       saveCheckpoint('road');
     }
     if (!this.group.visible) return;
+    // from the asphalt it is lost behind the woods, and need not mirror them
+    this.water.visible = viewer.x < HILL.foot || viewer.z > this.z + 30;
     windTime.value += dt;
     this.sky.mesh.position.set(viewer.x, 0, viewer.z);
     this.station.update(dt, viewer);
-    this.cabin.update(dt, viewer, this.car.state(viewer).isInCar);
+    this.cabin.update(dt, viewer);
     // back by the car, what has just happened sinks in
     if (this.hasTalked && !this.hasCommented && Math.hypot(viewer.x - this.car.position.x, viewer.z - this.car.position.z) < 5) {
       this.hasCommented = true;
@@ -147,14 +170,19 @@ export class Forest extends Location {
     const white = createMaterial({ color: 0x9a9b96, roughness: 0.7 });
     const flat = 40 - HILL.foot;
     builder.box([flat, 0.2, 260], earth, [40 - flat / 2, -0.14, z], group).castShadow = false;
-    builder.solid([1320, 0.2, 260], [-620, -0.11, z]);
+    builder.solid([1660, 0.2, 690], [-790, -0.11, z + 215]);
     // the hill: her feet and the wheels follow groundHeight, so it needs no collider
-    const west = -1480;
-    const hill = new THREE.PlaneGeometry(HILL.foot - west, 260, (HILL.foot - west) / 2, 130).rotateX(-Math.PI / 2).translate((HILL.foot + west) / 2, -0.04, z);
+    // far enough west and south to hold the lake and the woods round it
+    const west = -1610;
+    const hill = new THREE.PlaneGeometry(HILL.foot - west, 690, (HILL.foot - west) / 4, 230).rotateX(-Math.PI / 2).translate((HILL.foot + west) / 2, -0.04, z + 215);
     const points = hill.attributes.position;
-    for (let i = 0; i < points.count; i++) points.setY(i, points.getY(i) + groundHeight(points.getX(i), points.getZ(i)));
+    for (let i = 0; i < points.count; i++) {
+      points.setY(i, points.getY(i) + groundHeight(points.getX(i), points.getZ(i)));
+      hill.attributes.uv.setXY(i, points.getX(i) * 0.28, -(points.getZ(i) - z) * 0.28);
+    }
     hill.computeVertexNormals();
-    builder.mesh(hill, earth, [0, 0, 0], group).castShadow = false;
+    // deep in the woods the ground is fallen leaves, as round the cabin
+    builder.mesh(hill, new THREE.MeshStandardMaterial({ map: createLitter(builder.random), roughness: 1 }), [0, 0, 0], group).castShadow = false;
     ribbon(PATH, -5, 5, -0.01, z, asphalt, group);
     ribbon(PATH, -7.5, -5, -0.02, z, dirt, group);
     ribbon(PATH, 5, 7.5, -0.02, z, dirt, group);
@@ -187,8 +215,8 @@ export class Forest extends Location {
   /** The road carries on into the fog; a dirt one climbs away to the left, lit at its corner. */
   private buildCrossroads() {
     const { builder, group, z } = this;
-    buildTrack(group, TRACK, z, builder.random, (x, at) => at > 14 && !inClearing(x, at) && !onRoad(x, at));
-    for (const offset of [-5, 5]) barrier(builder, TRACK, offset, 1.4, z, (point) => point.y < 8, (x, at) => groundHeight(x, z + at));
+    buildTrack(group, TRACK, z, builder.random, (x, at) => at > 14 && !inClearing(x, at) && !onRoad(x, at) && !isLake(x, at, 5) && !onTrack(x, at, 7), inClearing);
+    for (const offset of [-5, 5]) barrier(builder, TRACK, offset, 1.4, z, (point) => point.y < 8 || inClearing(point.x, point.y), (x, at) => groundHeight(x, z + at));
     const pole = createMaterial({ color: 0x1d160f, roughness: 1 });
     builder.box([0.12, 2.9, 0.12], pole, [ROAD_END - 6.3, 1.45, z + 11], group);
     builder.box([0.22, 0.3, 0.22], createMaterial({ color: 0x201a10, emissive: 0xffb060, emissiveIntensity: 2.2 }), [ROAD_END - 6.3, 3, z + 11], group);
@@ -206,9 +234,9 @@ export class Forest extends Location {
   private plantTrees() {
     const { group, z } = this;
     const { random } = this.builder;
-    const material = sway(new THREE.MeshLambertMaterial({ map: this.pine(), alphaTest: 0.5, side: THREE.DoubleSide }), 0.13, 'position.y / 9.0');
+    const material = (this.pineLook = sway(new THREE.MeshLambertMaterial({ map: this.pine(), alphaTest: 0.5, side: THREE.DoubleSide }), 0.13, 'position.y / 9.0'));
     // three boards crossed, standing on the ground
-    const shape = mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(4.6, 9).translate(0, 4.5, 0).rotateY((i * Math.PI) / 3)));
+    const shape = (this.pineShape = mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(4.6, 9).translate(0, 4.5, 0).rotateY((i * Math.PI) / 3))));
     const item = new THREE.Object3D();
     const tint = new THREE.Color();
     for (let start = 0; start < PATH.length - 1; start += 15) {
@@ -221,7 +249,7 @@ export class Forest extends Location {
             const spot = beside(sample, offset);
             const [x, at] = [spot.x + (random() - 0.5) * 4, spot.y + (random() - 0.5) * 2];
             // never on the road, where it winds back, nor in the station's lot
-            if (inLot(x, at) || inClearing(x, at) || onTrack(x, at) || onRoad(x, at)) continue;
+            if (inLot(x, at) || inClearing(x, at) || onTrack(x, at) || onRoad(x, at) || isLake(x, at, 6)) continue;
             spots.push([x, at, isBrush ? 0.16 + random() * 0.12 : 0.7 + random() * 0.8]);
           }
         }
@@ -240,7 +268,7 @@ export class Forest extends Location {
     const beyond: [number, number, number][] = [];
     for (let i = 0; i < 1100; i++) {
       const [x, at] = [ROAD_END + 6 - random() * 140, -40 + random() * 125];
-      if (inClearing(x, at) || onTrack(x, at) || onRoad(x, at)) continue;
+      if (inClearing(x, at) || onTrack(x, at) || onRoad(x, at) || isLake(x, at, 6)) continue;
       beyond.push([x, at, 0.6 + random() * 0.8]);
     }
     const woods = new THREE.InstancedMesh(shape, material, beyond.length);
@@ -253,6 +281,49 @@ export class Forest extends Location {
       woods.setColorAt(i, tint.setScalar(0.5 + random() * 0.4));
     });
     group.add(woods);
+  }
+
+  /**
+   * The woods that close the lake all round, thickest at the water so that they stand against
+   * the sky across it. In eight pieces, so that those behind her are left out.
+   */
+  private plantShores() {
+    const { group, z } = this;
+    const { random } = this.builder;
+    const item = new THREE.Object3D();
+    const tint = new THREE.Color();
+    const plant = (candidates: [number, number][]) => {
+      const spots = candidates
+        .filter(([x, at]) => !(at < 14 || inClearing(x, at) || onTrack(x, at, 9) || onRoad(x, at) || isLake(x, at, 4)))
+        .map(([x, at]) => [x, at, 0.65 + random() * 0.85] as const);
+      const trees = new THREE.InstancedMesh(this.pineShape, this.pineLook, spots.length);
+      spots.forEach(([x, at, size], i) => {
+        // far to the north-east the ground drops away under the water: those stand at its height
+        item.position.set(x, (at > 100 ? HILL.height : groundHeight(x, z + at)) - 0.1, z + at);
+        item.rotation.y = random() * Math.PI;
+        item.scale.setScalar(size);
+        item.updateMatrix();
+        trees.setMatrixAt(i, item.matrix);
+        trees.setColorAt(i, tint.setScalar(0.5 + random() * 0.45));
+      });
+      group.add(trees);
+    };
+    for (let piece = 0; piece < 8; piece++) {
+      plant(Array.from({ length: 420 }, () => ashore((piece + random()) / 8, 5 + random() ** 1.5 * 45)));
+    }
+    // and deep on both sides of the trail, so that no bare ground shows from it
+    for (let start = 0; start < TRACK.length; start += 24) {
+      plant(
+        TRACK.slice(start, start + 24).flatMap((sample) =>
+          [-1, 1].flatMap((side) =>
+            Array.from({ length: 4 }, (): [number, number] => {
+              const spot = beside(sample, side * (12 + random() * 34));
+              return [spot.x + (random() - 0.5) * 3, spot.y + (random() - 0.5) * 3];
+            }),
+          ),
+        ),
+      );
+    }
   }
 
   private pine() {

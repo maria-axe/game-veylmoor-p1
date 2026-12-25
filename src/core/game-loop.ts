@@ -89,7 +89,8 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
 
     // rooftop and garage are far along z; from elsewhere they are not even drawn
     // the garage opens onto the street, which is seen a long way
-    const far = carol.position.z < -60 ? 230 : carol.position.z < -40 ? 50 : 22;
+    // by the lake it sees to the far end of the mist
+    const far = carol.position.x < -1270 && carol.position.z < -60 ? 480 : carol.position.z < -60 ? 230 : carol.position.z < -40 ? 50 : 22;
     if (camera.far !== far) {
       camera.far = far;
       camera.updateProjectionMatrix();

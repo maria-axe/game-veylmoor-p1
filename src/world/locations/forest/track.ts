@@ -144,7 +144,7 @@ function mouth(x: number, z: number, material: THREE.Material, random: Random) {
 }
 
 /** The dirt road up to the cabin: sand, loose stones, a rail fence and tall pines on both sides. */
-export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number, random: Random, isOpen: (x: number, at: number) => boolean) {
+export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number, random: Random, isOpen: (x: number, at: number) => boolean, isYard: (x: number, at: number) => boolean) {
   const up = (x: number, at: number) => groundHeight(x, z + at);
   const sand = createSand(random);
   ribbon(samples.filter((sample) => sample.at >= 10), -4.4, 4.4, 0.008, z, sand, parent, 0.25, false, up);
@@ -190,10 +190,12 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
   const sides = [-5, 5].map((offset) => beyond.map((sample) => beside(sample, offset)));
   const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), wood, beyond.length * 2);
   const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.11, 1), wood, (beyond.length - 1) * 4);
-  sides.flat().forEach((spot, i) => put(posts, i, spot.x, 0.55, spot.y));
+  // no fence across the yard of the cabin: there the posts are sunk out of sight
+  sides.flat().forEach((spot, i) => put(posts, i, spot.x, isYard(spot.x, spot.y) ? -9 : 0.55, spot.y));
   let rail = 0;
   for (const side of sides) {
     for (let i = 1; i < side.length; i++) {
+      if ([side[i - 1], side[i]].some((spot) => isYard(spot.x, spot.y))) continue;
       for (const height of [0.5, 0.92]) {
         const [a, b] = [side[i - 1], side[i]].map((spot) => new THREE.Vector3(spot.x, height + up(spot.x, spot.y), z + spot.y));
         item.position.copy(a).add(b).multiplyScalar(0.5);
@@ -235,9 +237,10 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
     if (i % 2 || sample.at < 13) return;
     for (const offset of [-6.2, 6.2]) {
       const spot = beside(sample, offset + (random() - 0.5) * 0.6);
-      brush.push([spot.x, up(spot.x, spot.y) + 0.25, z + spot.y, 0.6 + random() * 0.35]);
+      if (!isYard(spot.x, spot.y)) brush.push([spot.x, up(spot.x, spot.y) + 0.25, z + spot.y, 0.6 + random() * 0.35]);
     }
   });
+  rails.count = rail;
   parent.add(createBushes(random, brush), pebbles, posts, rails, trunks, ...crowns);
 }
 

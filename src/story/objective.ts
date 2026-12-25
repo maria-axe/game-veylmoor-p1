@@ -13,6 +13,8 @@ export interface Progress {
   isFuelPaid: boolean;
   isOnForestRoad: boolean;
   isAtCabin: boolean;
+  /** Past the lake, within sight of the house. */
+  isByCabin: boolean;
   isUpTheHill: boolean;
   isPastTurn: boolean;
   isAtOldStation: boolean;
@@ -25,7 +27,10 @@ export function objective(progress: Progress) {
   if (hold.isTalking) return 'Escolha o que responder';
   if (progress.isAtCabin) {
     if (progress.isPastTurn) return 'Volte: a cabana fica na estrada de terra';
-    if (isInCar) return progress.isUpTheHill ? 'Estacione em frente à cabana e desça' : 'Vire à esquerda e suba a estrada de terra';
+    if (isInCar) {
+      if (progress.isByCabin) return 'Estacione ao lado da cabana e desça';
+      return progress.isUpTheHill ? 'Siga a trilha contornando o lago' : 'Vire à esquerda e suba a estrada de terra';
+    }
     return 'Vá até a cabana';
   }
   if (progress.isOnForestRoad) {

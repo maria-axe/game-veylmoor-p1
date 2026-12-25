@@ -12,7 +12,7 @@ const vertexShader = `
 `;
 
 const fragmentShader = `
-  uniform float windTime;
+  uniform float windTime, starlight;
   uniform vec3 haze, moonDirection;
   uniform sampler2D moon;
   varying vec3 ray;
@@ -55,7 +55,7 @@ const fragmentShader = `
     float across = dot(dir, normalize(vec3(0.45, 0.35, 0.82)));
     float band = exp(-across * across * 16.0) * fbm(dir.xz * 5.0 + dir.y * 3.0);
     color += vec3(0.05, 0.055, 0.085) * band;
-    vec3 light = vec3(0.85, 0.9, 1.0) * (stars(dir, 90.0, 0.90) + stars(dir, 190.0, 0.93) * 0.55 + stars(dir, 260.0, 0.9) * band);
+    vec3 light = vec3(0.85, 0.9, 1.0) * (stars(dir, 90.0, 0.90) + stars(dir, 190.0, 0.93) * 0.55 + stars(dir, 260.0, 0.9) * band) * starlight;
 
     // moon, with the NASA map, and its glow
     vec3 right = normalize(cross(moonDirection, vec3(0.0, 1.0, 0.0)));
@@ -95,8 +95,10 @@ export function createForestSky() {
   const haze = new THREE.Color(0x2a352c);
   const moon = new THREE.TextureLoader().load('textures/moon.jpg');
   moon.colorSpace = THREE.SRGBColorSpace;
+  // turned down while the lake draws its reflection: stars on ripples turn to white scratches
+  const starlight = { value: 1 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { windTime, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: new THREE.Vector3(-1, 0.55, -0.22).normalize() } },
+    uniforms: { windTime, starlight, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: new THREE.Vector3(-1, 0.55, -0.22).normalize() } },
     vertexShader,
     fragmentShader,
     side: THREE.BackSide,
@@ -107,5 +109,5 @@ export function createForestSky() {
   mesh.renderOrder = 10;
   mesh.frustumCulled = false;
   mesh.userData.isDynamic = true;
-  return { mesh, haze };
+  return { mesh, haze, starlight };
 }

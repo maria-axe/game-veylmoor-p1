@@ -8,8 +8,8 @@ import { showSubtitle } from '../../../../ui/hud';
 import type { Builder } from '../../../shared/builder';
 import { AVENUE } from '../../outside/layout';
 import { Tank } from './fuel';
-import { PARKING } from '../../forest/cabin';
-import { groundHeight, HILL } from '../../../shared/ground';
+import { isFootOnly } from '../../forest/cabin';
+import { groundHeight } from '../../../shared/ground';
 import { CEILING, HALF } from './size';
 import { createShadowMaterial } from './vehicles';
 
@@ -337,8 +337,8 @@ export class CarolCar {
 
   /** True when the car, so placed, would be inside a wall, a pillar or another car. */
   private collides(place: THREE.Vector3, heading: number) {
-    // up at the cabin it stops short of the veranda, leaving her room to the door
-    if (place.x < PARKING && groundHeight(place.x, place.z) > HILL.height - 0.5) return true;
+    // up at the cabin the porch and the deck are left to her feet
+    if (isFootOnly(place.x, place.z)) return true;
     // above the floor and the low stops of the spaces
     const shape = new RAPIER.Cuboid(1.05, 0.7, 2.38);
     const turn = new THREE.Quaternion().setFromAxisAngle(UP, heading);

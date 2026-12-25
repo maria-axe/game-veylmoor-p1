@@ -149,6 +149,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         hasTalked: forest.hasTalked,
         ...state,
         isAtCabin: forest.isAtCabin(viewer),
+        isByCabin: forest.isByCabin(viewer),
         isUpTheHill: viewer.x < HILL.top,
         isPastTurn: viewer.x < HILL.foot - 6 && groundHeight(viewer.x, viewer.z) === 0,
         isDownstairs: viewer.z < -60,
@@ -211,8 +212,10 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       fog.color.copy(isInForest ? air : dark);
       scene.background = isInForest ? air : sky;
       if (isInForest) {
-        fog.near = 6;
-        fog.far = 75;
+        // the mist draws back over the lake, so that it shows how far it goes
+        const open = THREE.MathUtils.smoothstep(-viewer.x, 1270, 1315);
+        fog.near = THREE.MathUtils.lerp(6, 35, open);
+        fog.far = THREE.MathUtils.lerp(75, 300, open);
       }
       street.mist(fog.color);
       forest.mist(fog.color);

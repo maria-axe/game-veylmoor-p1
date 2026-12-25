@@ -5,16 +5,8 @@ import { groundHeight } from '../../shared/ground';
 import { paint } from '../outside/paint';
 import { createBark, createBushes, createNeedles, createWeeds, crown } from './track';
 
-/**
- * The woods pressing in on the cabin, so that no bare ground is left about it: leaf litter,
- * pines young and old, brush, grass, stones and fallen trunks. x and z are the middle of the
- * front wall.
- */
-export function growWoods(parent: THREE.Object3D, front: number, z: number, random: ReturnType<typeof createRandom>) {
-  const up = (x: number, at: number) => groundHeight(x, z + at);
-  /** The house and the way up to it are left clear. at: across from the middle of the house. */
-  const isFree = (x: number, at: number, margin = 0) => !(x > front - 8.5 - margin && x < front + 3 + margin && Math.abs(at) < 5.6 + margin) && !(x >= front + 2 && Math.abs(at) < 5.6 + margin);
-
+/** Fallen leaves and twigs on black earth, the floor of these woods. */
+export function createLitter(random: ReturnType<typeof createRandom>) {
   const litter = paint(512, 512, (draw) => {
     draw.fillStyle = '#1d180f';
     draw.fillRect(0, 0, 512, 512);
@@ -29,6 +21,19 @@ export function growWoods(parent: THREE.Object3D, front: number, z: number, rand
     }
   });
   litter.wrapS = litter.wrapT = THREE.RepeatWrapping;
+  return litter;
+}
+
+/**
+ * The woods pressing in on the cabin, so that no bare ground is left about it: leaf litter,
+ * pines young and old, brush, grass, stones and fallen trunks. x and z are the middle of the
+ * front wall.
+ */
+export function growWoods(parent: THREE.Object3D, front: number, z: number, random: ReturnType<typeof createRandom>, isTaken: (x: number, at: number) => boolean) {
+  const up = (x: number, at: number) => groundHeight(x, z + at);
+  /** The house and the way up to it are left clear. at: across from the middle of the house. */
+  const isFree = (x: number, at: number, margin = 0) => !isTaken(x, at) && !(x > front - 1 && Math.abs(at) < 17 + margin) && !(x > front - 5 - margin && at < -5 && at > -12.5 - margin) && !(x > front - 8.5 - margin && x < front + 3 + margin && Math.abs(at) < 5.6 + margin) && !(x >= front + 2 && Math.abs(at) < 5.6 + margin);
+
   const [west, east] = [front - 40, front + 24];
   const ground = new THREE.PlaneGeometry(east - west, 58, 64, 58).rotateX(-Math.PI / 2).translate((west + east) / 2, 0, z);
   const points = ground.attributes.position;
@@ -39,7 +44,7 @@ export function growWoods(parent: THREE.Object3D, front: number, z: number, rand
     ground.attributes.uv.setXY(i, x * 0.28, -at * 0.28);
   }
   ground.computeVertexNormals();
-  const floor = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ map: litter, roughness: 1 }));
+  const floor = new THREE.Mesh(ground, new THREE.MeshStandardMaterial({ map: createLitter(random), roughness: 1 }));
   floor.receiveShadow = true;
   parent.add(floor);
 

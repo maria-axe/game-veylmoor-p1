@@ -1,0 +1,132 @@
+import * as THREE from 'three';
+import type { Builder } from '../../shared/builder';
+import { groundHeight } from '../../shared/ground';
+import { createPhotoMaterial } from '../../shared/materials';
+import { board } from '../outside/paint';
+import { beside, ribbon, type Sample } from '../outside/road';
+import { createBark, createSand, createWeeds } from './track';
+
+/** The signs on the way, each at a share of it: words, the board and the ink. */
+const SIGNS: [number, string, string, string][] = [
+  [0.12, 'VEYLMOOR LAKE\nPRIVATE PROPERTY', '#4a321c', '#eadbb8'],
+  [0.24, 'NO TRESPASSING', '#7a1f16', '#f2e6cf'],
+  [0.37, 'SLOW\nNARROW TRAIL', '#a8861c', '#17120a'],
+  [0.52, 'DEEP WATER\nNO SWIMMING', '#d9cfb4', '#701a12'],
+  [0.68, 'NO HUNTING\nNO CAMPING', '#4a321c', '#eadbb8'],
+  [0.84, 'VEYLMOOR CABIN\nAHEAD', '#4a321c', '#eadbb8'],
+];
+
+/**
+ * What makes the dirt road a trail through old woods: its signs, the ruts and the grass between
+ * them, and stones, stumps and fallen trunks along its sides.
+ */
+export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sample[], z: number, isOpen: (x: number, at: number) => boolean) {
+  const { random } = builder;
+  const up = (x: number, at: number) => groundHeight(x, z + at);
+  // the trail proper, past its mouth at the road
+  const trail = samples.filter((sample) => sample.at >= 12);
+
+  const wood = createPhotoMaterial('floor', 1, 1, 0x6e5a44);
+  for (const [share, words, ground, ink] of SIGNS) {
+    const sample = trail[Math.floor(share * (trail.length - 1))];
+    // on the right hand of whoever comes, turned to meet them
+    const spot = beside(sample, -5.6);
+    const sign = builder.group([spot.x, up(spot.x, spot.y), z + spot.y], Math.atan2(sample.nz, -sample.nx) + 0.18, group);
+    for (const side of [-0.75, 0.75]) builder.box([0.13, 2.2, 0.13], wood, [side, 1.1, -0.08], sign).castShadow = false;
+    builder.box([1.9, 0.92, 0.07], wood, [0, 1.75, 0], sign).castShadow = false;
+    const picture = board(words, 512, 240, ground, ink);
+    // weathered: stains, scratches and a shot or two through it
+    const paint = picture.image.getContext('2d')!;
+    for (let i = 0; i < 260; i++) {
+      paint.fillStyle = `rgba(${30 + random() * 40}, ${22 + random() * 25}, 10, ${random() * 0.3})`;
+      paint.fillRect(random() * 512, random() * 240, 2 + random() * 20, 1 + random() * 6);
+    }
+    for (let i = 0; i < 3; i++) {
+      paint.fillStyle = '#0a0705';
+      paint.beginPath();
+      paint.arc(40 + random() * 430, 30 + random() * 180, 3 + random() * 4, 0, Math.PI * 2);
+      paint.fill();
+    }
+    // a little light of its own, so that it can be read at night
+    const face = new THREE.MeshStandardMaterial({ map: picture, emissive: 0xffffff, emissiveMap: picture, emissiveIntensity: 0.16, roughness: 0.9 });
+    builder.mesh(new THREE.PlaneGeometry(1.8, 0.84), face, [0, 1.75, 0.045], sign).castShadow = false;
+  }
+
+  // two ruts worn by wheels, darker than the sand about them
+  const rut = createSand(random).clone();
+  rut.color.setHex(0x8a7c68);
+  rut.polygonOffset = true;
+  rut.polygonOffsetFactor = -1;
+  for (const offset of [-1.05, 1.05]) ribbon(trail, offset - 0.3, offset + 0.3, 0.014, z, rut, group, 0.25, false, up);
+
+  const tufts: [number, number, number, number][] = [];
+  const stones: [number, number, number][] = [];
+  const stumps: [number, number, number][] = [];
+  const logs: [number, number, number][] = [];
+  trail.forEach((sample, i) => {
+    const near = (offset: number) => {
+      const spot = beside(sample, offset);
+      return [spot.x + (random() - 0.5) * 1.6, spot.y + (random() - 0.5) * 1.6] as const;
+    };
+    // grass down the middle and thick along both edges
+    for (let k = 0; k < 9; k++) {
+      const middle = k < 2;
+      const spot = beside(sample, middle ? (random() - 0.5) * 0.7 : (random() < 0.5 ? -1 : 1) * (3.9 + random() * 2.6));
+      const [x, at] = [spot.x + (random() - 0.5) * 2, spot.y + (random() - 0.5) * 2];
+      if (isOpen(x, at)) tufts.push([x, up(x, at), z + at, middle ? 0.07 + random() * 0.09 : 0.2 + random() * 0.45]);
+    }
+    for (const side of [-1, 1]) {
+      const [x, at] = near(side * (4.3 + random() * 2.2));
+      if (isOpen(x, at)) stones.push([x, at, 0.08 + random() ** 3 * 0.45]);
+      if (random() < 0.06) {
+        const [sx, sat] = near(side * (6 + random()));
+        if (isOpen(sx, sat)) stumps.push([sx, sat, 0.6 + random() * 0.7]);
+      }
+      if (random() < 0.05) {
+        const [lx, lat] = near(side * (6.4 + random()));
+        // lying along the way, give or take
+        if (isOpen(lx, lat)) logs.push([lx, lat, Math.atan2(-sample.nx, -sample.nz) + (random() - 0.5) * 0.5 + (i % 2) * 0.1]);
+      }
+    }
+  });
+  group.add(createWeeds(random, tufts));
+  // and thick grass over the bank between the fence and the water
+  const bank: [number, number, number, number][] = [];
+  for (const sample of trail) {
+    for (let k = 0; k < 10; k++) {
+      const spot = beside(sample, 5.4 + random() * 4.6);
+      const [x, at] = [spot.x + (random() - 0.5) * 3, spot.y + (random() - 0.5) * 3];
+      if (isOpen(x, at)) bank.push([x, up(x, at), z + at, 0.25 + random() ** 2 * 0.5]);
+    }
+  }
+  group.add(createWeeds(random, bank));
+
+  const item = new THREE.Object3D();
+  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x55574e, roughness: 1, flatShading: true }), stones.length);
+  stones.forEach(([x, at, size], i) => {
+    item.position.set(x, up(x, at) + size * 0.2, z + at);
+    item.rotation.set(random(), random() * 6, random());
+    item.scale.set(size * (1 + random() * 0.6), size * 0.6, size);
+    item.updateMatrix();
+    rocks.setMatrixAt(i, item.matrix);
+  });
+  const bark = createBark(random);
+  const cut = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 1 });
+  const stubs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 0.55, 9), [bark, cut, bark], stumps.length);
+  stumps.forEach(([x, at, size], i) => {
+    item.position.set(x, up(x, at) + 0.22 * size, z + at);
+    item.rotation.set((random() - 0.5) * 0.1, random() * 6, (random() - 0.5) * 0.1);
+    item.scale.setScalar(size);
+    item.updateMatrix();
+    stubs.setMatrixAt(i, item.matrix);
+  });
+  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.26, 3.2, 9).rotateZ(Math.PI / 2), [bark, cut, cut], logs.length);
+  logs.forEach(([x, at, turn], i) => {
+    item.position.set(x, up(x, at) + 0.2, z + at);
+    item.rotation.set(0, turn, (random() - 0.5) * 0.14);
+    item.scale.set(0.6 + random() * 0.6, 1, 1);
+    item.updateMatrix();
+    trunks.setMatrixAt(i, item.matrix);
+  });
+  group.add(rocks, stubs, trunks);
+}
