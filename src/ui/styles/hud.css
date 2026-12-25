@@ -2,7 +2,12 @@
 #subtitle { position: absolute; left: 5%; right: 5%; bottom: 8%; text-align: center; font-size: clamp(16px, 3vw, 24px); text-shadow: 0 0 6px #000, 0 0 2px #000; }
 #interact { position: absolute; right: 6%; bottom: 20%; pointer-events: auto; width: 56px; height: 56px; border-radius: 50%; font-size: 24px; }
 #jump { position: absolute; right: 6%; bottom: 6%; pointer-events: auto; padding: 12px 20px; }
-#performance { position: absolute; top: 8px; left: 8px; padding: 6px 10px; white-space: pre; font: 13px/1.5 monospace; color: #9f9; background: #000b; border-radius: 6px; }
+#fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 1.5s ease; }
+#fade.on { opacity: 1; }
+#objective { position: absolute; top: 12px; left: 12px; max-width: min(320px, 60%); display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-left: 2px solid #b8342a; background: #0008; font-size: 14px; line-height: 1.35; color: #eee6da; text-shadow: 0 1px 2px #000; }
+#objective[hidden] { display: none; }
+#objective small { font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; color: #c9b9a6; }
+#performance { position: absolute; top: 76px; left: 8px; padding: 6px 10px; white-space: pre; font: 13px/1.5 monospace; color: #9f9; background: #000b; border-radius: 6px; }
 /* what the E key would do: small and faint, out of the way */
 #prompt { position: absolute; left: 50%; bottom: 15%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14px; letter-spacing: 0.04em; color: #ddd6cc; opacity: 0.75; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 #prompt kbd { font: 11px/1 sans-serif; padding: 4px 6px; border: 1px solid #ddd6cc88; border-radius: 4px; background: #0006; }

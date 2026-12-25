@@ -17,6 +17,8 @@ const fragmentShader = /* glsl */ `
   uniform vec3 moonDirection;
   uniform sampler2D city;
   uniform sampler2D moon;
+  uniform vec3 haze; // what far things fade into
+  uniform float hazy;
   varying vec3 vWorld;
 
   // the photo spans half a turn; it is repeated to go all the way round, never mirrored,
@@ -106,6 +108,12 @@ const fragmentShader = /* glsl */ `
       }
     }
 
+    // low down the sky is the same mist the far houses sink into, so they come out of it unnoticed
+    vec3 mist = haze;
+    #ifdef TONE_MAPPING
+      mist = toneMapping(mist);
+    #endif
+    color = mix(color, mist, hazy * (1.0 - smoothstep(0.03, 0.38, ray.y)));
     gl_FragColor = vec4(color, 1.0);
     #include <colorspace_fragment>
   }
@@ -132,6 +140,8 @@ export function createCitySky(drop: number, moonDirection: THREE.Vector3, distan
     drop: { value: drop },
     distant: { value: distant },
     moonDirection: { value: moonDirection.normalize() },
+    haze: { value: new THREE.Color() },
+    hazy: { value: 0 },
     city: { value: load('textures/city.jpg') },
     moon: { value: load('textures/moon.jpg') },
   };

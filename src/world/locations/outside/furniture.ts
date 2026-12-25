@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
+import { bendLamps } from './avenue-bend';
 import { AVENUE, BLOCK, CROSSINGS, OUTER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { board, paint } from './paint';
 
@@ -50,6 +51,7 @@ function buildLamps(builder: Builder, z: number) {
     if (x < AVENUE.station.from || x > AVENUE.station.to) lamp(x, -AVENUE.road - 0.6, 0, 1);
     lamp(x - 12, AVENUE.road + 0.6, 0, -1);
   }
+  for (const [x, at, dx, dz] of bendLamps()) lamp(x, at, dx, dz);
   for (const x of [-42, -26, -4, 12]) {
     lamp(x, -OUTER.half + curb, 0, 1);
     lamp(x, OUTER.half - curb, 0, -1);

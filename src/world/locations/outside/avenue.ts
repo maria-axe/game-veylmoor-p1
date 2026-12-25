@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import type { Builder } from '../../shared/builder';
 import type { Facades } from './facades';
+import { buildBend } from './avenue-bend';
 import { furnishAvenue } from './avenue-things';
 import { buildGasStation } from './gas-station';
 import { curb, puddles } from './ground';
-import { AVENUE, AVENUE_LANES, DEPTH, OUTER } from './layout';
+import { AVENUE, AVENUE_LANES, DEPTH, OUTER, OUTER_CORNER, SIDEWALK } from './layout';
 import { flat, type Line } from './outline';
 import { board, paint } from './paint';
 
@@ -13,6 +14,9 @@ const point = (x: number, at: number) => new THREE.Vector2(x, at);
 
 /** Long stretches are drawn in pieces of this length, so that the far ones can be left out. */
 const PIECE = 70;
+
+/** Where the rounded side of the street, at that radius, passes so far from the middle of the avenue. */
+const bendAt = (radius: number, at: number) => OUTER.west + OUTER_CORNER - Math.sqrt(radius ** 2 - (at - (OUTER.half - OUTER_CORNER)) ** 2);
 
 /**
  * Veyl Avenue: four lanes each way and a planted median, leaving the western street halfway
@@ -22,9 +26,10 @@ export function buildAvenue(builder: Builder, z: number, facades: Facades) {
   buildGround(builder, z);
   buildMedian(builder, z);
   buildHouses(builder, facades);
+  buildBend(builder, z, facades, leafyTrees(builder, z));
   buildDetails(builder, z);
   furnishAvenue(builder, z);
-  buildGasStation(builder, z);
+  return buildGasStation(builder, z);
 }
 
 function buildGround(builder: Builder, z: number) {
@@ -43,14 +48,16 @@ function buildGround(builder: Builder, z: number) {
     const line: Line = [point(end, side * road), point(OUTER.west, side * road), point(OUTER.west, side * half), point(end, side * half)];
     // the shape must go the same way round on both sides
     builder.mesh(flat(side < 0 ? line : line.reverse()), paving, [0, 0.025, z]).castShadow = false;
-    // lowered all along the front of the gas station
+    // lowered all along the front of the gas station; it runs on until it meets the street's
     const { from: start, to: stop } = AVENUE.station;
-    for (const [a, b] of side < 0 ? [[end, start], [stop, OUTER.west]] : [[end, OUTER.west]]) curb(builder, z, [point(a, side * road), point(b, side * road)]);
+    const corner = bendAt(OUTER_CORNER - SIDEWALK, road);
+    for (const [a, b] of side < 0 ? [[end, start], [stop, corner]] : [[end, corner]]) curb(builder, z, [point(a, side * road), point(b, side * road)]);
   }
 
   // between the outer pavement and the avenue's, where the street has begun to bend
   for (const side of [-1, 1]) {
-    const corner = [point(OUTER.west, side * road), point(OUTER.west + 4, side * (road + 2)), point(OUTER.west + 4.5, side * half), point(OUTER.west, side * half)];
+    const bend = [road, (road + half) / 2, half].map((at) => point(bendAt(OUTER_CORNER, at), side * at));
+    const corner = [point(OUTER.west, side * road), ...bend, point(OUTER.west, side * half)];
     builder.mesh(flat(side < 0 ? corner : corner.reverse()), paving, [0, 0.024, z]).castShadow = false;
   }
 
@@ -68,6 +75,12 @@ function buildGround(builder: Builder, z: number) {
       mark(long, 0.14, from + long / 2, side * last, white);
     }
     for (const at of between) for (let x = end + 2; x < OUTER.west - 4; x += 6) mark(2.6, 0.14, x, side * at, white);
+  }
+  // slanted lines where the planted strip has not begun yet
+  for (let x = OUTER.west - 25; x < OUTER.west - 11; x += 2) {
+    const slant = builder.box([0.18, 0.006, median * 2.6], yellow, [x, -0.005, z]);
+    slant.rotation.y = 0.75;
+    slant.castShadow = false;
   }
   // stripes to walk over, at the mouth and at every crossing
   for (const x of [OUTER.west - 8, ...AVENUE.crossings]) {
@@ -95,6 +108,13 @@ function buildMedian(builder: Builder, z: number) {
       if (trees.length) plant(builder, z, trees, bark, leaves);
     }
   }
+}
+
+/** Plants the same trees as the median's wherever asked. */
+function leafyTrees(builder: Builder, z: number) {
+  const bark = createMaterial({ color: 0x2e2118, roughness: 0.95 });
+  const leaves = new THREE.MeshLambertMaterial({ map: sprig(builder), alphaTest: 0.5, side: THREE.DoubleSide });
+  return (trees: [number, number][]) => plant(builder, z, trees, bark, leaves);
 }
 
 /** A spray of small leaves on nothing: what shows between them is cut away. */
@@ -159,7 +179,8 @@ function buildHouses(builder: Builder, facades: Facades) {
     last = choice[Math.floor(random() * choice.length)];
     facades.house([from, to], last, DEPTH, Math.floor(random() * 4));
   };
-  const start = OUTER.west - DEPTH;
+  // the first house takes over exactly where the street's last one ends
+  const start = bendAt(OUTER_CORNER, half);
   for (let from = start; from > end; from -= PIECE) {
     const to = from - PIECE < end + 20 ? end : from - PIECE;
     for (const side of [-1, 1]) {
@@ -183,12 +204,6 @@ function buildHouses(builder: Builder, facades: Facades) {
     facades.finish();
     if (to === end) break;
   }
-  for (const side of [-1, 1]) {
-    // the last step from the corner of the street, past the end wall of its house
-    facades.block(side < 0 ? [point(OUTER.west + 0.3, -half), point(start, -half)] : [point(start, half), point(OUTER.west + 0.3, half)]);
-  }
-  for (let at = -half; at < half; at += half / 2) house(point(end, at), point(end, at + half / 2));
-  facades.finish();
 }
 
 /** Names, billboards, benches and bins. */

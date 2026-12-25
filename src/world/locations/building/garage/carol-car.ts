@@ -59,6 +59,9 @@ export class CarolCar {
   isWet: (at: THREE.Vector3) => boolean = () => false;
   private cabinLight;
   private tank = new Tank();
+  /** Held still while the story moves her elsewhere. */
+  isHeld = false;
+  private isOnDarkRoad = false;
   /** Seconds until she says she needs petrol; 0 when she is not about to. */
   private reminder = 0;
   private hasSeenStation = false;
@@ -133,6 +136,42 @@ export class CarolCar {
     return this.tank.level > 0.97 ? 'full' : 'wanted';
   }
 
+  /** The middle of the car, on the floor. */
+  get position(): Readonly<THREE.Vector3> {
+    return this.place;
+  }
+
+  /** The story takes her and the car somewhere else: the forest road, with its long headlights. */
+  moveTo(x: number, z: number, heading: number) {
+    this.place.set(x, 0, z);
+    this.heading = heading;
+    // still rolling when the light comes back
+    this.speed = Math.max(8, this.speed);
+    this.steering = 0;
+    this.isOnDarkRoad = true;
+    this.beam.distance = 65;
+    // hours have gone by: there is petrol enough for the road
+    this.tank.level = Math.max(this.tank.level, 0.6);
+    this.follow();
+  }
+
+  /** How things stand with her and the car. */
+  state(viewer: THREE.Vector3) {
+    const { from, to, back } = AVENUE.station;
+    const at = this.place.z - this.garageZ;
+    return {
+      isInCar: viewer.distanceTo(this.seat.position) < 0.8,
+      isDoorShut: !this.isOpen,
+      fuelMissing: this.fuelMissing,
+      isFilling: this.fuelling === null,
+      isCarAtStation: this.place.x > from && this.place.x < to && at < -AVENUE.road + 4 && at > -back,
+    };
+  }
+
+  get fuelMissing() {
+    return 1 - this.tank.level;
+  }
+
   refuel() {
     this.tank.fill();
   }
@@ -145,7 +184,7 @@ export class CarolCar {
     const isIn = viewer.distanceTo(this.seat.position) < 0.8;
     this.cabinLight.isOn = this.isOpen || isIn;
     // the headlights come on with the door shut behind her
-    this.beam.intensity = isIn && !this.isOpen ? 55 : 0;
+    this.beam.intensity = isIn && !this.isOpen ? (this.isOnDarkRoad ? 150 : 55) : 0;
     // and so does the engine
     const isRunning = isIn && !this.isOpen;
     const isStarting = isRunning && !this.isRunning;
@@ -270,6 +309,7 @@ export class CarolCar {
 
   private drive(dt: number, { throttle, steer, brake }: Controls) {
     if (!this.model) return 0;
+    if (this.isHeld) return 0;
     const slow = (by: number) => (this.speed = Math.sign(this.speed) * Math.max(0, Math.abs(this.speed) - by * dt));
     // pushing against the way it goes is braking; from a stop it is setting off
     if (brake || throttle * this.speed < 0) slow(BRAKES);

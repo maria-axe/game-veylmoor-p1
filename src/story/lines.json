@@ -2,8 +2,21 @@
   "call": { "speaker": "Voice", "audio": "audio/call.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
   "someone": { "speaker": "Carol", "audio": "audio/someone_there.wav", "en": "Hello?... Is someone there?", "pt": "Tem alguém aí?", "seconds": 2.4 },
   "needGas": { "speaker": "Carol", "audio": "audio/need_gas.wav", "en": "I'm running low on gas. I should fill up before I leave town. There's a station on the avenue.", "pt": "Estou com pouco combustível. Preciso abastecer antes de sair da cidade. Tem um posto na avenida.", "seconds": 7.2 },
-  "station": { "speaker": "Carol", "audio": "audio/station.wav", "en": "There it is. I'll pull up next to a pump, and get out.", "pt": "Ali está. Vou parar ao lado de uma bomba e descer.", "seconds": 4.4 },
+  "station": { "speaker": "Carol", "audio": "audio/station.wav", "en": "There it is. I'd better go inside, and pay first.", "pt": "Ali está. Melhor entrar e pagar primeiro.", "seconds": 4.0 },
   "tankFull": { "speaker": "Carol", "audio": "audio/tank_full.wav", "en": "All set. Now... let's get on the road.", "pt": "Pronto. Agora... vamos pegar a estrada.", "seconds": 3.6 },
   "lowGas": { "speaker": "Carol", "audio": "audio/low_gas.wav", "en": "I'm almost out of gas. I need that station.", "pt": "Estou quase sem combustível. Preciso daquele posto.", "seconds": 3.6 },
-  "outOfGas": { "speaker": "Carol", "audio": "audio/out_of_gas.wav", "en": "No, no... I'm out of gas.", "pt": "Não, não... acabou o combustível.", "seconds": 3.0 }
+  "outOfGas": { "speaker": "Carol", "audio": "audio/out_of_gas.wav", "en": "No, no... I'm out of gas.", "pt": "Não, não... acabou o combustível.", "seconds": 3.0 },
+  "payFirst": { "speaker": "Carol", "audio": "audio/pay_first.wav", "en": "I have to pay inside before that pump will work.", "pt": "Preciso pagar lá dentro antes da bomba funcionar.", "seconds": 3.2 },
+  "askPump": { "speaker": "Carol", "audio": "audio/ask_pump.wav", "en": "Hi. I need to fill up my car, please.", "pt": "Oi. Preciso abastecer meu carro, por favor.", "seconds": 3.2 },
+  "clerkPaid": { "speaker": "Attendant", "audio": "audio/clerk_paid.wav", "en": "There you go. The pump is on. You be careful out there.", "pt": "Atendente: Prontinho. A bomba está liberada. Se cuide na estrada.", "seconds": 4.6 },
+  "fog": { "speaker": "Carol", "audio": "audio/fog.wav", "en": "This fog... I can barely see the road. Just keep going.", "pt": "Essa neblina... mal dá pra ver a estrada. É só seguir em frente.", "seconds": 4.5 },
+  "oldStation": { "speaker": "Carol", "audio": "audio/old_station.wav", "en": "A gas station? All the way out here?", "pt": "Um posto? Aqui, no meio do nada?", "seconds": 3.5 },
+  "talk0": { "speaker": "Carol", "audio": "audio/talk_0.wav", "en": "Hello?... Is anybody here?", "pt": "Olá?... Tem alguém aí?", "seconds": 2.6 },
+  "talk1": { "speaker": "Attendant", "audio": "audio/talk_1.wav", "en": "It has been a long time... since anyone came up this road.", "pt": "Atendente: Faz tempo que ninguém sobe essa estrada.", "seconds": 3.8 },
+  "talk2": { "speaker": "Carol", "audio": "audio/talk_2.wav", "en": "I just want to pay for the gas.", "pt": "Só quero pagar a gasolina.", "seconds": 2.2 },
+  "talk3": { "speaker": "Attendant", "audio": "audio/talk_3.wav", "en": "It's already paid.", "pt": "Atendente: Já está paga.", "seconds": 2.0 },
+  "talk4": { "speaker": "Carol", "audio": "audio/talk_4.wav", "en": "Paid?... By who?", "pt": "Paga? Por quem?", "seconds": 2.4 },
+  "talk5": { "speaker": "Attendant", "audio": "audio/talk_5.wav", "en": "By you. The last time.", "pt": "Atendente: Por você. Da última vez.", "seconds": 2.8 },
+  "talk6": { "speaker": "Carol", "audio": "audio/talk_6.wav", "en": "I've never been here before.", "pt": "Eu nunca estive aqui.", "seconds": 2.2 },
+  "talk7": { "speaker": "Attendant", "audio": "audio/talk_7.wav", "en": "That's what you said the last time... Carol.", "pt": "Atendente: Foi o que você disse da última vez, Carol.", "seconds": 3.4 }
 }

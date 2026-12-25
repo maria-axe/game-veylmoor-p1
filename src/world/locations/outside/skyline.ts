@@ -41,7 +41,6 @@ export function skyline(builder: Builder, z: number) {
     const { from, to, back: lot } = AVENUE.station;
     clear.push([x, x > from - 10 && x < to + 10 ? -lot - 16 : -AVENUE.half - back], [x, AVENUE.half + back]);
   }
-  clear.push([AVENUE.end - back, -8], [AVENUE.end - back, 10]);
   for (const map of faces) {
     // no fog: they stand against the sky, which has none either
     const material = new THREE.MeshBasicMaterial({ map, color: 0xb0b0b0, fog: false });

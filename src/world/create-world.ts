@@ -1,7 +1,7 @@
-import { pumpActions } from './locations/outside/gas-station';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Reflector } from 'three/addons/objects/Reflector.js';
+import { objective } from '../story/objective';
 import { APARTMENT_ROOMS, apartmentDoorways } from './locations/apartment/apartment-rooms';
 import { Bathroom } from './locations/apartment/bathroom/bathroom';
 import { Bedroom } from './locations/apartment/bedroom/bedroom';
@@ -11,7 +11,9 @@ import { LivingRoom } from './locations/apartment/living-room/living-room';
 import { Corridor } from './locations/building/corridor/corridor';
 import { AREA_OFFSETS, CABIN_Z, Elevator } from './locations/building/elevator/elevator';
 import { Garage } from './locations/building/garage/garage';
+import { HALF } from './locations/building/garage/size';
 import { Rooftop } from './locations/building/rooftop/rooftop';
+import { Forest } from './locations/forest/forest';
 import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
 import type { Location } from './shared/location';
@@ -19,12 +21,12 @@ import { prepareGraphics } from './shared/prepare-graphics';
 import { RoomVisibility } from './shared/room-visibility';
 
 /**
- * Down in the garage and the streets the camera sees far, and the walls hide nothing from the
+ * Leaves part of the game out of the drawing while she is away from it. Down in the garage and the streets the camera sees far, and the walls hide nothing from the
  * graphics card: the apartment, corridor and rooftop behind them are left out of the drawing.
  * They move to a layer the camera does not draw, so whatever shows or hides them still works.
  * Lights stay: their number must not change.
  */
-function buildingBehind(scene: THREE.Scene, street: THREE.Object3D[], streetZ: number) {
+function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THREE.Box3) => boolean) {
   const left: THREE.Object3D[] = [];
   let isOut = false;
   return (out: boolean) => {
@@ -33,11 +35,11 @@ function buildingBehind(scene: THREE.Scene, street: THREE.Object3D[], streetZ: n
     if (!out) return void left.splice(0).forEach((object) => object.layers.set(0));
     const box = new THREE.Box3();
     const collect = (object: THREE.Object3D) => {
-      if (street.includes(object)) return;
-      // all of it on the near side of the garage; never Carol, whose skinned shapes are
-      // measured where the file left them and not where she stands
+      if (skip.includes(object)) return;
+      // never Carol, whose skinned shapes are measured where the file left them and not
+      // where she stands
       const still = (object as THREE.Mesh).isMesh && !(object as THREE.SkinnedMesh).isSkinnedMesh;
-      if (still && box.setFromObject(object).min.z > streetZ + 15) {
+      if (still && isBehind(box.setFromObject(object))) {
         object.layers.set(1);
         left.push(object);
       }
@@ -79,10 +81,14 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const garage = new Garage(builder, streetZ);
   const street = new Street(builder, streetZ);
   garage.carolCar.isWet = (at) => street.isWet(at);
-  const far = [rooftop, garage, street];
+  const forest = new Forest(builder, streetZ, garage.carolCar);
+  const far = [rooftop, garage, street, forest];
+  const haze = new THREE.Color(0x141a20);
+  let dark: THREE.Color | undefined;
+  let sky: THREE.Scene['background'] | undefined;
   locations.push(...far);
   interactables.push(...far.flatMap((location) => location.interactables));
-  interactables.push(...pumpActions(streetZ, garage.carolCar));
+  interactables.push(...street.station.actions(garage.carolCar));
 
   /** Waits for every model, including the ones placed on top of others. */
   const loadModels = async () => {
@@ -94,7 +100,10 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   };
 
   const ready = loadModels().then(() => rooms.merge());
-  const leaveOutBuilding = buildingBehind(scene, street.parts, streetZ);
+  // all of it on the near side of the garage
+  const leaveOutBuilding = leftOut(scene, street.parts, (box) => box.min.z > streetZ + 15);
+  // and the other way about: from the house the mirrors would draw the garage, far as it is
+  const leaveOutGarage = leftOut(scene, street.parts, (box) => box.max.z < streetZ + HALF + 1);
   let prepared: Promise<void> | undefined;
   /** Gets textures and shaders ready, without drawing. Safe to call while the menu shows. */
   const prepare = (renderer: THREE.WebGLRenderer) => {
@@ -106,6 +115,19 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     interactables,
     prepare,
     walls: builder.walls,
+    /** What to do next, from where she is and how things stand. */
+    objective(viewer: THREE.Vector3) {
+      const { station } = street;
+      return objective({
+        isOnForestRoad: forest.isAt(viewer),
+        isAtOldStation: forest.isAtStation(viewer),
+        hasTalked: forest.hasTalked,
+        ...garage.carolCar.state(viewer),
+        isDownstairs: viewer.z < -60,
+        isFuelPaid: station.isPaid,
+        isCarAtPump: station.isCarAtPump(),
+      });
+    },
     /** Resolves when all the furniture has arrived. */
     ready,
 
@@ -142,6 +164,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       const fog = scene.fog as THREE.Fog;
       const inStreet = isStreet(viewer, streetZ);
       leaveOutBuilding(viewer.z < -60);
+      leaveOutGarage(viewer.z > -40);
       fog.near = inStreet ? 35 : elevator.isOutdoors ? 12 : 6;
       fog.far = inStreet ? 140 : elevator.isOutdoors ? 40 : 18;
       // walking up to the garage door, the street beyond it comes out of the dark
@@ -150,6 +173,17 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         fog.near = THREE.MathUtils.lerp(12, 35, near);
         fog.far = THREE.MathUtils.lerp(36, 140, near);
       }
+      // out in the forest the fog is grey and close, and there is no city in the sky
+      dark ??= fog.color.clone();
+      if (sky === undefined) sky = scene.background;
+      const isInForest = forest.isAt(viewer);
+      fog.color.copy(isInForest ? haze : dark);
+      scene.background = isInForest ? haze : sky;
+      if (isInForest) {
+        fog.near = 6;
+        fog.far = 75;
+      }
+      street.mist(fog.color);
       return elevator.takeShift();
     },
   };

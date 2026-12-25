@@ -26,6 +26,22 @@ export function showPrompt(text: string | null) {
   if (text !== null && promptText.textContent !== text) promptText.textContent = text;
 }
 
+const objective = document.querySelector<HTMLDivElement>('#objective')!;
+const objectiveText = objective.querySelector('span')!;
+
+/** The next thing to do, top left. */
+export function showObjective(text: string) {
+  objective.hidden = false;
+  if (objectiveText.textContent !== text) objectiveText.textContent = text;
+}
+
+const dark = document.querySelector<HTMLDivElement>('#fade')!;
+
+/** The screen goes slowly black, or comes back. */
+export function fade(isDark: boolean) {
+  dark.classList.toggle('on', isDark);
+}
+
 let timer = 0;
 
 export function showSubtitle(text: string, seconds: number) {

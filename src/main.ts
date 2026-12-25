@@ -9,7 +9,7 @@ import { loadGame } from './core/game-loading';
 import { createGameFrame } from './core/game-loop';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
-import { interactButton, jumpButton, showPrompt, showViewHint, viewButton } from './ui/hud';
+import { interactButton, jumpButton, showObjective, showPrompt, showViewHint, viewButton } from './ui/hud';
 import { LoadingScreen } from './ui/loading-screen';
 import { createCover } from './ui/menu/cover';
 import { setupPanels } from './ui/menu/panels';
@@ -86,7 +86,10 @@ renderer.setAnimationLoop(() => {
   timer.update();
   performanceMeter.update();
   const dt = Math.min(timer.getDelta(), 0.05);
-  if (isPlaying) return gameFrame(dt);
+  if (isPlaying) {
+    showObjective(level.objective(carol.position));
+    return gameFrame(dt);
+  }
   cover.update(dt);
   renderer.toneMapping = THREE.NoToneMapping;
   cover.render(renderer);

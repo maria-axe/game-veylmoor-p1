@@ -12,6 +12,7 @@ import { curb, isPuddle, puddles } from './ground';
 import { hearStreet } from '../../../audio/street-sounds';
 import { AVENUE, BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { buildAvenue } from './avenue';
+import type { Station } from './gas-station';
 import { closed, flat, lengthOf, openWest, outline, pointAlong, stretch, type Line } from './outline';
 import { STOP_LINE, Traffic } from './traffic';
 
@@ -30,6 +31,8 @@ const secondOutline = () => outline(SECOND.west, SECOND.east, -BLOCK.half, BLOCK
 export class Street extends Location {
   private sky: THREE.Mesh;
   private traffic: Traffic;
+  /** The gas station down the avenue, with what can be done there. */
+  readonly station: Station;
   /** The pieces of the avenue, each with where it is along it: the far ones are not drawn. */
   private stretches: { object: THREE.Object3D; x: number }[] = [];
   /** Everything of the streets, left out of the drawing from elsewhere. */
@@ -40,13 +43,19 @@ export class Street extends Location {
     const before = new Set(builder.scene.children);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), createCitySky(0.04, new THREE.Vector3(-1, 0.45, 0.6), 1, THREE.BackSide));
     builder.scene.add(this.sky);
+    // behind everything: a ball this size would otherwise hide the houses further off than itself
+    this.sky.renderOrder = -10;
+    this.sky.frustumCulled = false;
+    const sky = this.sky.material as THREE.ShaderMaterial;
+    sky.depthWrite = false;
+    sky.uniforms.hazy.value = 1;
     this.buildGround();
     const facades = new Facades(builder, z);
     this.buildOwnBuilding(facades);
     this.row(facades, closed(secondOutline()), 7);
     // gone round the other way, so that they look inwards
     this.row(facades, openWest(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER]), OUTER.west, AVENUE.half).reverse(), DEPTH);
-    buildAvenue(builder, z, facades);
+    this.station = buildAvenue(builder, z, facades);
     facades.finish();
     furnish(builder, z);
     skyline(builder, z);
@@ -57,14 +66,21 @@ export class Street extends Location {
     this.parkCars();
   }
 
+  /** The colour of the mist about her. */
+  mist(color: THREE.Color) {
+    (this.sky.material as THREE.ShaderMaterial).uniforms.haze.value.copy(color);
+  }
+
   override update(dt: number, viewer: THREE.Vector3) {
-    const isNear = viewer.z < -60;
-    hearStreet(!isNear ? 'indoors' : isStreet(viewer, this.z) ? 'street' : 'garage', this.traffic.passing);
+    // the forest lies far to the north, with none of the city about it
+    const isNear = viewer.z < -60 && viewer.z > this.z - 700;
+    this.station.update(dt, viewer);
+    hearStreet(viewer.z >= -60 ? 'indoors' : !isNear ? 'garage' : isStreet(viewer, this.z) ? 'street' : 'garage', this.traffic.passing);
     if (this.parts[0].visible !== isNear) for (const part of this.parts) part.visible = isNear;
     if (!isNear) return;
     this.sky.position.set(viewer.x, 0, viewer.z);
     // past the fog
-    for (const { object, x } of this.stretches) object.visible = Math.abs(x - viewer.x) < 190;
+    for (const { object, x } of this.stretches) object.visible = Math.abs(x - viewer.x) < 230;
     this.traffic.update(Math.min(dt, 0.1), viewer);
   }
 
@@ -139,6 +155,8 @@ export class Street extends Location {
     for (let at = 1.6; at < around; at += 3.2) {
       const { point, out } = pointAlong(ring, at);
       if (Math.abs(point.x - ROADS_X[1]) < ROAD / 2 + 4) continue;
+      // no line across the mouth of the avenue
+      if (point.x < ROADS_X[0] + 8 && Math.abs(point.y) < AVENUE.road) continue;
       const dash = builder.box([1.6, 0.006, 0.14], yellow, [point.x, -0.006, z + point.y]);
       dash.rotation.y = Math.atan2(out.x, out.y);
       dash.castShadow = false;

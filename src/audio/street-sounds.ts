@@ -74,7 +74,7 @@ function voice(into: AudioNode): Voice {
   const engine = context!.createBufferSource();
   engine.loop = true;
   engine.connect(tone);
-  return { engine, tone, hum, road: hiss('lowpass', 500, 0.5, pan), water: hiss('bandpass', 1100, 0.7, pan), pan };
+  return { engine, tone, hum, road: hiss('lowpass', 240, 0.5, pan), water: hiss('bandpass', 650, 0.9, pan), pan };
 }
 
 /** Browsers only allow sound after a touch: call on the "new game" click. */
@@ -102,7 +102,11 @@ export function unlockStreetSounds() {
   body.type = 'lowshelf';
   body.frequency.value = 220;
   body.gain.value = 12;
-  body.connect(master);
+  // nothing sharp out of her car: that is where noise turns into a hiss
+  const soft = context.createBiquadFilter();
+  soft.type = 'lowpass';
+  soft.frequency.value = 1100;
+  body.connect(soft).connect(master);
   own = voice(body);
   own.tone.frequency.value = 650;
   for (const name of FILES) {
@@ -160,7 +164,7 @@ export function hearStreet(area: Area, cars: readonly PassingCar[]) {
     // to the right or the left of where the camera looks
     const side = ((car.position.x - ear!.position.x) * e[0] + (car.position.z - ear!.position.z) * e[2]) / Math.max(far, 1);
     ease(of.pan.pan, Math.max(-1, Math.min(1, side)));
-    run(of, 0.6 + pace * 0.4, loud * (0.14 + pace * 0.12), loud * pace * 0.1, car.isWet ? loud * pace * 0.08 : 0);
+    run(of, 0.6 + pace * 0.4, loud * (0.14 + pace * 0.12), loud * pace * 0.1, car.isWet ? loud * pace * 0.03 : 0);
   });
 }
 
@@ -178,7 +182,7 @@ export function hearOwnCar(isRunning: boolean, speed: number, isWet: boolean) {
   // as it catches, the engine rises once and settles
   const since = context.currentTime - caught;
   const flare = since > 0 ? Math.min(1, since / 0.22) * Math.exp(-Math.max(0, since - 0.22) / 0.8) : 0;
-  run(own, revs + flare * 0.3, isRunning && since > 0 ? 0.3 + moving * 0.12 + road * 0.12 + flare * 0.3 : 0, moving * 0.07 + road * 0.12, isWet ? road * 0.12 : 0);
+  run(own, revs + flare * 0.3, isRunning && since > 0 ? 0.3 + moving * 0.12 + road * 0.12 + flare * 0.3 : 0, moving * 0.04 + road * 0.07, isWet ? road * 0.03 : 0);
 }
 
 /** Plays one of the recordings once. */

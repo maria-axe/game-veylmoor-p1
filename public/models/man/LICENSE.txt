@@ -1,0 +1,5 @@
+"Man in T-Shirt and Jeans" by Grab3D, CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/legalcode).
+https://grab3d.com/models/characters/man-in-t-shirt/ (downloaded 2026-12-25).
+
+Changed here: textures reduced to 1024 px, geometry compressed with Meshopt.
+Grab3D marks its other package used here (Carol) as AI-assisted; assume the same for disclosure.
