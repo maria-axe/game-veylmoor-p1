@@ -32,14 +32,13 @@ function dressUniform(model: THREE.Object3D) {
   hair?.traverse((node) => {
     if (node instanceof THREE.Mesh) (node.material as THREE.MeshStandardMaterial).color.multiplyScalar(0.3);
   });
-  return hair ?? model;
 }
 
 const money = (value: number) => `US$ ${value.toFixed(2).replace('.', ',')}`;
 
 /** The shop at the back of the lot: shelves, fridges, snacks by the door and the till. */
 export function buildShop(builder: Builder, z: number, site: Site): Station {
-  const { from, to, back, name, attendant } = site;
+  const { from, to, back, name } = site;
   const middle = (from + to) / 2;
   const front = -back + 9;
   const inside = -back + 4.5;
@@ -224,13 +223,12 @@ export function buildShop(builder: Builder, z: number, site: Site): Station {
   const clerk = builder.group([tillX + 1.25, 0, z + tillAt], -Math.PI / 2);
   let animation: CarolAnimation | undefined;
   builder.loading.push(
-    loader.loadAsync(attendant === 'man' ? 'models/man/man.glb' : 'models/carol/carol.glb').then((gltf) => {
+    loader.loadAsync('models/carol/carol.glb').then((gltf) => {
       // while she still stands as the file was made
-      const hair = attendant === 'woman' ? dressUniform(gltf.scene) : undefined;
+      dressUniform(gltf.scene);
       gltf.scene.traverse((node) => (node.frustumCulled = false));
       animation = new CarolAnimation(gltf, 1.3, 3.5);
       clerk.add(gltf.scene);
-      if (!hair) return;
       const crown = new THREE.Mesh(new THREE.SphereGeometry(0.108, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2), red);
       crown.position.set(0, 1.632, 0);
       const peak = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.012, 0.11), red);

@@ -35,12 +35,10 @@ export interface Site {
   to: number;
   back: number;
   name: string;
-  /** Who serves behind the counter. */
-  attendant: 'woman' | 'man';
 }
 
 /** A gas station open all night, with its shop; by default the one in the gap of the avenue. */
-export function buildGasStation(builder: Builder, z: number, site: Site = { ...AVENUE.station, name: 'VEYL', attendant: 'woman' }) {
+export function buildGasStation(builder: Builder, z: number, site: Site = { ...AVENUE.station, name: 'VEYL' }) {
   const { from, to, back, name } = site;
   const { half } = AVENUE;
   const middle = (from + to) / 2;

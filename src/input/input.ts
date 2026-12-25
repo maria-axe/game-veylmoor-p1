@@ -1,3 +1,4 @@
+import { hold } from '../core/hold';
 import { settings } from '../core/settings';
 
 /** Keyboard, mouse and touch turned into the same actions. */
@@ -70,6 +71,7 @@ export class Input {
 
   /** x: right, y: forward. Length at most 1. */
   move(): { x: number; y: number } {
+    if (hold.isTalking) return { x: 0, y: 0 };
     const held = (...codes: string[]) => Number(codes.some((code) => this.keys.has(code)));
     let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     let y = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
@@ -95,7 +97,7 @@ export class Input {
   takeJump() {
     const pressed = this.jumpPressed;
     this.jumpPressed = false;
-    return pressed;
+    return pressed && !hold.isTalking;
   }
 
   /** C: the other way of seeing her in the car. */
@@ -114,6 +116,6 @@ export class Input {
   takeInteract() {
     const pressed = this.interactPressed;
     this.interactPressed = false;
-    return pressed;
+    return pressed && !hold.isTalking;
   }
 }

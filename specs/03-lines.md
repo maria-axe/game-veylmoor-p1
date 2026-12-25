@@ -37,5 +37,41 @@ for whoever missed the line or does not know where to go.
 | fog.wav | Arriving on the forest road | This fog... I can barely see the road. Just keep going. |
 | old_station.wav | The lone gas station comes into sight | A gas station? All the way out here? |
 
-At the old station the man behind the counter and Carol say the eight lines of `game-veylmoor`'s gas station
-(talk_0 to talk_7), in order.
+## The talk at the last gas station (changed 2026-12-25)
+
+It only goes on when the player picks Carol's answer (`src/story/conversation.ts`). She greets him and wants to pay;
+he asks strange things: why she is out alone, whether somebody called her name, not to stop the car if she hears
+it. He uses her name although she never gave it. Back by the car she says how strange that was (`weird.wav`).
+Carol: Chatterbox with the Piper Kristin reference; the man: with Piper Norman.
+
+| File | Who | English | Subtitle |
+|---|---|---|---|
+| evening_pay.wav | Carol | Good evening. I want to pay for the gas. | Boa noite. Quero pagar a gasolina. |
+| evening_open.wav | Carol | Good evening... are you still open? I need to pay for gas. | Boa noite... ainda está aberto? Preciso pagar a gasolina. |
+| man_thirty.wav | Attendant | Good evening... Thirty dollars. Funny. Not many people stop to pay anymore. | Boa noite... Trinta dólares. Engraçado. Quase ninguém mais para pra pagar. |
+| man_open.wav | Attendant | We never close. Not since... well. We never close. Thirty dollars. | A gente nunca fecha. Não desde... bom. Nunca fecha. Trinta dólares. |
+| man_alone.wav | Attendant | So... what are you doing out here, all alone, at this hour? | Então... o que você está fazendo aqui, sozinha, a essa hora? |
+| cabin.wav | Carol | I'm going to a cabin up the road. | Estou indo para uma cabana mais à frente. |
+| not_business.wav | Carol | That's none of your business. | Isso não é da sua conta. |
+| not_alone.wav | Carol | I'm not alone. Someone is waiting for me. | Não estou sozinha. Tem alguém me esperando. |
+| man_cabin.wav | Attendant | The cabin past the old bridge? Nobody has slept there in years. Somebody still leaves a light on, though. | A cabana depois da ponte velha? Faz anos que ninguém dorme lá. Mas alguém ainda deixa uma luz acesa. |
+| man_business.wav | Attendant | No... no, it isn't. But the woods don't care whose business it is. | Não... não é mesmo. Mas a floresta não quer saber de quem é a conta. |
+| man_waiting.wav | Attendant | Waiting. Yes... they do that out there. They wait. | Esperando. Sim... eles fazem isso lá. Eles esperam. |
+| man_called.wav | Attendant | Tell me something. Did somebody call you tonight? Saying your name? | Me diz uma coisa. Alguém te chamou esta noite? Dizendo o seu nome? |
+| how_know.wav | Carol | How do you know that? | Como o senhor sabe disso? |
+| nobody_called.wav | Carol | No. Nobody called me. | Não. Ninguém me chamou. |
+| man_look.wav | Attendant | Because you're not the first one to stop here with that look in your eyes. | Porque você não é a primeira que para aqui com esse olhar. |
+| man_hands.wav | Attendant | Hm. Then why are your hands shaking? | Hum. Então por que as suas mãos estão tremendo? |
+| man_advice.wav | Attendant | One piece of advice. If you hear your name out on the road... don't stop the car. | Vou te dar um conselho. Se ouvir o seu nome na estrada... não pare o carro. |
+| whats_out.wav | Carol | Why? What's out there? | Por quê? O que tem lá fora? |
+| pay_night.wav | Carol | Here's your money. Good night. | Aqui está o dinheiro. Boa noite. |
+| man_go_on.wav | Attendant | Go on. You'd better not be late... Carol. | Vai. É melhor não se atrasar... Carol. |
+| man_night.wav | Attendant | Good night... Carol. Drive safe. | Boa noite... Carol. Dirija com cuidado. |
+| weird.wav | Carol | That was... so strange. I never told him my name. | Que coisa estranha... Eu nunca disse o meu nome pra ele. |
+
+## The last station (changed 2026-12-25)
+
+Its own small building (`src/world/locations/forest/old-station.ts`): a shack of grey boards under rusty tin, two
+round-topped pumps, meat hooks, skulls, a chainsaw on the wall, an empty rocking chair still rocking. The mood is
+1970s rural horror; the place, its name and the man are our own. Talking to him pays for the petrol, and only
+then do the pumps out there give it. She arrives with a little over half a tank.

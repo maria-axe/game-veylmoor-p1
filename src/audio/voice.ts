@@ -23,6 +23,13 @@ export function unlockAudio() {
 /** Lines waiting their turn: nobody speaks over anybody. */
 const waiting: LineId[] = [];
 let speaking: LineId | null = null;
+let after: (() => void) | null = null;
+
+/** Runs once everything asked for has been said. */
+export function whenQuiet(then: () => void) {
+  if (speaking) after = then;
+  else then();
+}
 
 export function say(id: LineId) {
   if (speaking === id || waiting.includes(id)) return;
@@ -32,7 +39,11 @@ export function say(id: LineId) {
 
 function next() {
   speaking = waiting.shift() ?? null;
-  if (!speaking) return;
+  if (!speaking) {
+    const then = after;
+    after = null;
+    return then?.();
+  }
   const line = lines[speaking];
   const player = players.get(speaking)!;
   showSubtitle(line.pt, line.seconds);

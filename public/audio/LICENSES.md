@@ -15,4 +15,5 @@ Resemble AI; carries an inaudible watermark), with the Piper Kristin voice as re
 
 `clerk_paid`: the same, with the Piper LJSpeech voice as reference (public domain).
 
-`talk_0` to `talk_7`: from `game-veylmoor` (`posto_*.wav`): Chatterbox Turbo, Carol with the Piper Kristin reference, the man with Piper Norman (LibriVox data, public domain).
+`evening_pay`, `evening_open`, `man_thirty`, `man_open`, `man_alone`, `cabin`, `not_business`, `not_alone`, `man_cabin`, `man_business`, `man_waiting`, `man_called`, `how_know`, `nobody_called`, `man_look`, `man_hands`, `man_advice`, `whats_out`, `pay_night`, `man_go_on`, `man_night`, `weird`: synthetic voices made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
+reference, the man with Piper Norman (LibriVox data, public domain).

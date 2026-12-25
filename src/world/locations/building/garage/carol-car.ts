@@ -150,8 +150,8 @@ export class CarolCar {
     this.steering = 0;
     this.isOnDarkRoad = true;
     this.beam.distance = 65;
-    // hours have gone by: there is petrol enough for the road
-    this.tank.level = Math.max(this.tank.level, 0.6);
+    // hours have gone by: enough to reach the next station, and not much more
+    this.tank.level = 0.55;
     this.follow();
   }
 

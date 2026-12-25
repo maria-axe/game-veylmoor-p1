@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { say } from '../../../audio/voice';
+import { talkAtStation } from '../../../story/conversation';
 import { fade } from '../../../ui/hud';
 import type { Builder } from '../../shared/builder';
 import { Location } from '../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
-import { buildGasStation, type Station } from '../outside/gas-station';
-import { AVENUE } from '../outside/layout';
 import type { CarolCar } from '../building/garage/carol-car';
 import { CITY_END } from '../outside/avenue-bend';
+import { buildOldStation, type OldStation } from './old-station';
 import { paint } from '../outside/paint';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 
@@ -20,8 +20,6 @@ const PATH = samplePath([[0, 0], [-80, 0], [-170, -30], [-260, 10], [-350, 45], 
 const LOT = { from: -874, to: -830, near: -7, far: -30 };
 const inLot = (x: number, at: number) => x > LOT.from && x < LOT.to && at < -4 && at > LOT.far;
 
-/** What the two say to each other, in order. */
-const TALK = ['talk0', 'talk1', 'talk2', 'talk3', 'talk4', 'talk5', 'talk6', 'talk7'] as const;
 
 /** The dark road to nowhere: fog, pines on both sides and a lone gas station at the end. */
 export class Forest extends Location {
@@ -30,9 +28,16 @@ export class Forest extends Location {
   private stage: 'city' | 'leaving' | 'arriving' | 'road' = 'city';
   private timer = 0;
   private hasSeenStation = false;
-  private station: Station;
+  private station: OldStation;
   /** True once the two have had their talk. */
   hasTalked = false;
+  private hasStartedTalk = false;
+
+  /** How the pumps out here stand. */
+  get pumps() {
+    return { isFuelPaid: this.station.isPaid, isCarAtPump: this.station.isCarAtPump() };
+  }
+  private hasCommented = false;
 
   constructor(builder: Builder, private streetZ: number, private car: CarolCar) {
     super(builder);
@@ -75,6 +80,11 @@ export class Forest extends Location {
     }
     if (!this.group.visible) return;
     this.station.update(dt, viewer);
+    // back by the car, what has just happened sinks in
+    if (this.hasTalked && !this.hasCommented && Math.hypot(viewer.x - this.car.position.x, viewer.z - this.car.position.z) < 5) {
+      this.hasCommented = true;
+      say('weird');
+    }
     if (!this.hasSeenStation && viewer.x < LOT.to + 60) {
       this.hasSeenStation = true;
       say('oldStation');
@@ -172,22 +182,21 @@ export class Forest extends Location {
     });
   }
 
-  /** The same station as in town, alone among the pines, with the man who knows her name. */
+  /** A shack of a station, alone among the pines, with the man who knows her name. */
   private buildStation() {
-    const { builder, group } = this;
-    const before = new Set(builder.scene.children);
-    // its front edge, the pavement side in town, meets the shoulder of this road
-    const station = buildGasStation(builder, this.z + AVENUE.half + LOT.near, { from: LOT.from, to: LOT.to, back: AVENUE.half - LOT.near + 13, name: 'LAST STOP', attendant: 'man' });
-    // shown and hidden with the forest
-    for (const object of builder.scene.children.filter((child) => !before.has(child) && !(child instanceof THREE.Light))) group.add(object);
+    const station = buildOldStation(this.builder, this.group, (LOT.from + LOT.to) / 2, this.z);
     this.interactables.push({
       position: station.till,
-      prompt: () => (this.hasTalked ? null : 'Falar com o atendente'),
+      prompt: () => (this.hasStartedTalk ? null : 'Falar com o atendente'),
       use: () => {
-        this.hasTalked = true;
-        TALK.forEach(say);
+        this.hasStartedTalk = true;
+        talkAtStation(() => {
+          this.hasTalked = true;
+          station.settle();
+        });
       },
     });
+    this.interactables.push(...station.pumpActions(this.car));
     return station;
   }
 }

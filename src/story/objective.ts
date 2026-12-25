@@ -1,3 +1,5 @@
+import { hold } from '../core/hold';
+
 /** What the story needs to know to tell what comes next. */
 export interface Progress {
   /** True down in the garage and out in the streets. */
@@ -19,6 +21,13 @@ export interface Progress {
 export function objective(progress: Progress) {
   const { isInCar, fuelMissing, isCarAtPump } = progress;
   if (progress.isOnForestRoad) {
+    if (hold.isTalking) return 'Escolha o que responder';
+    if (progress.isFilling) return 'Espere o tanque encher';
+    // paid for at the counter and not yet in the tank
+    if (progress.hasTalked && progress.isFuelPaid) {
+      if (!isCarAtPump) return 'Pare o carro ao lado de uma bomba';
+      return isInCar ? 'Desça do carro para abastecer' : 'Abasteça o carro na bomba';
+    }
     if (progress.hasTalked) return isInCar ? 'Siga em frente' : 'Volte para o carro';
     if (progress.isAtOldStation) return isInCar ? 'Pare no posto e desça' : 'Entre e fale com o atendente';
     return isInCar ? 'Siga pela estrada' : 'Volte para o carro';

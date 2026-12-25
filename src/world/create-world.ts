@@ -126,6 +126,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         isDownstairs: viewer.z < -60,
         isFuelPaid: station.isPaid,
         isCarAtPump: station.isCarAtPump(),
+        ...(forest.isAt(viewer) && forest.pumps),
       });
     },
     /** Resolves when all the furniture has arrived. */
