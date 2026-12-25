@@ -1,16 +1,8 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { aim, CarolHands, type Grips } from './carol-hands';
 
-export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge';
-
-/** Turns the bone so it points in the given direction, in world coordinates. */
-function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3) {
-  bone.updateWorldMatrix(true, true);
-  const current = child.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3())).normalize();
-  const turn = new THREE.Quaternion().setFromUnitVectors(current, direction.normalize());
-  const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn);
-  bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
-}
+export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge' | 'drive';
 
 /**
  * In the file the skin of the belly and waist hangs partly on the thigh bones, so bending the
@@ -91,12 +83,13 @@ const SIT_SECONDS = 12;
  * Sitting is not in the file either: bend the bones, keep the result and put them back. The two
  * sides are not alike and she breathes and looks around, or she would sit like a doll.
  */
-function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge') {
+function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge' | 'drive') {
   const bone = (part: string) => model.getObjectByName(part)!;
   const bones: THREE.Object3D[] = [];
   model.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
   const rest = bones.map((node) => node.quaternion.clone());
   const lounging = name === 'lounge';
+  const driving = name === 'drive';
   const point = (part: string, child: string, x: number, y: number, z: number) => aim(bone(part), bone(child), new THREE.Vector3(x, y, z));
 
   // the whole trunk leans back from the pelvis, against the backrest
@@ -108,11 +101,16 @@ function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge') {
   point('neck', 'Head', 0.03, 1, lounging ? 0.08 : 0.04);
 
   // legs: knees (thigh), shins and feet of each side
-  const legs: Record<'Left' | 'Right', number[][]> = lounging
+  const legs: Record<'Left' | 'Right', number[][]> = driving
+    ? { Left: [[0.16, -0.14, 1], [0.02, -0.8, 0.6], [0.06, -0.45, 1]], Right: [[-0.1, -0.18, 1], [0.02, -0.72, 0.7], [-0.04, -0.4, 1]] }
+    : lounging
     ? { Left: [[0.07, 0.02, 1], [0.01, -0.09, 1], [0.22, 0.45, 0.85]], Right: [[-0.05, 0.6, 0.8], [0.01, -0.68, 0.73], [-0.05, -0.3, 1]] }
     : { Left: [[0.11, 0, 1], [0.04, -1, 0.3], [0.12, -0.35, 1]], Right: [[-0.02, -0.03, 1], [0.05, -1, -0.06], [-0.02, -0.45, 1]] };
   // arms: elbow and hand of each side; one hand rests in the lap, the other further out
-  const arms: Record<'Left' | 'Right', number[][]> = lounging
+  // at the wheel both hands reach forward
+  const arms: Record<'Left' | 'Right', number[][]> = driving
+    ? { Left: [[0.2, -0.6, 0.75], [-0.1, 0.1, 1]], Right: [[-0.18, -0.6, 0.75], [0.1, 0.1, 1]] }
+    : lounging
     ? { Left: [[0.3, -1, -0.12], [-0.75, -0.25, 0.6]], Right: [[-0.24, -1, -0.05], [-0.05, -0.45, 0.9]] }
     : { Left: [[0.24, -1, 0.16], [-0.5, -0.45, 0.75]], Right: [[-0.12, -1, 0.2], [0.1, -0.7, 0.7]] };
   for (const side of ['Left', 'Right'] as const) {
@@ -175,6 +173,7 @@ export class CarolAnimation {
   private mixer: THREE.AnimationMixer;
   private actions: Record<Pose, THREE.AnimationAction>;
   private pose: Pose = 'idle';
+  private hands: CarolHands;
   private from: Pose = 'idle';
   /** How high the hips are above the feet when standing. */
   readonly hipHeight: number;
@@ -196,6 +195,7 @@ export class CarolAnimation {
     const walk = clip('walk');
     const run = clip('run');
     freeWaist(gltf.scene);
+    this.hands = new CarolHands(gltf.scene);
     const idle = createIdleClip(gltf.scene);
     gltf.scene.updateMatrixWorld(true);
     this.hipHeight = gltf.scene.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3()).y;
@@ -210,6 +210,7 @@ export class CarolAnimation {
       jump: this.mixer.clipAction(run.clone()),
       sit: this.mixer.clipAction(createSitClip(gltf.scene, 'sit')),
       lounge: this.mixer.clipAction(createSitClip(gltf.scene, 'lounge')),
+      drive: this.mixer.clipAction(createSitClip(gltf.scene, 'drive')),
     };
     this.actions.idle.play();
   }
@@ -226,7 +227,7 @@ export class CarolAnimation {
       to.paused = true;
     }
     // sitting down and getting up take longer than changing step
-    const isSeat = [pose, this.from].some((p) => p === 'sit' || p === 'lounge');
+    const isSeat = [pose, this.from].some((p) => p === 'sit' || p === 'lounge' || p === 'drive');
     from.crossFadeTo(to, pose === 'jump' ? 0.1 : isSeat ? 0.55 : 0.25, false);
   }
 
@@ -237,7 +238,10 @@ export class CarolAnimation {
     }
   }
 
-  update(dt: number) {
+  /** grips: where each hand holds a wheel. */
+  update(dt: number, grips?: Grips) {
     this.mixer.update(dt);
+    if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));
+    else this.hands.letGo(dt);
   }
 }

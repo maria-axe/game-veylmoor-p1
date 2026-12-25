@@ -23,7 +23,7 @@ const WAIT = 0.35;
  */
 export class FollowCamera {
   yaw = 0;
-  private pitch = -0.15;
+  pitch = -0.15;
   private reach = 1.6; // current distance
   private side = SHOULDER; // current shoulder offset
   private held = 0; // time left before easing out
@@ -31,6 +31,35 @@ export class FollowCamera {
   look(dx: number, dy: number) {
     this.yaw -= dx * 0.0025;
     this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0025, -0.6, 0.22);
+  }
+
+  /** Keeps the view within limit radians of a heading. */
+  keepNear(heading: number, limit: number) {
+    const off = Math.atan2(Math.sin(this.yaw - heading), Math.cos(this.yaw - heading));
+    this.yaw = heading + THREE.MathUtils.clamp(off, -limit, limit);
+  }
+
+  /** Through her eyes: looking around from a spot. */
+  placeInside(camera: THREE.PerspectiveCamera, eye: THREE.Vector3) {
+    camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
+    camera.position.copy(eye);
+    this.setNear(camera, 0.06);
+  }
+
+  /** Circles a parked car, coming closer where a wall is in the way; ignore is the car itself. */
+  placeAround(camera: THREE.PerspectiveCamera, world: RAPIER.World, center: THREE.Vector3, walls: Set<number>, ignore: number) {
+    camera.rotation.set(this.pitch - 0.12, this.yaw, 0, 'YXZ');
+    const back = new THREE.Vector3(0, 0, 1).applyQuaternion(camera.quaternion);
+    const hit = world.castRay(new RAPIER.Ray(center, back), 4.8, false, undefined, undefined, undefined, undefined, (other) => other.handle !== ignore && walls.has(other.handle));
+    camera.position.copy(center).addScaledVector(back, Math.max(1.6, (hit ? hit.timeOfImpact : 4.8) - 0.2));
+    camera.position.y = Math.min(camera.position.y, TOP + 0.35);
+    this.setNear(camera, 0.1);
+  }
+
+  private setNear(camera: THREE.PerspectiveCamera, near: number) {
+    if (Math.abs(camera.near - near) <= 0.005) return;
+    camera.near = near;
+    camera.updateProjectionMatrix();
   }
 
   /** Places the camera behind the target. */
@@ -67,9 +96,6 @@ export class FollowCamera {
     camera.position.y = Math.min(camera.position.y + RAISE * closeness, TOP + 0.1);
     // close up, what sits right against the lens (a picture, the edge of a shelf) is not drawn
     const near = 0.05 + 0.23 * closeness;
-    if (Math.abs(camera.near - near) > 0.005) {
-      camera.near = near;
-      camera.updateProjectionMatrix();
-    }
+    this.setNear(camera, near);
   }
 }

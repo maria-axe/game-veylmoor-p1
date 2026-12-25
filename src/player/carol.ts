@@ -30,6 +30,9 @@ export class Carol {
   private isAirborne = false;
   private lookAt: number | null = null;
   private seat: Seat | null = null;
+  /** How the player last chose to be in the car. */
+  private isFirstPerson = true;
+  private head?: THREE.Object3D;
   /** How far the drawn body still is from the capsule after getting up. */
   private settle = new THREE.Vector3();
 
@@ -49,6 +52,7 @@ export class Carol {
       node.frustumCulled = false;
     });
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);
+    this.head = body.getObjectByName('Head');
     body.rotation.y = Math.PI; // the file faces +z; the game walks towards -z
     body.position.y = -(HALF + RADIUS);
     this.model.add(body);
@@ -67,17 +71,35 @@ export class Carol {
     return this.seat !== null;
   }
 
+  /** The door of where she sits, if it has one. */
+  get door() {
+    return this.seat?.door;
+  }
+
   /** The capsule stays where she stood: only the drawn body goes to the seat. */
   sit(seat: Seat) {
     this.seat = seat;
     this.lookAt = null;
     this.velocity.set(0, 0, 0);
-    this.animation?.setPose(seat.isLounging ? 'lounge' : 'sit');
+    this.animation?.setPose(seat.pose);
+    // looking where the car looks
+    if (seat.car) {
+      this.camera.yaw = seat.turn + Math.PI;
+      // a little down, to the wheel and her hands
+      this.camera.pitch = -0.46;
+    }
+  }
+
+  /** The other way of seeing her in the car, or null when there is none. */
+  get viewHint() {
+    if (!this.seat?.car) return null;
+    return this.isFirstPerson ? 'Ver de fora' : 'Primeira pessoa';
   }
 
   stand() {
     if (!this.seat) return;
     this.seat = null;
+    this.head?.scale.setScalar(1);
     const p = this.body.translation();
     this.settle.set(this.model.position.x - p.x, this.model.position.y - p.y, this.model.position.z - p.z);
     this.animation?.setPose('idle');
@@ -96,11 +118,18 @@ export class Carol {
     this.frame = dt;
     const look = input.takeLook();
     this.camera.look(look.x, look.y);
+    // through her eyes she turns her head, not all the way round
+    if (this.seat?.car && this.isFirstPerson) this.camera.keepNear(this.seat.turn + Math.PI, 1.15);
 
     const move = input.move();
+    if (input.takeView() && this.seat?.car) {
+      this.isFirstPerson = !this.isFirstPerson;
+      // outside, from above the parked cars; inside, down to the wheel
+      this.camera.pitch = this.isFirstPerson ? -0.46 : -0.34;
+    }
     if (this.seat) {
       const jumps = input.takeJump();
-      if (!jumps && Math.hypot(move.x, move.y) < 0.3) return this.rest(this.seat, dt);
+      if (this.seat.isLocked?.() || (!jumps && Math.hypot(move.x, move.y) < 0.3)) return this.rest(this.seat, dt, input);
       this.stand();
     }
     const isRunning = input.running();
@@ -129,8 +158,23 @@ export class Carol {
     this.animation?.update(dt);
   }
 
+  /** Drives the car she is in, and goes along with it. */
+  private ride(seat: Seat, car: NonNullable<Seat['car']>, dt: number, input: Input) {
+    const before = seat.position.clone();
+    const move = input.move();
+    // with the door open the pedals do nothing
+    const isShut = seat.isLocked?.() ?? false;
+    const turned = car.drive(dt, isShut ? { throttle: move.y, steer: move.x, brake: input.braking() } : { throttle: 0, steer: 0, brake: true });
+    this.model.position.add(before.subVectors(seat.position, before));
+    this.model.rotation.y += turned;
+    this.camera.yaw += turned;
+    this.body.setTranslation(car.exit, true);
+    this.body.setNextKinematicTranslation(car.exit);
+  }
+
   /** Eases onto the seat and stays there. */
-  private rest(seat: Seat, dt: number) {
+  private rest(seat: Seat, dt: number, input: Input) {
+    if (seat.car) this.ride(seat, seat.car, dt, input);
     const hips = this.animation?.hipHeight ?? 0.9;
     const { x, y, z } = seat.position;
     // the flesh under the hip joints is 21 cm deep, pressed a little into the cushion;
@@ -138,10 +182,20 @@ export class Carol {
     const at = new THREE.Vector3(x, y + 0.19 - hips + HALF + RADIUS, z);
     this.model.position.lerp(at, 1 - Math.exp(-9 * dt));
     this.turnTowards(seat.turn + Math.PI, dt);
-    this.animation?.update(dt);
+    this.animation?.update(dt, seat.car?.grips);
   }
 
   placeCamera(camera: THREE.PerspectiveCamera, walls: Set<number>) {
+    const car = this.seat?.car;
+    if (car) {
+      // through her eyes the head itself is not drawn, or her hair would fill the view
+      this.head?.scale.setScalar(this.isFirstPerson ? 0.001 : 1);
+      if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body);
+      const ahead = new THREE.Vector3(Math.sin(this.seat!.turn), 0, Math.cos(this.seat!.turn));
+      const eye = this.head.getWorldPosition(new THREE.Vector3()).addScaledVector(ahead, 0.09);
+      eye.y += 0.01;
+      return this.camera.placeInside(camera, eye);
+    }
     // seated, the drawn body is away from the capsule and lower: look at her head
     const target = this.seat ? this.position.clone().setY(this.position.y + 0.15) : this.position;
     this.camera.place(camera, this.world, target, walls, this.frame);

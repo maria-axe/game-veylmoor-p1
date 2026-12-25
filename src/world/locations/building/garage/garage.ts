@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
+import { CarolCar } from './carol-car';
 import { parkVehicles } from './vehicles';
 
 /** A lit green sign with the word on it. */
@@ -32,6 +33,8 @@ function createConcrete(name: string, repeatX: number, repeatY: number, color: n
 
 /** Garage. The elevator door is at x = 10, z = doorZ. */
 export class Garage extends Location {
+  private carolCar: CarolCar;
+
   constructor(builder: Builder, private z: number) {
     super(builder);
     this.buildStructure();
@@ -39,6 +42,13 @@ export class Garage extends Location {
     this.furnish();
     parkVehicles(builder, z);
     this.buildLights();
+    // nose in, by the elevator, with room to open her door
+    this.carolCar = new CarolCar(builder, 2.4, z + 4.45);
+    this.interactables.push(...this.carolCar.interactables);
+  }
+
+  update(dt: number, viewer: THREE.Vector3) {
+    this.carolCar.update(dt, viewer);
   }
 
   private buildStructure() {
@@ -72,9 +82,9 @@ export class Garage extends Location {
     for (const [offset, radius, material] of [[-6.5, 0.07, red], [-6.2, 0.045, steel], [6.4, 0.09, steel]] as const) {
       builder.cylinder(radius, radius, 18, material, [1, 2.41, z + offset]).rotation.z = Math.PI / 2;
     }
-    // pillars with a striped foot
+    // pillars with a striped foot, between the spaces so the aisle is free to drive
     for (const x of [-4.6, 1, 5.4]) {
-      for (const pz of [z - 2, z + 2]) {
+      for (const pz of [z - 5.2, z + 5.2]) {
         builder.wall([0.35, 2.7, 0.35], [x, 1.35, pz], pillar);
         for (let i = 0; i < 5; i++) builder.box([0.37, 0.16, 0.37], i % 2 ? black : yellow, [x, 0.08 + i * 0.16, pz]);
       }

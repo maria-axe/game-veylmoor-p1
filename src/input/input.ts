@@ -7,15 +7,23 @@ export class Input {
   private lookY = 0;
   private interactPressed = false;
   private jumpPressed = false;
+  private viewPressed = false;
+  private brakeHeld = false;
   private moveTouch: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
   private lookTouch: { id: number; x: number; y: number } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement, jumpButton: HTMLButtonElement) {
-    jumpButton.addEventListener('pointerdown', () => (this.jumpPressed = true));
+  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement, jumpButton: HTMLButtonElement, viewButton: HTMLButtonElement) {
+    viewButton.addEventListener('pointerdown', () => (this.viewPressed = true));
+    jumpButton.addEventListener('pointerdown', () => {
+      this.jumpPressed = true;
+      this.brakeHeld = true;
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) jumpButton.addEventListener(type, () => (this.brakeHeld = false));
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (e.code === 'KeyE' && !e.repeat) this.interactPressed = true;
       if (e.code === 'Space' && !e.repeat) this.jumpPressed = true;
+      if (e.code === 'KeyC' && !e.repeat) this.viewPressed = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -62,8 +70,9 @@ export class Input {
 
   /** x: right, y: forward. Length at most 1. */
   move(): { x: number; y: number } {
-    let x = Number(this.keys.has('KeyD')) - Number(this.keys.has('KeyA'));
-    let y = Number(this.keys.has('KeyW')) - Number(this.keys.has('KeyS'));
+    const held = (...codes: string[]) => Number(codes.some((code) => this.keys.has(code)));
+    let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
+    let y = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
     if (this.moveTouch) {
       x = this.moveTouch.dx / 60;
       y = -this.moveTouch.dy / 60;
@@ -78,9 +87,21 @@ export class Input {
     return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
   }
 
+  /** Space, or the same button on touch, held down. */
+  braking() {
+    return this.keys.has('Space') || this.brakeHeld;
+  }
+
   takeJump() {
     const pressed = this.jumpPressed;
     this.jumpPressed = false;
+    return pressed;
+  }
+
+  /** C: the other way of seeing her in the car. */
+  takeView() {
+    const pressed = this.viewPressed;
+    this.viewPressed = false;
     return pressed;
   }
 

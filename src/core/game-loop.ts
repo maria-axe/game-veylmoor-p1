@@ -21,10 +21,11 @@ interface GameParts {
   camera: THREE.PerspectiveCamera;
   interactButton: HTMLButtonElement;
   showPrompt(text: string | null): void;
+  showViewHint(text: string | null, isTouch: boolean): void;
 }
 
 /** Returns the function that advances and draws one frame of the game. */
-export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scene, { world, level, carol, input, camera, interactButton, showPrompt }: GameParts) {
+export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scene, { world, level, carol, input, camera, interactButton, showPrompt, showViewHint }: GameParts) {
   const touch = isTouchDevice();
   // on phones the shadows are redrawn every other frame
   renderer.shadowMap.autoUpdate = !touch;
@@ -49,7 +50,7 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     camera.getWorldDirection(view).setY(0).normalize();
     // seated, the other seats are out of the question, but what is at hand is not
     const items = carol.isSitting ? level.interactables.filter((item) => !item.seat) : level.interactables;
-    target = pickTarget(items, carol.position, view, target, sees);
+    target = carol.door ?? pickTarget(items, carol.position, view, target, sees);
     if (input.takeInteract()) {
       if (target?.seat) carol.sit(target.seat);
       else if (target) {
@@ -58,8 +59,11 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       } else if (carol.isSitting) carol.stand();
     }
     // read after using it, so the text changes at once
-    const action = carol.isSitting ? ((target?.seat ? null : target?.prompt()) ?? 'Levantar') : (target?.prompt() ?? null);
+    // in the car only its door is at hand, and not while it moves
+    const seated = carol.door ? carol.door.prompt() : ((target?.seat ? null : target?.prompt()) ?? 'Levantar');
+    const action = carol.isSitting ? seated : (target?.prompt() ?? null);
     showPrompt(action);
+    showViewHint(carol.viewHint, touch);
     // on touch, also a button to press
     interactButton.hidden = !action || !touch;
     if (action) interactButton.setAttribute('aria-label', action);

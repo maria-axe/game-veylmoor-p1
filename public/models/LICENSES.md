@@ -16,3 +16,7 @@ The model textures were reduced to 512 px (except the bed and the sofa).
 
 `vehicles/*.glb`: cars and motorbike from Mint (https://mint.gg/free-3d-models), published there as
 CC0 1.0. Each file name is the model name on the site.
+
+`vehicles/carol-4x4.glb`: "Soft-Top 4x4" by Vinish (https://vinish.dev/free-3d-models/offroad-4x4s),
+licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed here: repainted black,
+chrome wheels, bumpers, steps, grille and mirrors, and the driver's door split from the body.

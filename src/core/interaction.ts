@@ -1,10 +1,36 @@
 import * as THREE from 'three';
+import type { Grips } from '../player/carol-hands';
+
+/** The pedals and the wheel: each from -1 to 1. */
+export interface Controls {
+  throttle: number;
+  /** Positive to the right. */
+  steer: number;
+  brake: boolean;
+}
 
 /** Where and how she sits. */
 export interface Seat {
   position: THREE.Vector3;
   turn: number;
-  isLounging: boolean;
+  pose: 'sit' | 'lounge' | 'drive';
+  /**
+   * Set inside a car, seen through her eyes or from outside: center is what the outside view
+   * circles, body is the car's collider, which that view must not stop at.
+   */
+  car?: {
+    center: THREE.Vector3;
+    body: number;
+    grips: Grips;
+    /** Where she is once out of it. */
+    exit: THREE.Vector3;
+    /** Moves the car for one frame; returns how much it turned. */
+    drive(dt: number, controls: Controls): number;
+  };
+  /** What E does while she is there, wherever the camera looks. */
+  door?: Interactable;
+  /** True while something keeps her from getting up. */
+  isLocked?(): boolean;
 }
 
 /** Anything Carol can act on with the E key (or the hand button on touch). */

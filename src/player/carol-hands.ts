@@ -1,0 +1,160 @@
+import * as THREE from 'three';
+
+/**
+ * Her hands have no finger bones. To hold a wheel, a second shape of the hands is made here,
+ * the fingers curled round the rim, and the whole hand is turned to sit on it.
+ */
+
+export type Side = 'Left' | 'Right';
+
+/** Where a hand holds a wheel: the middle of the rim there, towards the hub, and away from her. */
+export interface Grip {
+  point: THREE.Vector3;
+  inward: THREE.Vector3;
+  ahead: THREE.Vector3;
+}
+export type Grips = Record<Side, Grip>;
+
+/** From the wrist to the knuckles, and from the palm's middle to the middle of the rim. */
+const KNUCKLES = 0.085;
+const ROUND = 0.029;
+const MOST = 3.3;
+
+interface Hand {
+  bone: THREE.Object3D;
+  rest: THREE.Quaternion;
+  /** The way the fingers point and the palm faces, as the hand bone sees them. */
+  fingers: THREE.Vector3;
+  palm: THREE.Vector3;
+}
+
+export class CarolHands {
+  private hands = {} as Record<Side, Hand>;
+  private meshes: THREE.SkinnedMesh[] = [];
+  private isHolding = false;
+
+  /** Call with the model still in its bind pose. */
+  constructor(private model: THREE.Object3D) {
+    model.traverse((node) => (node as THREE.SkinnedMesh).isSkinnedMesh && this.meshes.push(node as THREE.SkinnedMesh));
+    for (const mesh of this.meshes) this.curl(mesh);
+  }
+
+  private curl(mesh: THREE.SkinnedMesh) {
+    const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const moved = new Float32Array(position.count * 3);
+    const turned = new Float32Array(position.count * 3);
+    const names = mesh.skeleton.bones.map((bone) => bone.name);
+    // not bindMatrixInverse: three keeps in it the armature's scale of 100
+    const back = mesh.bindMatrix.clone().invert().setPosition(0, 0, 0);
+    for (const side of ['Left', 'Right'] as const) {
+      const index = names.indexOf(`${side}Hand`);
+      if (index < 0) continue;
+      const bind = mesh.skeleton.boneInverses[index].clone().invert();
+      const wrist = new THREE.Vector3().setFromMatrixPosition(bind);
+      const shares: [number, number, THREE.Vector3][] = [];
+      for (let i = 0; i < position.count; i++) {
+        let share = 0;
+        for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === index) share += skinWeight.getComponent(i, k);
+        if (share > 0.01) shares.push([i, share, new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix)]);
+      }
+      // the fingers point from the wrist to the far end of the hand
+      const far = Math.max(...shares.map(([, , p]) => p.distanceTo(wrist)));
+      const tips = shares.filter(([, , p]) => p.distanceTo(wrist) > far * 0.85);
+      const fingers = tips.reduce((sum, [, , p]) => sum.add(p), new THREE.Vector3()).divideScalar(tips.length).sub(wrist).normalize();
+      // arms hang in the bind pose, so the palms face the body
+      const palm = new THREE.Vector3(side === 'Left' ? -1 : 1, 0, 0);
+      palm.addScaledVector(fingers, -palm.dot(fingers)).normalize();
+
+      // the bone matrix carries a scale, which must come off before reading its turn
+      const inBone = new THREE.Quaternion();
+      bind.decompose(new THREE.Vector3(), inBone, new THREE.Vector3());
+      inBone.invert();
+      this.hands[side] = {
+        bone: this.model.getObjectByName(`${side}Hand`)!,
+        rest: this.model.getObjectByName(`${side}Hand`)!.quaternion.clone(),
+        fingers: fingers.clone().applyQuaternion(inBone),
+        palm: palm.clone().applyQuaternion(inBone),
+      };
+
+      const knuckle = wrist.clone().addScaledVector(fingers, KNUCKLES);
+      const axis = new THREE.Vector3().crossVectors(fingers, palm).normalize();
+      for (const [i, share, p] of shares) {
+        const from = p.clone().sub(knuckle);
+        const along = from.dot(fingers);
+        if (along <= 0) continue;
+        const depth = from.dot(palm);
+        const angle = Math.min(along / ROUND, MOST);
+        const rest = along - angle * ROUND; // past the full curl the tip goes on straight
+        const bent = knuckle
+          .clone()
+          .addScaledVector(axis, from.dot(axis))
+          .addScaledVector(fingers, (ROUND - depth) * Math.sin(angle) + rest * Math.cos(angle))
+          .addScaledVector(palm, ROUND - (ROUND - depth) * Math.cos(angle) + rest * Math.sin(angle));
+        bent.sub(p).multiplyScalar(share).applyMatrix4(back).toArray(moved, i * 3);
+        const n = new THREE.Vector3().fromBufferAttribute(normal, i);
+        const spun = n.clone().transformDirection(mesh.bindMatrix).applyAxisAngle(axis, angle).transformDirection(back);
+        spun.sub(n).multiplyScalar(share).toArray(turned, i * 3);
+      }
+    }
+    mesh.geometry.morphAttributes.position = [new THREE.BufferAttribute(moved, 3)];
+    mesh.geometry.morphAttributes.normal = [new THREE.BufferAttribute(turned, 3)];
+    mesh.geometry.morphTargetsRelative = true;
+    mesh.updateMorphTargets();
+  }
+
+  /** Bends each arm, elbow down and out, and puts the hand on its grip. Share: how much of the way this frame. */
+  hold(grips: Grips, share: number) {
+    this.isHolding = true;
+    for (const mesh of this.meshes) mesh.morphTargetInfluences![0] += (1 - mesh.morphTargetInfluences![0]) * share;
+    for (const side of ['Left', 'Right'] as const) this.reach(side, grips[side], share);
+  }
+
+  letGo(dt: number) {
+    for (const mesh of this.meshes) mesh.morphTargetInfluences![0] *= Math.exp(-12 * dt);
+    if (!this.isHolding) return;
+    this.isHolding = false;
+    // the clips do not move the wrists, so nothing else would turn them back
+    for (const hand of Object.values(this.hands)) hand.bone.quaternion.copy(hand.rest);
+  }
+
+  private reach(side: Side, grip: Grip, share: number) {
+    const bone = (part: string) => this.model.getObjectByName(`${side}${part}`)!;
+    const [arm, fore] = [bone('Arm'), bone('ForeArm')];
+    const hand = this.hands[side];
+    this.model.updateWorldMatrix(true, true);
+    const at = (node: THREE.Object3D) => node.getWorldPosition(new THREE.Vector3());
+    const shoulder = at(arm);
+    const upper = shoulder.distanceTo(at(fore));
+    const lower = at(fore).distanceTo(at(hand.bone));
+    const out = shoulder.clone().sub(at(this.model.getObjectByName('Spine01')!)).setY(0).normalize();
+    // the wrist is behind the knuckles, and these outside the rim
+    const wrist = grip.point.clone().addScaledVector(grip.inward, -ROUND).addScaledVector(grip.ahead, -KNUCKLES);
+    const goal = at(hand.bone).lerp(wrist, share);
+    const line = goal.sub(shoulder);
+    const length = THREE.MathUtils.clamp(line.length(), Math.abs(upper - lower) + 0.01, upper + lower - 0.004);
+    line.normalize();
+    const bend = Math.acos(THREE.MathUtils.clamp((upper * upper + length * length - lower * lower) / (2 * upper * length), -1, 1));
+    const pole = new THREE.Vector3(out.x * 0.5, -1, out.z * 0.5);
+    pole.addScaledVector(line, -pole.dot(line)).normalize();
+    aim(arm, fore, line.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)));
+    aim(fore, hand.bone, shoulder.clone().addScaledVector(line, length).sub(at(fore)));
+
+    const basis = (a: THREE.Vector3, b: THREE.Vector3) => {
+      const second = b.clone().addScaledVector(a, -b.dot(a)).normalize();
+      return new THREE.Matrix4().makeBasis(a, second, new THREE.Vector3().crossVectors(a, second));
+    };
+    const turn = basis(grip.ahead, grip.inward).multiply(basis(hand.fingers, hand.palm).transpose());
+    const world = new THREE.Quaternion().setFromRotationMatrix(turn);
+    const local = fore.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world);
+    hand.bone.quaternion.copy(hand.rest).slerp(local, this.meshes[0].morphTargetInfluences![0]);
+  }
+}
+
+/** Turns the bone so it points in the given direction, in world coordinates. */
+export function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3) {
+  bone.updateWorldMatrix(true, true);
+  const current = child.getWorldPosition(new THREE.Vector3()).sub(bone.getWorldPosition(new THREE.Vector3())).normalize();
+  const turn = new THREE.Quaternion().setFromUnitVectors(current, direction.normalize());
+  const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn);
+  bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+}

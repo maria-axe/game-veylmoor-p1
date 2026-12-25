@@ -19,6 +19,8 @@
     <div id="prompt" hidden><kbd>E</kbd><span></span></div>
     <button id="interact" aria-label="Interagir" hidden>✋</button>
     <button id="jump" hidden>Pular</button>
+    <div id="view-hint" hidden><kbd>C</kbd><span></span></div>
+    <button id="view" hidden>Câmera</button>
   </div>
   <div id="floors" class="panel" hidden>
     <p>Andar</p>
@@ -53,14 +55,14 @@
   </div>
   <div id="controls" class="panel" role="dialog" aria-label="Controles" hidden>
     <h2>Controles</h2>
-    <p><b>No computador</b><br>WASD: andar<br>Shift: correr<br>Espaço: pular<br>Mouse: olhar (clique na tela antes)<br>E: interagir</p>
-    <p><b>No celular</b><br>Metade esquerda da tela: andar (arraste longe para correr)<br>Botão Pular<br>Metade direita: olhar<br>Botão na tela: interagir</p>
+    <p><b>No computador</b><br>WASD: andar<br>Shift: correr<br>Espaço: pular<br>Mouse: olhar (clique na tela antes)<br>E: interagir<br>No carro, com a porta fechada: W/S ou setas aceleram e dão ré, A/D viram, Espaço freia<br>C: no carro, primeira pessoa ou vista de fora</p>
+    <p><b>No celular</b><br>Metade esquerda da tela: andar (arraste longe para correr)<br>Botão Pular<br>Metade direita: olhar<br>Botão na tela: interagir<br>No carro: a metade esquerda dirige, o botão Frear freia e o Câmera troca a vista</p>
     <button data-close>Voltar</button>
   </div>
   <div id="credits" class="panel" role="dialog" aria-label="Créditos" hidden>
     <h2>Créditos</h2>
     <p>Veylmoor (nome provisório)<br>Um jogo de Maria Ferro</p>
-    <p>Foto da capa: Unsplash<br>Feito com Three.js e Rapier</p>
+    <p>Foto da capa: Unsplash<br>Carro: "Soft-Top 4x4" de Vinish (CC BY 4.0), modificado<br>Vista da cidade: Joe Ravi (CC BY-SA 3.0)<br>Feito com Three.js e Rapier</p>
     <button data-close>Voltar</button>
   </div>
   <script type="module" src="/src/main.ts"></script>

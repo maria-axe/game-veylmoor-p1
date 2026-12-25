@@ -4,6 +4,19 @@ const subtitle = document.querySelector<HTMLDivElement>('#subtitle')!;
 export const jumpButton = document.querySelector<HTMLButtonElement>('#jump')!;
 export const interactButton = document.querySelector<HTMLButtonElement>('#interact')!;
 
+export const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+const viewHint = document.querySelector<HTMLDivElement>('#view-hint')!;
+
+/** In the car: what C would change to, and the button on touch; null hides both. */
+export function showViewHint(text: string | null, isTouch: boolean) {
+  viewHint.hidden = text === null;
+  viewButton.hidden = text === null || !isTouch;
+  // in the car the jump button is the brake
+  const jumps = text === null ? 'Pular' : 'Frear';
+  if (jumpButton.textContent !== jumps) jumpButton.textContent = jumps;
+  if (text !== null && viewHint.lastElementChild!.textContent !== text) viewHint.lastElementChild!.textContent = text;
+}
+
 const prompt = document.querySelector<HTMLDivElement>('#prompt')!;
 const promptText = prompt.querySelector('span')!;
 
