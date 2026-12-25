@@ -1,3 +1,4 @@
+import { createSeat } from '../../../props/seat';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCeilingLamp } from '../../../props/ceiling-lamp';
@@ -42,6 +43,8 @@ export class Bedroom extends Location {
     const lightSwitch = new LightSwitch(builder, [1.32, 1.2, -2.49], 0, [ceiling], [plafon], false);
 
     this.interactables.push(lamp, this.door, computer, lightSwitch);
+    // the gaming chair, the armchair and the side of the bed
+    this.interactables.push(createSeat(1.095, 0.43, 1.83, -0.25), createSeat(-2.02, 0.49, 2.32, Math.PI * 0.75), createSeat(-1.2, 0.43, 0.52, Math.PI));
   }
 
   get isDoorOpen() {

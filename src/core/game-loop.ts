@@ -47,13 +47,18 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
 
     // the camera of the last frame is what the player is looking at
     camera.getWorldDirection(view).setY(0).normalize();
-    target = pickTarget(level.interactables, carol.position, view, target, sees);
-    if (input.takeInteract() && target) {
-      carol.faceTowards(target.position);
-      target.use();
+    // seated, the other seats are out of the question, but what is at hand is not
+    const items = carol.isSitting ? level.interactables.filter((item) => !item.seat) : level.interactables;
+    target = pickTarget(items, carol.position, view, target, sees);
+    if (input.takeInteract()) {
+      if (target?.seat) carol.sit(target.seat);
+      else if (target) {
+        if (!carol.isSitting) carol.faceTowards(target.position);
+        target.use();
+      } else if (carol.isSitting) carol.stand();
     }
     // read after using it, so the text changes at once
-    const action = target?.prompt() ?? null;
+    const action = carol.isSitting ? ((target?.seat ? null : target?.prompt()) ?? 'Levantar') : (target?.prompt() ?? null);
     showPrompt(action);
     // on touch, also a button to press
     interactButton.hidden = !action || !touch;

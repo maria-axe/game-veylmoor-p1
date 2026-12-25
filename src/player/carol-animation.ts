@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 
-export type Pose = 'idle' | 'walk' | 'run' | 'jump';
+export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge';
 
 /** Turns the bone so it points in the given direction, in world coordinates. */
 function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vector3) {
@@ -10,6 +10,53 @@ function aim(bone: THREE.Object3D, child: THREE.Object3D, direction: THREE.Vecto
   const turn = new THREE.Quaternion().setFromUnitVectors(current, direction.normalize());
   const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn);
   bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+}
+
+/**
+ * In the file the skin of the belly and waist hangs partly on the thigh bones, so bending the
+ * legs to sit dragged it along. Above the hip joints that weight goes to the pelvis instead.
+ */
+function freeWaist(model: THREE.Object3D) {
+  model.traverse((node) => {
+    const mesh = node as THREE.SkinnedMesh;
+    if (!mesh.isSkinnedMesh) return;
+    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
+    const names = mesh.skeleton.bones.map((bone) => bone.name);
+    const pelvis = names.indexOf('Hips');
+    // where a bone is in the bind pose
+    const at = (name: string) => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[names.indexOf(name)].clone().invert());
+    const joint = at('LeftUpLeg');
+    const thigh = joint.distanceTo(at('LeftLeg'));
+    const vertex = new THREE.Vector3();
+    for (let i = 0; i < position.count; i++) {
+      vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
+      const share = THREE.MathUtils.smoothstep((vertex.y - joint.y) / thigh, -0.05, 0.4);
+      if (share === 0) continue;
+      const bones = [0, 1, 2, 3].map((k) => skinIndex.getComponent(i, k));
+      const weights = [0, 1, 2, 3].map((k) => skinWeight.getComponent(i, k));
+      let moved = 0;
+      bones.forEach((bone, k) => {
+        if (!names[bone].endsWith('UpLeg')) return;
+        moved += weights[k] * share;
+        weights[k] *= 1 - share;
+      });
+      if (moved === 0) continue;
+      let slot = bones.findIndex((bone, k) => bone === pelvis && weights[k] > 0);
+      if (slot < 0) {
+        // take the lightest place; the little it held goes to the pelvis too
+        slot = weights.indexOf(Math.min(...weights));
+        moved += weights[slot];
+        weights[slot] = 0;
+        bones[slot] = pelvis;
+      }
+      weights[slot] += moved;
+      for (let k = 0; k < 4; k++) {
+        skinIndex.setComponent(i, k, bones[k]);
+        skinWeight.setComponent(i, k, weights[k]);
+      }
+    }
+    skinIndex.needsUpdate = skinWeight.needsUpdate = true;
+  });
 }
 
 /** The file has no idle animation: lower the arms of the bind pose and breathe. */
@@ -28,6 +75,76 @@ function createIdleClip(model: THREE.Object3D) {
     tracks.push(new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()));
   });
   return new THREE.AnimationClip('idle', 4, tracks);
+}
+
+/** Turns the bone about an axis of the world (the file faces +z, x is to her left). */
+function tip(bone: THREE.Object3D, x: number, y: number, z: number, angle: number) {
+  bone.updateWorldMatrix(true, false);
+  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), angle);
+  const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn);
+  bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+}
+
+const SIT_SECONDS = 12;
+
+/**
+ * Sitting is not in the file either: bend the bones, keep the result and put them back. The two
+ * sides are not alike and she breathes and looks around, or she would sit like a doll.
+ */
+function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge') {
+  const bone = (part: string) => model.getObjectByName(part)!;
+  const bones: THREE.Object3D[] = [];
+  model.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
+  const rest = bones.map((node) => node.quaternion.clone());
+  const lounging = name === 'lounge';
+  const point = (part: string, child: string, x: number, y: number, z: number) => aim(bone(part), bone(child), new THREE.Vector3(x, y, z));
+
+  // the whole trunk leans back from the pelvis, against the backrest
+  tip(bone('Hips'), 1, 0, 0, lounging ? -0.64 : -0.2);
+  // a soft back, a little turned; reclining, the spine takes part of the lean
+  tip(bone('Spine02'), 1, 0, 0, lounging ? -0.12 : 0);
+  tip(bone('Spine01'), 1, 0, 0, lounging ? -0.04 : 0.05);
+  tip(bone('Spine'), 0, 1, 0, 0.05);
+  point('neck', 'Head', 0.03, 1, lounging ? 0.08 : 0.04);
+
+  // legs: knees (thigh), shins and feet of each side
+  const legs: Record<'Left' | 'Right', number[][]> = lounging
+    ? { Left: [[0.07, 0.02, 1], [0.01, -0.09, 1], [0.22, 0.45, 0.85]], Right: [[-0.05, 0.6, 0.8], [0.01, -0.68, 0.73], [-0.05, -0.3, 1]] }
+    : { Left: [[0.11, 0, 1], [0.04, -1, 0.3], [0.12, -0.35, 1]], Right: [[-0.02, -0.03, 1], [0.05, -1, -0.06], [-0.02, -0.45, 1]] };
+  // arms: elbow and hand of each side; one hand rests in the lap, the other further out
+  const arms: Record<'Left' | 'Right', number[][]> = lounging
+    ? { Left: [[0.3, -1, -0.12], [-0.75, -0.25, 0.6]], Right: [[-0.24, -1, -0.05], [-0.05, -0.45, 0.9]] }
+    : { Left: [[0.24, -1, 0.16], [-0.5, -0.45, 0.75]], Right: [[-0.12, -1, 0.2], [0.1, -0.7, 0.7]] };
+  for (const side of ['Left', 'Right'] as const) {
+    const [thigh, shin, foot] = legs[side];
+    const [upper, fore] = arms[side];
+    point(`${side}UpLeg`, `${side}Leg`, thigh[0], thigh[1], thigh[2]);
+    point(`${side}Leg`, `${side}Foot`, shin[0], shin[1], shin[2]);
+    point(`${side}Foot`, `${side}ToeBase`, foot[0], foot[1], foot[2]);
+    point(`${side}Arm`, `${side}ForeArm`, upper[0], upper[1], upper[2]);
+    point(`${side}ForeArm`, `${side}Hand`, fore[0], fore[1], fore[2]);
+  }
+
+  // what moves while she sits: breathing every 4 s, the head wandering over 12 s
+  const times = Array.from({ length: SIT_SECONDS * 2 + 1 }, (_, i) => i / 2);
+  const pose = new Map(bones.map((node) => [node, node.quaternion.clone()]));
+  const moving = new Map<THREE.Object3D, number[]>([bone('Spine01'), bone('neck'), bone('Head')].map((node) => [node, []]));
+  for (const t of times) {
+    const breath = (1 - Math.cos((t / 4) * Math.PI * 2)) / 2;
+    const wander = (t / SIT_SECONDS) * Math.PI * 2;
+    for (const [node] of moving) node.quaternion.copy(pose.get(node)!);
+    tip(bone('Spine01'), 1, 0, 0, -0.03 * breath);
+    tip(bone('neck'), 0, 1, 0, 0.16 * Math.sin(wander));
+    tip(bone('Head'), 0, 1, 0, 0.2 * Math.sin(wander));
+    tip(bone('Head'), 1, 0, 0, 0.05 * Math.sin(wander * 2));
+    for (const [node, values] of moving) values.push(...node.quaternion.toArray());
+  }
+  const tracks = bones.flatMap((node) => [
+    new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, moving.has(node) ? times : [0], moving.get(node) ?? pose.get(node)!.toArray()),
+    new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()),
+  ]);
+  bones.forEach((node, i) => node.quaternion.copy(rest[i]));
+  return new THREE.AnimationClip(name, SIT_SECONDS, tracks);
 }
 
 /** The last frame of the walk does not match the first: ease the ends together. */
@@ -53,11 +170,14 @@ function closeLoop(clip: THREE.AnimationClip) {
   }
 }
 
-/** Idle, walk, run and jump, with soft transitions. */
+/** Idle, walk, run, jump and sitting, with soft transitions. */
 export class CarolAnimation {
   private mixer: THREE.AnimationMixer;
   private actions: Record<Pose, THREE.AnimationAction>;
   private pose: Pose = 'idle';
+  private from: Pose = 'idle';
+  /** How high the hips are above the feet when standing. */
+  readonly hipHeight: number;
 
   constructor(gltf: GLTF, walkSpeed: number, runSpeed: number) {
     const clip = (name: string) => {
@@ -75,7 +195,10 @@ export class CarolAnimation {
     };
     const walk = clip('walk');
     const run = clip('run');
+    freeWaist(gltf.scene);
     const idle = createIdleClip(gltf.scene);
+    gltf.scene.updateMatrixWorld(true);
+    this.hipHeight = gltf.scene.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3()).y;
     this.mixer = new THREE.AnimationMixer(gltf.scene);
     // the clips were made for 1.37 m/s (walk) and 4.34 m/s (run); following the
     // real speed keeps the feet from sliding
@@ -85,12 +208,15 @@ export class CarolAnimation {
       run: this.mixer.clipAction(run).setEffectiveTimeScale(runSpeed / 4.34),
       // there is no jump clip: freeze the open stride of the run
       jump: this.mixer.clipAction(run.clone()),
+      sit: this.mixer.clipAction(createSitClip(gltf.scene, 'sit')),
+      lounge: this.mixer.clipAction(createSitClip(gltf.scene, 'lounge')),
     };
     this.actions.idle.play();
   }
 
   setPose(pose: Pose) {
     if (pose === this.pose) return;
+    this.from = this.pose;
     const from = this.actions[this.pose];
     const to = this.actions[pose];
     this.pose = pose;
@@ -99,7 +225,9 @@ export class CarolAnimation {
       to.time = 0.16;
       to.paused = true;
     }
-    from.crossFadeTo(to, pose === 'jump' ? 0.1 : 0.25, false);
+    // sitting down and getting up take longer than changing step
+    const isSeat = [pose, this.from].some((p) => p === 'sit' || p === 'lounge');
+    from.crossFadeTo(to, pose === 'jump' ? 0.1 : isSeat ? 0.55 : 0.25, false);
   }
 
   /** Walking and running played in reverse are steps backwards. */

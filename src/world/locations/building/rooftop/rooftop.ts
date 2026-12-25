@@ -1,4 +1,3 @@
-import * as THREE from 'three';
 import type { Builder, Vec3 } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
@@ -7,6 +6,7 @@ import { createNightSky } from './night-sky';
 import { Pool } from './pool';
 import { createRooftopMaterials, type RooftopMaterials } from './rooftop-materials';
 import { createSeating } from './seating';
+import { createStringLights } from './string-lights';
 
 /** Leisure rooftop. The elevator door is at x = 10, z = doorZ. */
 export class Rooftop extends Location {
@@ -18,10 +18,11 @@ export class Rooftop extends Location {
     createNightSky(builder.scene, z);
     builder.floor(-6, 10, z - 7, z + 7, createPhotoMaterial('floor', 4, 4, 0xc09a78));
     this.buildEdges(materials);
-    this.pool = new Pool(builder, -1.2, z - 2.6, materials);
-    createSeating(builder, z, materials);
+    this.pool = new Pool(builder, -1.2, z - 2.6, z, materials);
+    this.interactables.push(...createSeating(builder, z, materials));
     createFlowers(builder, z, materials);
-    this.buildStringLights(materials);
+    createStringLights(builder, z, materials);
+    this.buildLamps();
   }
 
   override update(dt: number) {
@@ -44,17 +45,8 @@ export class Rooftop extends Location {
     for (const side of [-1, 1]) builder.wall([0.2, 2.7, 5.6], [10.1, 1.35, z + side * 4.2], white);
   }
 
-  private buildStringLights({ metal }: RooftopMaterials) {
+  private buildLamps() {
     const { builder, z } = this;
-    const bulb = createMaterial({ color: 0xffe0a8, emissive: 0xffb860, emissiveIntensity: 1.4 });
-    for (const lineZ of [z - 5.5, z + 2.4]) {
-      for (const x of [-5.8, 8.6]) builder.cylinder(0.035, 0.04, 2.7, metal, [x, 1.35, lineZ]);
-      for (let i = 0; i <= 32; i++) {
-        const t = i / 32;
-        const y = 2.68 - Math.sin(t * Math.PI) * 0.4;
-        builder.mesh(new THREE.SphereGeometry(0.035, 8, 6), bulb, [-5.8 + t * 14.4, y, lineZ]).castShadow = false;
-      }
-    }
     builder.lights.add(0xffc27a, 3.5, 8, [-2, 2.4, z + 2.4]);
     builder.lights.add(0xffc27a, 3.5, 8, [5, 2.4, z + 2.4]);
     builder.lights.add(0xffc27a, 3, 8, [5, 2.4, z - 5]);

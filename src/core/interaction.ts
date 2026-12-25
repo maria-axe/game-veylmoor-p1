@@ -1,8 +1,17 @@
 import * as THREE from 'three';
 
+/** Where and how she sits. */
+export interface Seat {
+  position: THREE.Vector3;
+  turn: number;
+  isLounging: boolean;
+}
+
 /** Anything Carol can act on with the E key (or the hand button on touch). */
 export interface Interactable {
   readonly position: THREE.Vector3;
+  /** Set on places to sit: acting on them sits her down. */
+  readonly seat?: Seat;
   /** Spots to look at, for things wider than one spot; position is used when absent. */
   points?(): THREE.Vector3[];
   /** Label of the action; null when there is nothing to do. */

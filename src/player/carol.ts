@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Input } from '../input/input';
+import type { Seat } from '../core/interaction';
 import { CarolAnimation } from './carol-animation';
 import { FollowCamera } from './follow-camera';
 
@@ -28,6 +29,9 @@ export class Carol {
   private frame = 1 / 60;
   private isAirborne = false;
   private lookAt: number | null = null;
+  private seat: Seat | null = null;
+  /** How far the drawn body still is from the capsule after getting up. */
+  private settle = new THREE.Vector3();
 
   constructor(scene: THREE.Scene, private world: RAPIER.World) {
     scene.add(this.model);
@@ -59,6 +63,26 @@ export class Carol {
     this.lookAt = Math.atan2(this.model.position.x - point.x, this.model.position.z - point.z);
   }
 
+  get isSitting() {
+    return this.seat !== null;
+  }
+
+  /** The capsule stays where she stood: only the drawn body goes to the seat. */
+  sit(seat: Seat) {
+    this.seat = seat;
+    this.lookAt = null;
+    this.velocity.set(0, 0, 0);
+    this.animation?.setPose(seat.isLounging ? 'lounge' : 'sit');
+  }
+
+  stand() {
+    if (!this.seat) return;
+    this.seat = null;
+    const p = this.body.translation();
+    this.settle.set(this.model.position.x - p.x, this.model.position.y - p.y, this.model.position.z - p.z);
+    this.animation?.setPose('idle');
+  }
+
   /** The elevator takes her to another area, along z. */
   shift(dz: number) {
     const p = this.body.translation();
@@ -74,6 +98,11 @@ export class Carol {
     this.camera.look(look.x, look.y);
 
     const move = input.move();
+    if (this.seat) {
+      const jumps = input.takeJump();
+      if (!jumps && Math.hypot(move.x, move.y) < 0.3) return this.rest(this.seat, dt);
+      this.stand();
+    }
     const isRunning = input.running();
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     const step = new THREE.Vector3(move.x, 0, -move.y).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.camera.yaw).multiplyScalar(speed);
@@ -100,8 +129,22 @@ export class Carol {
     this.animation?.update(dt);
   }
 
+  /** Eases onto the seat and stays there. */
+  private rest(seat: Seat, dt: number) {
+    const hips = this.animation?.hipHeight ?? 0.9;
+    const { x, y, z } = seat.position;
+    // the flesh under the hip joints is 21 cm deep, pressed a little into the cushion;
+    // the model hangs below the body centre
+    const at = new THREE.Vector3(x, y + 0.19 - hips + HALF + RADIUS, z);
+    this.model.position.lerp(at, 1 - Math.exp(-9 * dt));
+    this.turnTowards(seat.turn + Math.PI, dt);
+    this.animation?.update(dt);
+  }
+
   placeCamera(camera: THREE.PerspectiveCamera, walls: Set<number>) {
-    this.camera.place(camera, this.world, this.position, walls, this.frame);
+    // seated, the drawn body is away from the capsule and lower: look at her head
+    const target = this.seat ? this.position.clone().setY(this.position.y + 0.15) : this.position;
+    this.camera.place(camera, this.world, target, walls, this.frame);
   }
 
   private turnTowards(heading: number, dt: number) {
@@ -122,7 +165,8 @@ export class Carol {
       this.isAirborne = false;
     }
     this.body.setNextKinematicTranslation(next);
-    this.model.position.set(next.x, next.y, next.z);
+    this.settle.multiplyScalar(Math.exp(-9 * dt));
+    this.model.position.set(next.x, next.y, next.z).add(this.settle);
     return moved;
   }
 

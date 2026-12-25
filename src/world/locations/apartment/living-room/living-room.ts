@@ -1,3 +1,4 @@
+import { createSeat } from '../../../props/seat';
 import * as THREE from 'three';
 import { LightSwitch } from '../../../props/light-switch';
 import { createPictureFrame } from '../../../props/picture-frame';
@@ -23,6 +24,8 @@ export class LivingRoom extends Location {
     this.buildWindow();
     const lightSwitch = this.buildLights();
     this.interactables.push(lightSwitch, this.television);
+    // the sofa, facing the TV, and the armchair
+    this.interactables.push(createSeat(0.2, 0.52, -9.355, Math.PI), createSeat(1.2, 0.52, -9.28, Math.PI), createSeat(-1.79, 0.49, -10.55, Math.PI / 2 + 0.3));
   }
 
   override update(dt: number) {

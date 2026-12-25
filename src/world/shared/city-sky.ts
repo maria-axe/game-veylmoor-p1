@@ -19,7 +19,8 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D moon;
   varying vec3 vWorld;
 
-  // the photo spans half a turn; it is mirrored to go all the way round
+  // the photo spans half a turn; it is repeated to go all the way round, never mirrored,
+  // which would write the signs backwards
   const float SPAN = 3.14159;
   const float FRONT = 0.4; // the towers across the harbour, seen towards +x
   const float HORIZON = 0.57; // height of the horizon in the photo, from 0 to 1
@@ -39,7 +40,11 @@ const fragmentShader = /* glsl */ `
     vec2 dx = dFdx(uv), dy = dFdy(uv);
     if (abs(dx.x) > 0.5) dx.x = 0.0;
     if (abs(dy.x) > 0.5) dy.x = 0.0;
-    vec3 color = textureGrad(city, vec2(u, clamp(v, 0.001, 0.995)), dx, dy).rgb;
+    float height = clamp(v, 0.001, 0.995);
+    vec3 color = textureGrad(city, vec2(u, height), dx, dy).rgb;
+    // where one copy meets the next, fade into the middle of the photo
+    float edge = 1.0 - smoothstep(0.0, 0.06, min(fract(u), 1.0 - fract(u)));
+    color = mix(color, textureGrad(city, vec2(u + 0.5, height), dx, dy).rgb, edge);
 
     // above the photo its own last row of sky goes on, getting darker
     float above = smoothstep(0.93, 1.0, v);
@@ -79,7 +84,7 @@ function load(file: string) {
   if (!texture) {
     texture = new THREE.TextureLoader().load(file);
     texture.colorSpace = THREE.SRGBColorSpace;
-    texture.wrapS = THREE.MirroredRepeatWrapping;
+    texture.wrapS = THREE.RepeatWrapping;
     texture.anisotropy = 4;
     textures.set(file, texture);
   }
