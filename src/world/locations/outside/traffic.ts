@@ -4,7 +4,9 @@ import { loadModel } from '../../shared/assets';
 import type { Builder } from '../../shared/builder';
 import { createMaterial } from '../../shared/materials';
 import { createShadowMaterial, VEHICLES } from '../building/garage/vehicles';
-import { BEND, CROSSINGS, LANE, ROADS_X, ROADS_Z } from './layout';
+import { BEND, CROSSINGS, LANE, ROAD, ROADS_X, ROADS_Z } from './layout';
+import { paint } from './paint';
+import { shine } from './paintwork';
 import { splitWheels, type Wheels } from './wheels';
 
 type Axis = 'x' | 'z';
@@ -21,32 +23,59 @@ const BRAKES = 9;
 /** Half the length of a car. */
 const HALF_LENGTH = 2.3;
 /** How far before the middle of a crossing the cars wait. */
-export const STOP_LINE = 6.4;
+export const STOP_LINE = ROAD / 2 + 2.4;
+
+/** A soft round glow. */
+const glow = () =>
+  paint(64, 64, (draw) => {
+    const spread = draw.createRadialGradient(32, 32, 3, 32, 32, 32);
+    spread.addColorStop(0, 'rgba(255,255,255,0.75)');
+    spread.addColorStop(1, 'rgba(255,255,255,0)');
+    draw.fillStyle = spread;
+    draw.fillRect(0, 0, 64, 64);
+  });
 
 /** The lights of every crossing change together. */
 class Signals {
   private time = 0;
   private lenses: Record<Axis, Record<Colour, THREE.MeshStandardMaterial>>;
+  /** The light each lit lens throws round itself. */
+  private halos!: Record<Axis, Record<Colour, THREE.MeshBasicMaterial>>;
 
   constructor(builder: Builder, z: number) {
     const lens = (color: number) => createMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 0.05 });
     const set = () => ({ red: lens(0xff2a1a), yellow: lens(0xffb000), green: lens(0x22ff77) });
     this.lenses = { x: set(), z: set() };
     const iron = createMaterial({ color: 0x1c1f22, metalness: 0.6, roughness: 0.5 });
-    const disc = new THREE.CircleGeometry(0.11, 20);
+    const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
+    const disc = new THREE.CircleGeometry(0.16, 24);
+    const around = new THREE.PlaneGeometry(1.1, 1.1);
+    const halo = (color: number) =>
+      new THREE.MeshBasicMaterial({ map: glow(), color, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const halos = () => ({ red: halo(0xff2a1a), yellow: halo(0xffb000), green: halo(0x22ff77) });
+    this.halos = { x: halos(), z: halos() };
     for (const crossing of CROSSINGS) {
       for (const [ax, az] of crossing.arms) {
-        // on the right hand of whoever arrives along this arm, facing them
-        const [x, at] = [crossing.x + ax * 5.6 + az * 4.6, crossing.z + az * 5.6 - ax * 4.6];
-        builder.cylinder(0.07, 0.09, 3.6, iron, [x, 1.8, z + at]).castShadow = false;
-        builder.walls.add(builder.solid([0.2, 3, 0.2], [x, 1.5, z + at]).handle);
-        const head = builder.group([x, 3.9, z + at], Math.atan2(ax, az));
-        builder.box([0.34, 0.96, 0.26], iron, [0, 0, 0], head).castShadow = false;
-        const lenses = this.lenses[ax ? 'x' : 'z'];
-        (['red', 'yellow', 'green'] as const).forEach((colour, i) => {
-          builder.mesh(disc, lenses[colour], [0, 0.29 - i * 0.29, 0.135], head).castShadow = false;
-          builder.box([0.28, 0.04, 0.14], iron, [0, 0.43 - i * 0.29, 0.19], head).castShadow = false;
-        });
+        // on the pavement at the right hand of whoever arrives along this arm, facing them
+        const side = ROAD / 2 + 0.6;
+        const [x, at] = [crossing.x + ax * (ROAD / 2 + 1.6) + az * side, crossing.z + az * (ROAD / 2 + 1.6) - ax * side];
+        builder.cylinder(0.11, 0.15, 6, iron, [x, 3, z + at]).castShadow = false;
+        builder.walls.add(builder.solid([0.3, 3, 0.3], [x, 1.5, z + at]).handle);
+        // and an arm reaching out over their lane
+        const reach = side - LANE;
+        builder.box([az ? reach : 0.12, 0.12, ax ? reach : 0.12], iron, [x - (az * reach) / 2, 5.85, z + at + (ax * reach) / 2]).castShadow = false;
+        const axis = ax ? 'x' : 'z';
+        for (const [hx, y, hat] of [[x - az * reach, 5.35, at + ax * reach], [x, 3.3, at]]) {
+          const head = builder.group([hx, y, z + hat], Math.atan2(ax, az));
+          builder.box([0.48, 1.34, 0.3], yellow, [0, 0, 0], head).castShadow = false;
+          builder.box([0.4, 1.26, 0.04], iron, [0, 0, 0.145], head).castShadow = false;
+          (['red', 'yellow', 'green'] as const).forEach((colour, i) => {
+            const up = 0.4 - i * 0.4;
+            builder.mesh(disc, this.lenses[axis][colour], [0, up, 0.17], head).castShadow = false;
+            builder.mesh(around, this.halos[axis][colour], [0, up, 0.2], head).castShadow = false;
+            builder.box([0.4, 0.04, 0.2], iron, [0, up + 0.19, 0.24], head).castShadow = false;
+          });
+        }
       }
     }
   }
@@ -61,7 +90,10 @@ class Signals {
     this.time += dt;
     for (const axis of ['x', 'z'] as const) {
       const now = this.colour(axis);
-      for (const colour of ['red', 'yellow', 'green'] as const) this.lenses[axis][colour].emissiveIntensity = colour === now ? 2.2 : 0.05;
+      for (const colour of ['red', 'yellow', 'green'] as const) {
+        this.lenses[axis][colour].emissiveIntensity = colour === now ? 3 : 0.05;
+        this.halos[axis][colour].visible = colour === now;
+      }
     }
   }
 }
@@ -146,7 +178,7 @@ export class Traffic {
       z,
     );
     // tight at the crossings, wide round the far bends
-    const [turn, bend] = [4, BEND - LANE];
+    const [turn, bend] = [5.5, BEND - LANE];
     const names = ['navy-blue-sedan-car', 'white-suv', 'burgundy-hatchback-car', 'black-sedan-car'] as const;
     let next = 0;
     for (const [route, count] of [[ring(middle, east, [turn, bend, bend, turn]), 2], [ring(west, middle, [bend, turn, turn, bend]), 3], [outside, 4]] as const) {
@@ -164,6 +196,7 @@ export class Traffic {
     const car: Car = { route, s, speed: CRUISE, body, collider, waited: 0 };
     builder.loading.push(
       loadModel(`vehicles/${name}.glb`).then((model) => {
+        shine(model);
         model.scale.setScalar(scale);
         const bounds = new THREE.Box3().setFromObject(model);
         const centre = bounds.getCenter(new THREE.Vector3());

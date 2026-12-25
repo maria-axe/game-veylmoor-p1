@@ -29,6 +29,22 @@ const fragmentShader = /* glsl */ `
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
+  // soft noise, a few sizes of it on top of one another
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+  }
+  float cloudiness(vec2 p) {
+    float sum = 0.0, size = 0.5;
+    for (int i = 0; i < 5; i++) {
+      sum += size * noise(p);
+      p = p * 2.03 + 17.1;
+      size *= 0.5;
+    }
+    return sum;
+  }
+
   void main() {
     vec3 ray = normalize(vWorld - cameraPosition);
     float u = FRONT + atan(ray.z, ray.x) / SPAN * distant;
@@ -57,6 +73,24 @@ const fragmentShader = /* glsl */ `
     color *= 1.0 + smoothstep(0.25, 0.6, light) * step(v, HORIZON) * 0.15 * sin(time * (1.0 + 3.0 * seed) + seed * 60.0);
     // where the photo ends, far below, it sinks into the dark instead of being smeared
     color = mix(vec3(0.0025, 0.0025, 0.004), color, smoothstep(0.01, 0.2, v));
+
+    // only over open sky: clear of the towers in the photo
+    float open = smoothstep(0.06, 0.2, ray.y + drop) * (1.0 - smoothstep(0.05, 0.16, dot(color, vec3(0.2126, 0.7152, 0.0722))));
+
+    // stars, one in some of the cells of a fine grid round the dome, each twinkling on its own
+    vec2 dome = vec2(atan(ray.z, ray.x) * 90.0, asin(clamp(ray.y, -1.0, 1.0)) * 90.0);
+    vec2 cell = floor(dome);
+    float chance = hash(cell);
+    vec2 spot = vec2(hash(cell + 3.1), hash(cell + 7.7)) * 0.6 + 0.2;
+    float point = 1.0 - smoothstep(0.03, 0.13, length(fract(dome) - spot));
+    float twinkle = 0.75 + 0.25 * sin(time * (0.6 + 2.0 * hash(cell + 1.3)) + chance * 40.0);
+    float star = step(0.955, chance) * point * twinkle * (0.25 + 0.75 * hash(cell + 5.5));
+
+    // thin clouds drifting slowly, lit from below by the city
+    vec2 overhead = ray.xz / (max(ray.y, 0.0) + 0.22);
+    float cloud = smoothstep(0.46, 0.82, cloudiness(overhead * vec2(1.3, 2.2) + vec2(time * 0.012, time * 0.004)));
+    color += vec3(0.75, 0.8, 1.0) * star * open * (1.0 - cloud);
+    color = mix(color, mix(vec3(0.075, 0.055, 0.082), vec3(0.04, 0.043, 0.07), smoothstep(0.1, 0.6, ray.y)), cloud * open * 0.7);
 
     // Moon: sphere with the NASA map, lit slightly from the side
     vec3 right = normalize(cross(moonDirection, vec3(0.0, 1.0, 0.0)));

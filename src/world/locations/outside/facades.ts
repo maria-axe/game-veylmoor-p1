@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
 import { flat, inset, lengthOf, outward, pointAlong, type Line } from './outline';
-import { board } from './paint';
+import { board, paint } from './paint';
 
 /** A spot on a facade: where it is and which way it looks. */
 interface Opening {
@@ -25,6 +25,40 @@ const SHOPS: [string, string, string][] = [
 ];
 const ROOMS = 6;
 
+/** The shapes of window a house may have: the pane, how far apart, and the bars across it. */
+const STYLES = [
+  // the old sash window
+  { width: 1.1, height: 1.56, spacing: 2.6, upright: 1, cross: [0] },
+  // narrow and tall, close together
+  { width: 0.72, height: 1.9, spacing: 1.8, upright: 0, cross: [0.45, -0.2] },
+  // broad, for flats
+  { width: 2.1, height: 1.35, spacing: 3.3, upright: 2, cross: [0.42] },
+  // small and square, far apart
+  { width: 0.95, height: 1.0, spacing: 2.9, upright: 1, cross: [0] },
+];
+export const STYLE_COUNT = STYLES.length;
+
+/** Painted render over the bricks, weathered: rain streaks and patches. */
+function plaster(tone: string) {
+  const map = paint(256, 256, (draw) => {
+    draw.fillStyle = tone;
+    draw.fillRect(0, 0, 256, 256);
+    let seed = tone.length + parseInt(tone.slice(1), 16);
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 2600; i++) {
+      draw.fillStyle = `rgba(${random() < 0.5 ? '0,0,0' : '255,255,255'},${random() * 0.07})`;
+      const size = 1 + random() ** 3 * 14;
+      draw.fillRect(random() * 256, random() * 256, size, size);
+    }
+    for (let i = 0; i < 40; i++) {
+      draw.fillStyle = `rgba(20,14,8,${random() * 0.12})`;
+      draw.fillRect(random() * 256, random() * 256, 1 + random() * 3, 30 + random() * 120);
+    }
+  });
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  return createMaterial({ map, roughness: 0.92 });
+}
+
 /** A photo of a room, lit from within. */
 function inside(name: string, intensity: number) {
   const map = new THREE.TextureLoader().load(`textures/interiors/${name}.jpg`);
@@ -44,18 +78,24 @@ export class Facades {
     createPhotoMaterial('whitebrick', 1, 1, 0x8c8680),
     createPhotoMaterial('redbrick', 1, 1, 0xa89088),
   ];
+  /** Every other house is rendered and painted, so the street is not all brick. */
+  private painted = ['#a8987a', '#7d8a8c', '#9a6650', '#6f7a62', '#b4ab9c', '#8a7288'].map(plaster);
+  private balconies: Opening[] = [];
   readonly base = createPhotoMaterial('stone', 1, 1, 0x6a645c);
-  private windows: Opening[] = [];
+  private windows: Opening[][] = STYLES.map(() => []);
   private shops: Opening[] = [];
   private escapes: Opening[] = [];
   private ledges: (Opening & { size: Vec3 })[] = [];
   private built = 0;
+  private piers: (Opening & { size: Vec3 })[] = [];
 
   constructor(private builder: Builder, private z: number) {}
 
   /** The next wall material, so that neighbours never match. */
   wall() {
-    return this.walls[this.built++ % this.walls.length];
+    const at = this.built++;
+    const from = at % 2 ? this.painted : this.walls;
+    return from[(at >> 1) % from.length];
   }
 
   /** A wall standing on a line, straight or curved, its bricks the same size all along. */
@@ -128,9 +168,9 @@ export class Facades {
    * Windows from the second floor up, or shop fronts, spread along a line; isClear says where
    * the lower floors stay bare, for the way out of the garage.
    */
-  openings(line: Line, top: number, parts: 'both' | 'windows' | 'shops' = 'both', isClear: (at: THREE.Vector2) => boolean = () => false) {
+  openings(line: Line, top: number, parts: 'both' | 'windows' | 'shops' = 'both', isClear: (at: THREE.Vector2) => boolean = () => false, style = 0) {
     const length = lengthOf(line);
-    const count = Math.floor((length + 0.2) / 2.6);
+    const count = Math.floor((length + 0.2) / STYLES[style].spacing);
     const step = length / count;
     const escape = this.builder.random() < 0.3 ? Math.floor(this.builder.random() * count) : -1;
     for (let i = 0; i < count; i++) {
@@ -143,14 +183,16 @@ export class Facades {
       if (parts === 'shops') continue;
       for (let y = 4.4; y < top - 1; y += 2.9) {
         if (y < 5 && bare) continue;
-        this.windows.push(place(y));
+        this.windows[style].push(place(y));
+        // broad windows open onto little balconies, on some floors
+        if (style === 2 && y > 5 && this.builder.random() < 0.5) this.balconies.push(place(y));
         if (i === escape) this.escapes.push(place(y - 1));
       }
     }
   }
 
   /** A house whose front follows the line, with its ledges, roof and, on some, things on top. */
-  house(front: Line, height: number, depth: number, material = this.wall()) {
+  house(front: Line, height: number, depth: number, style = 0, material = this.wall()) {
     const { builder, z } = this;
     const { random, trim } = builder;
     const back = inset(front, depth);
@@ -164,7 +206,13 @@ export class Facades {
     this.block(front);
     this.ledge(front, height, 0.22, 0.4);
     this.ledge(front, 3.05, 0.18, 0.22);
-    this.openings(front, height);
+    // a plinth at the foot and a coping along the top
+    this.ledge(front, 0.2, 0.4, 0.16);
+    this.ledge(front, top, 0.14, 0.34);
+    // a pier of stone where one house meets the next
+    const lean = outward(first, front[1]);
+    this.piers.push({ position: [first.x + lean.x * 0.07, top / 2, z + first.y + lean.y * 0.07], turn: Math.atan2(lean.x, lean.y), size: [0.36, top, 0.16] });
+    this.openings(front, height, 'both', undefined, style);
 
     const spot = inset(front, depth / 2)[Math.floor(front.length / 2)];
     if (random() < 0.45) builder.box([1.4, 0.8, 1.1], builder.steel, [spot.x, height + 0.6, z + spot.y]).castShadow = false;
@@ -202,15 +250,22 @@ export class Facades {
     const pane = (width: number, height: number, ahead: number) => new THREE.PlaneGeometry(width, height).translate(0, 0, ahead);
     const bar = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
 
-    const groups: Opening[][] = Array.from({ length: ROOMS + 1 }, () => []);
-    for (const spot of this.windows) groups[random() < 0.74 ? ROOMS : Math.floor(random() * ROOMS)].push(spot);
-    repeat(bar(1.26, 1.72, 0.07, 0, 0, 0), frame, this.windows);
-    groups.forEach((spots, i) => repeat(pane(1.1, 1.56, 0.04), i === ROOMS ? dark : lit[i], spots));
-    repeat(bar(0.05, 1.56, 0.02, 0, 0, 0.05), frame, this.windows);
-    repeat(bar(1.1, 0.06, 0.02, 0, 0, 0.05), frame, this.windows);
-    // sill and lintel of stone
-    repeat(bar(1.46, 0.11, 0.22, 0, -0.91, 0.05), this.base, this.windows);
-    repeat(bar(1.46, 0.2, 0.12, 0, 0.96, 0.02), this.base, this.windows);
+    STYLES.forEach(({ width, height, upright, cross }, style) => {
+      const spots = this.windows[style];
+      const groups: Opening[][] = Array.from({ length: ROOMS + 1 }, () => []);
+      for (const spot of spots) groups[random() < 0.74 ? ROOMS : Math.floor(random() * ROOMS)].push(spot);
+      repeat(bar(width + 0.16, height + 0.16, 0.07, 0, 0, 0), style % 2 ? trim : frame, spots);
+      groups.forEach((these, i) => repeat(pane(width, height, 0.04), i === ROOMS ? dark : lit[i], these));
+      for (let k = 1; k <= upright; k++) repeat(bar(0.05, height, 0.02, (k / (upright + 1) - 0.5) * width, 0, 0.05), frame, spots);
+      for (const y of cross) repeat(bar(width, 0.06, 0.02, 0, y * height * 0.5, 0.05), frame, spots);
+      // sill and lintel of stone
+      repeat(bar(width + 0.36, 0.11, 0.22, 0, -height / 2 - 0.13, 0.05), this.base, spots);
+      repeat(bar(width + 0.36, style === 3 ? 0.1 : 0.2, 0.12, 0, height / 2 + 0.18, 0.02), this.base, spots);
+    });
+    // balconies: a slab, its rail and the bars under it
+    repeat(bar(2.6, 0.12, 0.75, 0, -0.85, 0.38), this.base, this.balconies);
+    repeat(bar(2.6, 0.05, 0.05, 0, 0.1, 0.73), iron, this.balconies);
+    for (let x = -1.27; x <= 1.28; x += 0.318) repeat(bar(0.03, 0.9, 0.03, x, -0.36, 0.73), iron, this.balconies);
 
     const open = this.shops.filter(() => random() < 0.3);
     const shut = this.shops.filter((spot) => !open.includes(spot));
@@ -240,6 +295,19 @@ export class Facades {
       ledges.setMatrixAt(i, item.matrix);
     });
     builder.scene.add(ledges);
+    const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.base, this.piers.length);
+    this.piers.forEach(({ position, turn, size }, i) => {
+      item.position.set(...position);
+      item.rotation.y = turn;
+      item.scale.set(...size);
+      item.updateMatrix();
+      piers.setMatrixAt(i, item.matrix);
+    });
+    builder.scene.add(piers);
+    // air conditioners hanging under some of the windows
+    const cooled = this.windows[0].filter(() => random() < 0.14);
+    repeat(bar(0.72, 0.42, 0.34, 0, -0.6, 0.2), frame, cooled);
+    repeat(bar(0.62, 0.3, 0.02, 0, -0.6, 0.375), iron, cooled);
     // fire escapes: a landing under each window, its rail, and the ladder down
     repeat(bar(1.9, 0.07, 0.85, 0, 0, 0.45), iron, this.escapes);
     repeat(bar(1.9, 0.05, 0.04, 0, 0.9, 0.86), iron, this.escapes);

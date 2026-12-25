@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
-import { BLOCK, CROSSINGS, OUTER, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
+import { BLOCK, CROSSINGS, OUTER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { board, paint } from './paint';
 
 const NAMES_X = ['HARBOR ST', 'VEYL ST', 'MILL ST'];
@@ -68,7 +68,7 @@ function buildSigns(builder: Builder, z: number) {
   // green blades with the names of the two streets, at every corner of the outer ring
   CROSSINGS.forEach((crossing) => {
     const side = crossing.z < 0 ? -1 : 1;
-    const [x, at] = [crossing.x + 4.7, crossing.z + side * 4.7];
+    const [x, at] = [crossing.x + ROAD / 2 + 0.7, crossing.z + side * (ROAD / 2 + 0.7)];
     stand(x, at, 3.1);
     const i = ROADS_X.indexOf(crossing.x);
     const j = ROADS_Z.indexOf(crossing.z);

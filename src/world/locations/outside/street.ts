@@ -4,8 +4,11 @@ import { createCitySky } from '../../shared/city-sky';
 import { Location } from '../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import type { Builder } from '../../shared/builder';
-import { Facades } from './facades';
+import { Facades, STYLE_COUNT } from './facades';
+import { skyline } from './skyline';
 import { furnish } from './furniture';
+import { shine } from './paintwork';
+import { curb, puddles } from './ground';
 import { BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { closed, flat, lengthOf, outline, pointAlong, stretch, type Line } from './outline';
 import { STOP_LINE, Traffic } from './traffic';
@@ -26,7 +29,7 @@ export class Street extends Location {
   private sky: THREE.Mesh;
   private traffic: Traffic;
   /** Everything of the streets, left out of the drawing from elsewhere. */
-  private parts: THREE.Object3D[];
+  readonly parts: THREE.Object3D[];
 
   constructor(builder: Builder, private z: number) {
     super(builder);
@@ -41,6 +44,7 @@ export class Street extends Location {
     this.row(facades, closed(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER])).reverse(), DEPTH);
     facades.finish();
     furnish(builder, z);
+    skyline(builder, z);
     this.traffic = new Traffic(builder, z);
     this.parts = builder.scene.children.filter((object) => !before.has(object) && !(object instanceof THREE.PointLight));
     this.parkCars();
@@ -61,7 +65,9 @@ export class Street extends Location {
     const length = (OUTER.half + DEPTH) * 2;
     // wet after the rain: a little gloss for the lamps to show in
     const asphalt = createPhotoMaterial('asphalt', width / 4, length / 4, 0x8a8c92);
-    asphalt.roughness = 0.45;
+    // rough where it has dried, glossy in the puddles
+    asphalt.roughness = 1;
+    asphalt.roughnessMap = puddles(width / 26, length / 26);
     // just under the garage floor, so that the two never flicker
     builder.box([width, 0.2, length], asphalt, [west + width / 2, -0.11, z]).castShadow = false;
     builder.solid([width, 0.2, length], [west + width / 2, -0.11, z]);
@@ -72,8 +78,8 @@ export class Street extends Location {
     // round her block: the pavement leaves the way out of the garage level with the road
     const own = outline(BLOCK.west - SIDEWALK, BLOCK.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [SIDEWALK, CORNER + SIDEWALK, CORNER + SIDEWALK, SIDEWALK]);
     const gate = (x: number, side: number) => new THREE.Vector2(x, side * GATE_HALF);
-    const curb = BLOCK.west - SIDEWALK;
-    pavement([gate(curb, -1), ...own, gate(curb, 1), gate(BLOCK.west, 1), ...ownOutline().reverse(), gate(BLOCK.west, -1)]);
+    const edge = BLOCK.west - SIDEWALK;
+    pavement([gate(edge, -1), ...own, gate(edge, 1), gate(BLOCK.west, 1), ...ownOutline().reverse(), gate(BLOCK.west, -1)]);
     // round the block across
     pavement(
       outline(SECOND.west - SIDEWALK, SECOND.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [CORNER + SIDEWALK, SIDEWALK, SIDEWALK, CORNER + SIDEWALK]),
@@ -84,18 +90,23 @@ export class Street extends Location {
       outline(OUTER.west + SIDEWALK, OUTER.east - SIDEWALK, -OUTER.half + SIDEWALK, OUTER.half - SIDEWALK, [CURB, CURB, CURB, CURB]),
     );
 
+    // the raised edges of the pavements
+    curb(builder, z, [gate(edge, -1), ...own, gate(edge, 1)]);
+    curb(builder, z, closed(outline(SECOND.west - SIDEWALK, SECOND.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [CORNER + SIDEWALK, SIDEWALK, SIDEWALK, CORNER + SIDEWALK])));
+    curb(builder, z, closed(outline(OUTER.west + SIDEWALK, OUTER.east - SIDEWALK, -OUTER.half + SIDEWALK, OUTER.half - SIDEWALK, [CURB, CURB, CURB, CURB])));
+
     const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
     const white = createMaterial({ color: 0xbfc0ba, roughness: 0.6 });
     const mark = (w: number, d: number, x: number, at: number, material: THREE.Material) =>
       (builder.box([w, 0.006, d], material, [x, -0.006, z + at]).castShadow = false);
     // broken lines down the middle: round the whole ring, and along the road across
     const [north, south] = ROADS_Z;
-    for (let at = north + 8; at <= south - 8; at += 3.2) mark(0.14, 1.6, ROADS_X[1], at, yellow);
+    for (let at = north + ROAD / 2 + 4; at <= south - ROAD / 2 - 4; at += 3.2) mark(0.14, 1.6, ROADS_X[1], at, yellow);
     const ring = closed(outline(ROADS_X[0], ROADS_X[2], north, south, [BEND, BEND, BEND, BEND]));
     const around = lengthOf(ring);
     for (let at = 1.6; at < around; at += 3.2) {
       const { point, out } = pointAlong(ring, at);
-      if (Math.abs(point.x - ROADS_X[1]) < 8) continue;
+      if (Math.abs(point.x - ROADS_X[1]) < ROAD / 2 + 4) continue;
       const dash = builder.box([1.6, 0.006, 0.14], yellow, [point.x, -0.006, z + point.y]);
       dash.rotation.y = Math.atan2(out.x, out.y);
       dash.castShadow = false;
@@ -104,10 +115,10 @@ export class Street extends Location {
     for (const crossing of CROSSINGS) {
       for (const [ax, az] of crossing.arms) {
         for (let across = -ROAD / 2 + 0.55; across < ROAD / 2; across += 0.98) {
-          mark(ax ? 1.8 : 0.5, ax ? 0.5 : 1.8, crossing.x + ax * 5.1 + (ax ? 0 : across), crossing.z + az * 5.1 + (az ? 0 : across), white);
+          mark(ax ? 1.8 : 0.5, ax ? 0.5 : 1.8, crossing.x + ax * (ROAD / 2 + 1.1) + (ax ? 0 : across), crossing.z + az * (ROAD / 2 + 1.1) + (az ? 0 : across), white);
         }
         // only the lane arriving
-        mark(ax ? 0.3 : 3.8, ax ? 3.8 : 0.3, crossing.x + ax * STOP_LINE + az * LANE, crossing.z + az * STOP_LINE - ax * LANE, white);
+        mark(ax ? 0.3 : ROAD / 2 - 0.3, ax ? ROAD / 2 - 0.3 : 0.3, crossing.x + ax * STOP_LINE + az * LANE, crossing.z + az * STOP_LINE - ax * LANE, white);
       }
     }
   }
@@ -135,9 +146,13 @@ export class Street extends Location {
   private row(facades: Facades, line: Line, depth: number) {
     const { random } = this.builder;
     const length = lengthOf(line);
+    let last = 0;
     for (let start = 0; start < length - 0.5; ) {
-      const end = length - start < 14 ? length : start + 7 + random() * 3;
-      facades.house(stretch(line, start, end), random() < 0.65 ? 9 : 11.2, depth);
+      const end = length - start < 14 ? length : start + 6 + random() * 6;
+      // from two floors to five, never the same as next door
+      const heights = [6.6, 9, 11.8, 14.6, 17.4].filter((height) => height !== last);
+      last = heights[Math.floor(random() * heights.length)];
+      facades.house(stretch(line, start, end), last, depth, Math.floor(random() * STYLE_COUNT));
       start = end;
     }
   }
@@ -145,11 +160,14 @@ export class Street extends Location {
   private parkCars() {
     const { builder, z } = this;
     const park = (name: string, x: number, at: number, turn: number) =>
-      void builder.place(`vehicles/${name}.glb`, { x, z: z + at, turn, scale: 2.35, solid: true }).then((car) => this.parts.push(car));
+      void builder.place(`vehicles/${name}.glb`, { x, z: z + at, turn, scale: 2.35, solid: true }).then((car) => {
+        shine(car);
+        this.parts.push(car);
+      });
     // half on the pavement, clear of the lanes
-    park('navy-blue-sedan-car', OUTER.west + 1.2, 4, 0);
-    park('white-suv', OUTER.east - 1.2, -6, Math.PI);
-    park('burgundy-hatchback-car', 4, -OUTER.half + 1.2, Math.PI / 2);
-    park('black-sedan-car', -36, OUTER.half - 1.2, -Math.PI / 2);
+    park('navy-blue-sedan-car', OUTER.west + SIDEWALK, 4, 0);
+    park('white-suv', OUTER.east - SIDEWALK, -6, Math.PI);
+    park('burgundy-hatchback-car', 4, -OUTER.half + SIDEWALK, Math.PI / 2);
+    park('black-sedan-car', -36, OUTER.half - SIDEWALK, -Math.PI / 2);
   }
 }

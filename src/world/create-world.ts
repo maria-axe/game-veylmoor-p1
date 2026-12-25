@@ -17,6 +17,35 @@ import type { Location } from './shared/location';
 import { prepareGraphics } from './shared/prepare-graphics';
 import { RoomVisibility } from './shared/room-visibility';
 
+/**
+ * Down in the garage and the streets the camera sees far, and the walls hide nothing from the
+ * graphics card: the apartment, corridor and rooftop behind them are left out of the drawing.
+ * They move to a layer the camera does not draw, so whatever shows or hides them still works.
+ * Lights stay: their number must not change.
+ */
+function buildingBehind(scene: THREE.Scene, street: THREE.Object3D[], streetZ: number) {
+  const left: THREE.Object3D[] = [];
+  let isOut = false;
+  return (out: boolean) => {
+    if (out === isOut) return;
+    isOut = out;
+    if (!out) return void left.splice(0).forEach((object) => object.layers.set(0));
+    const box = new THREE.Box3();
+    const collect = (object: THREE.Object3D) => {
+      if (street.includes(object)) return;
+      // all of it on the near side of the garage; never Carol, whose skinned shapes are
+      // measured where the file left them and not where she stands
+      const still = (object as THREE.Mesh).isMesh && !(object as THREE.SkinnedMesh).isSkinnedMesh;
+      if (still && box.setFromObject(object).min.z > streetZ + 15) {
+        object.layers.set(1);
+        left.push(object);
+      }
+      object.children.forEach(collect);
+    };
+    collect(scene);
+  };
+}
+
 /** Assembles every place. Places never build one another: they are connected here. */
 export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const builder = new Builder(scene, world);
@@ -44,12 +73,11 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   // built with the rest, behind the loading screen: building them during a lift ride froze
   // the game, since every new light makes the graphics card start all over again
   const streetZ = CABIN_Z + AREA_OFFSETS.garage;
-  const far = [
-    new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop),
-    // the garage door opens onto the street
-    new Garage(builder, streetZ),
-    new Street(builder, streetZ),
-  ];
+  const rooftop = new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop);
+  // the garage door opens onto the street
+  const garage = new Garage(builder, streetZ);
+  const street = new Street(builder, streetZ);
+  const far = [rooftop, garage, street];
   locations.push(...far);
   interactables.push(...far.flatMap((location) => location.interactables));
 
@@ -63,6 +91,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   };
 
   const ready = loadModels().then(() => rooms.merge());
+  const leaveOutBuilding = buildingBehind(scene, street.parts, streetZ);
   let prepared: Promise<void> | undefined;
   /** Gets textures and shaders ready, without drawing. Safe to call while the menu shows. */
   const prepare = (renderer: THREE.WebGLRenderer) => {
@@ -109,6 +138,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       // outdoors the fog starts further away, so the rooftop and sky can be seen
       const fog = scene.fog as THREE.Fog;
       const inStreet = isStreet(viewer, streetZ);
+      leaveOutBuilding(viewer.z < -60);
       fog.near = inStreet ? 25 : elevator.isOutdoors ? 12 : 6;
       fog.far = inStreet ? 95 : elevator.isOutdoors ? 40 : 18;
       // walking up to the garage door, the street beyond it comes out of the dark
