@@ -52,6 +52,13 @@ export class Elevator extends Location {
     this.departureListeners.push(listener);
   }
 
+  /** A saved game taken up downstairs: the lift is there, shut, where she left it. */
+  leaveAt(floor: string) {
+    this.floor = floor;
+    this.showFloor(floor);
+    this.floorListeners.forEach((listener) => listener(floor));
+  }
+
   /** How far Carol must be moved along z after changing areas; reading it clears it. */
   takeShift() {
     const shift = this.shift;

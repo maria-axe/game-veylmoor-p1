@@ -8,6 +8,8 @@ import { showSubtitle } from '../../../../ui/hud';
 import type { Builder } from '../../../shared/builder';
 import { AVENUE } from '../../outside/layout';
 import { Tank } from './fuel';
+import { PARKING } from '../../forest/cabin';
+import { groundHeight, HILL } from '../../../shared/ground';
 import { CEILING, HALF } from './size';
 import { createShadowMaterial } from './vehicles';
 
@@ -155,17 +157,30 @@ export class CarolCar {
   }
 
   /** The story takes her and the car somewhere else: the forest road, with its long headlights. */
-  moveTo(x: number, z: number, heading: number) {
+  moveTo(x: number, z: number, heading: number, rolling = 8) {
     this.place.set(x, 0, z);
     this.heading = heading;
     // still rolling when the light comes back
-    this.speed = Math.max(8, this.speed);
+    this.speed = rolling && Math.max(rolling, this.speed);
     this.steering = 0;
     this.isOnDarkRoad = true;
     this.beam.distance = 65;
     // hours have gone by: enough to reach the next station, and not much more
     this.tank.level = 0.55;
     this.follow();
+  }
+
+  /** Puts the car back where a saved game left it, in the city. */
+  park(x: number, z: number, heading: number, level: number) {
+    this.place.set(x, 0, z);
+    this.heading = heading;
+    this.speed = 0;
+    this.tank.level = level;
+    this.follow();
+  }
+
+  get seatOfDriver() {
+    return this.seat;
   }
 
   /** How things stand with her and the car. */
@@ -322,10 +337,12 @@ export class CarolCar {
 
   /** True when the car, so placed, would be inside a wall, a pillar or another car. */
   private collides(place: THREE.Vector3, heading: number) {
+    // up at the cabin it stops short of the veranda, leaving her room to the door
+    if (place.x < PARKING && groundHeight(place.x, place.z) > HILL.height - 0.5) return true;
     // above the floor and the low stops of the spaces
     const shape = new RAPIER.Cuboid(1.05, 0.7, 2.38);
     const turn = new THREE.Quaternion().setFromAxisAngle(UP, heading);
-    const at = { x: place.x, y: 1.05, z: place.z };
+    const at = { x: place.x, y: 1.05 + groundHeight(place.x, place.z), z: place.z };
     return this.builder.world.intersectionWithShape(at, turn, shape, undefined, undefined, this.collider, undefined, (other) => other.parent() === null) !== null;
   }
 
@@ -390,7 +407,11 @@ export class CarolCar {
   /** Puts the model, its moving parts and every spot where the car now is. */
   private follow() {
     const model = this.model!;
-    model.rotation.y = this.heading;
+    // up the hill the nose comes up with the ground
+    const [dx, dz] = [Math.sin(this.heading) * 1.6, Math.cos(this.heading) * 1.6];
+    const rise = groundHeight(this.place.x + dx, this.place.z + dz) - groundHeight(this.place.x - dx, this.place.z - dz);
+    this.place.y = groundHeight(this.place.x, this.place.z);
+    model.rotation.set(-Math.atan(rise / 3.2), this.heading, 0, 'YXZ');
     model.position.copy(this.offset).applyAxisAngle(UP, this.heading).add(this.place);
 
     const turn = new THREE.Quaternion();
@@ -416,7 +437,7 @@ export class CarolCar {
     at(this.beam.target.position, 0, 0.35, 11);
     this.seat.turn = this.heading;
     this.cabinLight.position.copy(at(new THREE.Vector3(), 0, 1.75, -0.3));
-    this.collider.setTranslation({ x: this.place.x, y: 1.05, z: this.place.z });
+    this.collider.setTranslation({ x: this.place.x, y: 1.05 + this.place.y, z: this.place.z });
     this.collider.setRotation(new THREE.Quaternion().setFromAxisAngle(UP, this.heading));
 
     // her hands turn with the wheel

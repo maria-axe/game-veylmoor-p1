@@ -6,6 +6,9 @@ export function createRenderer() {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // easier on phones
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
+  // asking the graphics card whether each shader compiled stalls it for seconds at the start;
+  // only worth it while writing them
+  renderer.debug.checkShaderErrors = location.search.includes('shader-errors');
   document.body.prepend(renderer.domElement);
   return renderer;
 }

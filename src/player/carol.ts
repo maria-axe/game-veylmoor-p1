@@ -6,6 +6,7 @@ import type { Seat } from '../core/interaction';
 import { dressCarol } from './carol-outfit';
 import { CarolAnimation } from './carol-animation';
 import { FollowCamera } from './follow-camera';
+import { groundHeight } from '../world/shared/ground';
 
 const WALK_SPEED = 1.25;
 const RUN_SPEED = 3;
@@ -111,6 +112,16 @@ export class Carol {
     const p = this.body.translation();
     this.settle.set(this.model.position.x - p.x, this.model.position.y - p.y, this.model.position.z - p.z);
     this.animation?.setPose('idle');
+  }
+
+  /** Puts her on her feet somewhere else, facing a way. */
+  teleport(x: number, z: number, heading: number) {
+    const next = { x, y: REST + groundHeight(x, z), z };
+    this.body.setTranslation(next, true);
+    this.body.setNextKinematicTranslation(next);
+    this.model.position.set(x, next.y, z);
+    this.model.rotation.y = heading;
+    this.camera.yaw = heading;
   }
 
   /** The elevator takes her to another area, along z. */
@@ -232,8 +243,10 @@ export class Carol {
     const moved = this.controller.computedMovement();
     const p = this.body.translation();
     const next = { x: p.x + moved.x, y: p.y + moved.y, z: p.z + moved.z };
-    if (this.isAirborne && this.fall < 0 && next.y <= REST) {
-      next.y = REST;
+    const floor = REST + groundHeight(next.x, next.z);
+    if (!this.isAirborne) next.y = floor;
+    else if (this.fall < 0 && next.y <= floor) {
+      next.y = floor;
       this.fall = 0;
       this.isAirborne = false;
     }

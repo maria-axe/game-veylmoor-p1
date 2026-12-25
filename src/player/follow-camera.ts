@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { groundHeight } from '../world/shared/ground';
 
 /** Radius of the ball that feels for walls: thin, so door frames do not catch it. */
 const RADIUS = 0.1;
@@ -65,8 +66,9 @@ export class FollowCamera {
     const height = Math.min(THREE.MathUtils.clamp(3.7 - (this.pitch + 0.3) * 6, 2.4, 7), confine(wanted));
     // it ducks quickly under a roof and rises gently after it
     this.height = THREE.MathUtils.damp(this.height, height, height < this.height ? 8 : 3, dt);
-    wanted.y = this.height;
-    const from = center.clone().setY(2.3);
+    const base = groundHeight(center.x, center.z);
+    wanted.y = base + this.height;
+    const from = center.clone().setY(base + 2.3);
     const line = wanted.clone().sub(from);
     const length = line.length();
     line.normalize();
@@ -79,7 +81,8 @@ export class FollowCamera {
     // in quickly by a wall, and gently out again
     this.trail = THREE.MathUtils.damp(this.trail, room, room < this.trail ? 14 : 2.5, dt);
     camera.position.copy(from).addScaledVector(line, Math.min(this.trail, length));
-    camera.lookAt(center.x + ahead.x * 4.5, 0.6, center.z + ahead.z * 4.5);
+    const [lookX, lookZ] = [center.x + ahead.x * 4.5, center.z + ahead.z * 4.5];
+    camera.lookAt(lookX, groundHeight(lookX, lookZ) + 0.6, lookZ);
     this.setNear(camera, 0.1);
   }
 
@@ -107,9 +110,10 @@ export class FollowCamera {
     const direction = back.normalize();
     // close up she is kept nearer the middle of the screen. This is measured from the head:
     // taken from the camera's own distance, it fed back into it and pumped by door frames
+    const top = TOP + groundHeight(target.x, target.z);
     const behind = free(head, direction, length);
     const shoulder = head.clone().addScaledVector(right, this.side * THREE.MathUtils.clamp(behind, 0.2, 1));
-    const underCeiling = direction.y > 0 ? (TOP - shoulder.y) / direction.y : length;
+    const underCeiling = direction.y > 0 ? (top - shoulder.y) / direction.y : length;
     const room = Math.max(CLOSEST, free(shoulder, direction, Math.max(0, Math.min(length, underCeiling))));
 
     if (room < this.reach) {
@@ -120,7 +124,7 @@ export class FollowCamera {
     }
     camera.position.copy(shoulder).addScaledVector(direction, this.reach);
     const closeness = THREE.MathUtils.clamp((1.4 - this.reach) / (1.4 - CLOSEST), 0, 1);
-    camera.position.y = Math.min(camera.position.y + RAISE * closeness, TOP + 0.1);
+    camera.position.y = Math.min(camera.position.y + RAISE * closeness, top + 0.1);
     // close up, what sits right against the lens (a picture, the edge of a shelf) is not drawn
     const near = 0.05 + 0.23 * closeness;
     this.setNear(camera, near);

@@ -7,6 +7,7 @@ import { unlockStreetSounds } from './audio/street-sounds';
 import { unlockAudio } from './audio/voice';
 import { createRenderer, createScene } from './core/create-renderer';
 import { loadGame } from './core/game-loading';
+import { clearSave, loadCheckpoint, type Checkpoint } from './core/save';
 import { createGameFrame } from './core/game-loop';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
@@ -57,24 +58,35 @@ addEventListener('resize', resize);
 resize();
 
 const menu = document.querySelector<HTMLDivElement>('#menu')!;
+const goOn = document.querySelector<HTMLButtonElement>('#continue')!;
 const start = document.querySelector<HTMLButtonElement>('#start')!;
 // the button unlocks once the code has loaded
 start.disabled = false;
 start.textContent = 'Novo jogo';
-start.addEventListener('click', async () => {
+const saved = loadCheckpoint();
+goOn.disabled = !saved;
+
+/** Loads and enters the game: from the beginning, or from where a saved one stopped. */
+async function play(button: HTMLButtonElement, from: Checkpoint | null) {
   unlockAudio();
   unlockSoundEffects();
   unlockStreetSounds();
-  start.disabled = true;
-  start.textContent = 'Carregando...';
+  start.disabled = goOn.disabled = true;
+  button.textContent = 'Carregando...';
   await loadGame(new LoadingScreen(), [level.ready, carol.ready], async () => {
     await level.warmUp(renderer);
+    if (from) level.resume(from, carol);
     isPlaying = true;
     menu.hidden = true;
   });
   jumpButton.hidden = !isTouchDevice();
   rain.stop();
+}
+start.addEventListener('click', () => {
+  clearSave();
+  play(start, null);
 });
+goOn.addEventListener('click', () => play(goOn, saved));
 
 // get the house ready while the player is still on the menu
 Promise.all([level.ready, carol.ready])

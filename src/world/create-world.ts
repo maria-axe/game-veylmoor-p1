@@ -10,6 +10,10 @@ import { Kitchen } from './locations/apartment/kitchen/kitchen';
 import { LivingRoom } from './locations/apartment/living-room/living-room';
 import { Corridor } from './locations/building/corridor/corridor';
 import { AREA_OFFSETS, CABIN_Z, Elevator } from './locations/building/elevator/elevator';
+import type { Carol } from '../player/carol';
+import { saveCheckpoint, type Checkpoint } from '../core/save';
+import { groundHeight, HILL } from './shared/ground';
+import { AVENUE } from './locations/outside/layout';
 import { Garage } from './locations/building/garage/garage';
 import { HALF } from './locations/building/garage/size';
 import { Rooftop } from './locations/building/rooftop/rooftop';
@@ -84,6 +88,9 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const forest = new Forest(builder, streetZ, garage.carolCar);
   const far = [rooftop, garage, street, forest];
   const haze = new THREE.Color(0x141a20);
+  // about the cabin the night turns to the pale green mist of the game's cover
+  const mist = new THREE.Color(0x2a352c);
+  const air = new THREE.Color();
   let dark: THREE.Color | undefined;
   let sky: THREE.Scene['background'] | undefined;
   locations.push(...far);
@@ -114,15 +121,34 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   return {
     interactables,
     prepare,
+    /** Takes a saved game up again; carol is put beside the car, or in it. */
+    resume(from: Checkpoint, carol: Carol) {
+      const car = garage.carolCar;
+      elevator.leaveAt('G');
+      if (from === 'garage') return carol.teleport(4.2, streetZ + HALF - 2.45, Math.PI / 2);
+      if (from === 'town') {
+        const { from: west, to: east } = AVENUE.station;
+        car.park((west + east) / 2 - 6, streetZ - AVENUE.half - 1.5, -Math.PI / 2, 1);
+      } else forest.resume(from);
+      // beside the driver's door first, so that the world about the car is the one drawn
+      carol.teleport(car.position.x, car.position.z, Math.PI / 2);
+      carol.sit(car.seatOfDriver);
+    },
     walls: builder.walls,
     /** What to do next, from where she is and how things stand. */
     objective(viewer: THREE.Vector3) {
       const { station } = street;
+      const state = garage.carolCar.state(viewer);
+      if (state.isInCar) saveCheckpoint('garage');
+      if (viewer.z < -60 && state.isCarAtStation && state.fuelMissing < 0.05) saveCheckpoint('town');
       return objective({
         isOnForestRoad: forest.isAt(viewer),
         isAtOldStation: forest.isAtStation(viewer),
         hasTalked: forest.hasTalked,
-        ...garage.carolCar.state(viewer),
+        ...state,
+        isAtCabin: forest.isAtCabin(viewer),
+        isUpTheHill: viewer.x < HILL.top,
+        isPastTurn: viewer.x < HILL.foot - 6 && groundHeight(viewer.x, viewer.z) === 0,
         isDownstairs: viewer.z < -60,
         isFuelPaid: station.isPaid,
         isCarAtPump: station.isCarAtPump(),
@@ -178,8 +204,9 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       dark ??= fog.color.clone();
       if (sky === undefined) sky = scene.background;
       const isInForest = forest.isAt(viewer);
-      fog.color.copy(isInForest ? haze : dark);
-      scene.background = isInForest ? haze : sky;
+      air.lerpColors(haze, mist, THREE.MathUtils.smoothstep(-viewer.x, 1190, 1240));
+      fog.color.copy(isInForest ? air : dark);
+      scene.background = isInForest ? air : sky;
       if (isInForest) {
         fog.near = 6;
         fog.far = 75;

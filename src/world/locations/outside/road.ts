@@ -31,7 +31,7 @@ const PIECE = 18;
  * A strip following the road between two offsets. scale is how much texture goes in a metre;
  * with dashed, only every other stretch is laid.
  */
-export function ribbon(samples: Sample[], from: number, to: number, y: number, z: number, material: THREE.Material, parent: THREE.Object3D, scale = 0.25, dashed = false) {
+export function ribbon(samples: Sample[], from: number, to: number, y: number, z: number, material: THREE.Material, parent: THREE.Object3D, scale = 0.25, dashed = false, lift: (x: number, at: number) => number = () => 0) {
   for (let start = 0; start < samples.length - 1; start += PIECE) {
     const position: number[] = [];
     const uv: number[] = [];
@@ -40,7 +40,7 @@ export function ribbon(samples: Sample[], from: number, to: number, y: number, z
       if (dashed && i % 2) continue;
       const base = position.length / 3;
       for (const point of [beside(samples[i], from), beside(samples[i], to), beside(samples[i + 1], from), beside(samples[i + 1], to)]) {
-        position.push(point.x, y, z + point.y);
+        position.push(point.x, y + lift(point.x, point.y), z + point.y);
         uv.push(point.x * scale, -(z + point.y) * scale);
       }
       // facing up
@@ -63,14 +63,14 @@ export function ribbon(samples: Sample[], from: number, to: number, y: number, z
 }
 
 /** An invisible barrier along the road at that offset; skip says where to leave it open. */
-export function barrier(builder: Builder, samples: Sample[], offset: number, height: number, z: number, skip?: (point: THREE.Vector2) => boolean) {
+export function barrier(builder: Builder, samples: Sample[], offset: number, height: number, z: number, skip?: (point: THREE.Vector2) => boolean, lift: (x: number, at: number) => number = () => 0) {
   for (let i = 1; i < samples.length; i++) {
     const [a, b] = [beside(samples[i - 1], offset), beside(samples[i], offset)];
     if (skip?.(a) || skip?.(b)) continue;
     const turn = new THREE.Quaternion().setFromAxisAngle(THREE.Object3D.DEFAULT_UP, Math.atan2(-(b.y - a.y), b.x - a.x));
     builder.world.createCollider(
       RAPIER.ColliderDesc.cuboid(a.distanceTo(b) / 2 + 0.1, height / 2, 0.2)
-        .setTranslation((a.x + b.x) / 2, height / 2, z + (a.y + b.y) / 2)
+        .setTranslation((a.x + b.x) / 2, height / 2 + lift((a.x + b.x) / 2, (a.y + b.y) / 2), z + (a.y + b.y) / 2)
         .setRotation(turn),
     );
   }

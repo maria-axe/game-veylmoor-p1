@@ -12,6 +12,9 @@ export interface Progress {
   isCarAtPump: boolean;
   isFuelPaid: boolean;
   isOnForestRoad: boolean;
+  isAtCabin: boolean;
+  isUpTheHill: boolean;
+  isPastTurn: boolean;
   isAtOldStation: boolean;
   hasTalked: boolean;
 }
@@ -20,6 +23,11 @@ export interface Progress {
 export function objective(progress: Progress) {
   const { isInCar, fuelMissing, isCarAtPump } = progress;
   if (hold.isTalking) return 'Escolha o que responder';
+  if (progress.isAtCabin) {
+    if (progress.isPastTurn) return 'Volte: a cabana fica na estrada de terra';
+    if (isInCar) return progress.isUpTheHill ? 'Estacione em frente à cabana e desça' : 'Vire à esquerda e suba a estrada de terra';
+    return progress.hasTalked ? 'Vá até a porta da cabana' : 'Vá até a cabana, ou volte ao posto';
+  }
   if (progress.isOnForestRoad) {
     if (progress.isFilling) return 'Espere o tanque encher';
     // paid for at the counter and not yet in the tank
