@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
+import { playHouseDoor } from '../../audio/street-sounds';
 import type { Builder, Vec3 } from '../shared/builder';
 
 /** A door on hinges with its collider. Put the leaf meshes inside "hinge". */
@@ -16,13 +17,19 @@ export class SwingDoor {
   }
 
   setOpen(isOpen: boolean) {
+    if (isOpen !== this.isOpen) playHouseDoor(isOpen);
+    this.shut(isOpen);
+  }
+
+  /** Opens or shuts without a sound. */
+  private shut(isOpen: boolean) {
     this.isOpen = isOpen;
     this.collider.setEnabled(!isOpen);
   }
 
   /** Shuts at once, without animation. */
   slam() {
-    this.setOpen(false);
+    this.shut(false);
     this.hinge.rotation.y = 0;
   }
 

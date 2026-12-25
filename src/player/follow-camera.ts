@@ -27,6 +27,7 @@ export class FollowCamera {
   private reach = 1.6; // current distance
   private side = SHOULDER; // current shoulder offset
   private height = 2.8; // of the camera outside the car
+  private trail = 8; // how far behind the car it is
   private held = 0; // time left before easing out
 
   look(dx: number, dy: number) {
@@ -69,8 +70,15 @@ export class FollowCamera {
     const line = wanted.clone().sub(from);
     const length = line.length();
     line.normalize();
-    const hit = world.castRay(new RAPIER.Ray(from, line), length, false, undefined, undefined, undefined, undefined, (other) => other.handle !== ignore && walls.has(other.handle));
-    camera.position.copy(from).addScaledVector(line, hit ? Math.min(length, Math.max(2.5, hit.timeOfImpact - 0.2)) : length);
+    const hit = world.castRay(new RAPIER.Ray(from, line), length, false, undefined, undefined, undefined, undefined, (other) => {
+      // posts and poles pass between it and the car: jumping in front of each was jarring
+      const size = (other.shape as RAPIER.Cuboid).halfExtents;
+      return other.handle !== ignore && walls.has(other.handle) && !(size && Math.max(size.x, size.z) < 0.4);
+    });
+    const room = hit ? Math.min(length, Math.max(2.5, hit.timeOfImpact - 0.2)) : length;
+    // in quickly by a wall, and gently out again
+    this.trail = THREE.MathUtils.damp(this.trail, room, room < this.trail ? 14 : 2.5, dt);
+    camera.position.copy(from).addScaledVector(line, Math.min(this.trail, length));
     camera.lookAt(center.x + ahead.x * 4.5, 0.6, center.z + ahead.z * 4.5);
     this.setNear(camera, 0.1);
   }

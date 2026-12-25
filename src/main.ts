@@ -2,6 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { createRain } from './audio/rain';
 import { unlockSoundEffects } from './audio/sound-effects';
+import { unlockStreetSounds } from './audio/street-sounds';
 import { unlockAudio } from './audio/voice';
 import { createRenderer, createScene } from './core/create-renderer';
 import { loadGame } from './core/game-loading';
@@ -62,6 +63,7 @@ start.textContent = 'Novo jogo';
 start.addEventListener('click', async () => {
   unlockAudio();
   unlockSoundEffects();
+  unlockStreetSounds();
   start.disabled = true;
   start.textContent = 'Carregando...';
   await loadGame(new LoadingScreen(), [level.ready, carol.ready], async () => {

@@ -6,6 +6,8 @@ export interface LightSource {
   intensity: number;
   distance: number;
   isOn: boolean;
+  /** Metres over which it comes and goes; long for lamps she drives past. */
+  fade: number;
 }
 
 const POOL_SIZE = 5;
@@ -28,7 +30,7 @@ export class LightPool {
   }
 
   add(color: number, intensity: number, distance: number, position: [number, number, number]) {
-    const source: LightSource = { position: new THREE.Vector3(...position), color, intensity, distance, isOn: true };
+    const source: LightSource = { position: new THREE.Vector3(...position), color, intensity, distance, isOn: true, fade: 1.5 };
     this.sources.push(source);
     return source;
   }
@@ -46,7 +48,7 @@ export class LightPool {
       lamp.position.copy(entry.source.position);
       lamp.color.set(entry.source.color);
       lamp.distance = entry.source.distance;
-      lamp.intensity = entry.source.intensity * THREE.MathUtils.clamp((limit - entry.far) / 1.5, 0, 1);
+      lamp.intensity = entry.source.intensity * THREE.MathUtils.smoothstep(limit - entry.far, 0, entry.source.fade);
     });
   }
 }

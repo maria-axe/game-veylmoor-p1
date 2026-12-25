@@ -35,7 +35,7 @@ function createConcrete(name: string, repeatX: number, repeatY: number, color: n
 
 /** Garage. The elevator door is at x = 10, z = doorZ. */
 export class Garage extends Location {
-  private carolCar: CarolCar;
+  readonly carolCar: CarolCar;
   /** The rolling door to the street, and what stops at it while shut. */
   private shutter!: THREE.Group;
   private gate!: RAPIER.Collider;

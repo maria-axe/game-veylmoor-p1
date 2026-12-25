@@ -4,6 +4,15 @@ import type { Builder } from '../../shared/builder';
 import { outward, type Line } from './outline';
 import { paint } from './paint';
 
+let water: Uint8ClampedArray | undefined;
+
+/** True where the road lies under water, u and v counted in copies of the puddle picture. */
+export function isPuddle(u: number, v: number) {
+  if (!water) return false;
+  const [x, y] = [Math.floor((((u % 1) + 1) % 1) * 512), Math.floor((1 - (((v % 1) + 1) % 1)) * 511)];
+  return water[(y * 512 + x) * 4] < 150;
+}
+
 /** How rough the road is from place to place: dark patches are water lying on it. */
 export function puddles(repeatX: number, repeatY: number) {
   const texture = paint(512, 512, (draw) => {
@@ -25,6 +34,7 @@ export function puddles(repeatX: number, repeatY: number) {
       }
     }
   });
+  water = (texture.image as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 512, 512).data;
   texture.colorSpace = THREE.NoColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX, repeatY);

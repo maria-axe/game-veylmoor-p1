@@ -77,6 +77,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   // the garage door opens onto the street
   const garage = new Garage(builder, streetZ);
   const street = new Street(builder, streetZ);
+  garage.carolCar.isWet = (at) => street.isWet(at);
   const far = [rooftop, garage, street];
   locations.push(...far);
   interactables.push(...far.flatMap((location) => location.interactables));

@@ -12,7 +12,7 @@ const RUN_SPEED = 3;
 const JUMP_SPEED = 3; // about half a metre up
 const GRAVITY = 9.81;
 /** How far down the view starts in the car: at the road through her eyes, and from outside. */
-const INSIDE_PITCH = -0.22;
+const INSIDE_PITCH = -0.38;
 const OUTSIDE_PITCH = -0.3;
 const HALF = 0.5;
 const RADIUS = 0.23; // narrow enough to pass between the furniture
@@ -170,18 +170,21 @@ export class Carol {
 
   /** Drives the car she is in, and goes along with it. */
   private ride(seat: Seat, car: NonNullable<Seat['car']>, dt: number, input: Input) {
+    const start = seat.position.clone();
     const before = seat.position.clone();
     const move = input.move();
-    // once she drives off, a view left askew comes back to the road
-    if (Math.hypot(move.x, move.y) > 0.1 && this.unlooked > 1.2) {
-      this.camera.ease(seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH, 1 - Math.exp(-3 * dt));
-    }
     // with the door open the pedals do nothing
     const isShut = seat.isLocked?.() ?? false;
     const turned = car.drive(dt, isShut ? { throttle: move.y, steer: move.x, brake: input.braking() } : { throttle: 0, steer: 0, brake: true });
     this.model.position.add(before.subVectors(seat.position, before));
     this.model.rotation.y += turned;
     this.camera.yaw += turned;
+    // while the car rolls the view goes back behind it, soon after the mouse is left alone
+    const isRolling = seat.position.distanceTo(start) > 0.3 * dt;
+    if (isRolling || Math.hypot(move.x, move.y) > 0.1) {
+      const rate = this.unlooked > 0.35 ? 5 : 1.2;
+      this.camera.ease(seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH, 1 - Math.exp(-rate * dt));
+    }
     this.body.setTranslation(car.exit, true);
     this.body.setNextKinematicTranslation(car.exit);
   }

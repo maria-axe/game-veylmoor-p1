@@ -57,6 +57,8 @@ export class CarolHands {
         for (let k = 0; k < 4; k++) if (skinIndex.getComponent(i, k) === index) share += skinWeight.getComponent(i, k);
         if (share > 0.01) shares.push([i, share, new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix)]);
       }
+      // her clothes hang on the same bones but have no hands: a sleeve may only brush the wrist
+      if (shares.filter(([, share]) => share > 0.9).length < 100) continue;
       // the fingers point from the wrist to the far end of the hand
       const far = Math.max(...shares.map(([, , p]) => p.distanceTo(wrist)));
       const tips = shares.filter(([, , p]) => p.distanceTo(wrist) > far * 0.85);

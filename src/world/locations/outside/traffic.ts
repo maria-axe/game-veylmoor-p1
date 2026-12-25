@@ -5,6 +5,7 @@ import type { Builder } from '../../shared/builder';
 import { createMaterial } from '../../shared/materials';
 import { createShadowMaterial, VEHICLES } from '../building/garage/vehicles';
 import { BEND, CROSSINGS, LANE, ROAD, ROADS_X, ROADS_Z } from './layout';
+import { playHorn } from '../../../audio/street-sounds';
 import { paint } from './paint';
 import { shine } from './paintwork';
 import { splitWheels, type Wheels } from './wheels';
@@ -147,6 +148,8 @@ interface Car {
   body: THREE.Group;
   collider: RAPIER.Collider;
   rolling?: Wheels & { scale: number };
+  /** Seconds kept waiting by her or her car, since the last time it hooted. */
+  held: number;
   /** Seconds held up by another car of the traffic. */
   waited: number;
 }
@@ -164,7 +167,7 @@ export class Traffic {
   private signals: Signals;
   private cars: Car[] = [];
 
-  constructor(private builder: Builder, z: number) {
+  constructor(private builder: Builder, z: number, private isWet: (at: THREE.Vector3) => boolean) {
     this.signals = new Signals(builder, z);
     const [west, middle, east] = ROADS_X;
     const [north, south] = ROADS_Z;
@@ -186,6 +189,11 @@ export class Traffic {
     }
   }
 
+  /** The cars as they are to be heard. */
+  get passing() {
+    return this.cars.map((car) => ({ position: car.body.position, speed: car.speed, isWet: this.isWet(car.body.position) }));
+  }
+
   private add(name: keyof typeof VEHICLES, route: Route, s: number) {
     const { builder } = this;
     const { scale, width, length } = VEHICLES[name];
@@ -193,7 +201,7 @@ export class Traffic {
     const patch = new THREE.PlaneGeometry(width * scale * 1.25, length * scale * 1.12).rotateX(-Math.PI / 2);
     builder.mesh(patch, createShadowMaterial(), [0, 0.012, 0], body).castShadow = false;
     const collider = builder.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.75, HALF_LENGTH));
-    const car: Car = { route, s, speed: CRUISE, body, collider, waited: 0 };
+    const car: Car = { route, s, speed: CRUISE, body, collider, waited: 0, held: 0 };
     builder.loading.push(
       loadModel(`vehicles/${name}.glb`).then((model) => {
         shine(model);
@@ -255,12 +263,11 @@ export class Traffic {
     return limit;
   }
 
-  /** What stands just ahead: her car, herself or another car. */
+  /** What of hers stands just ahead: her car or herself. */
   private ahead(car: Car) {
     const reach = 1.5 + car.speed * 0.6;
     const forward = new THREE.Vector3(0, 0, HALF_LENGTH + reach / 2 + 0.05).applyQuaternion(car.body.quaternion).add(car.body.position);
     const shape = new RAPIER.Cuboid(1, 0.5, reach / 2);
-    const patient = car.waited > 7;
     return this.builder.world.intersectionWithShape(
       { x: forward.x, y: 1, z: forward.z },
       car.body.quaternion,
@@ -269,9 +276,30 @@ export class Traffic {
       undefined,
       car.collider,
       undefined,
-      // two cars that have been waiting for each other too long: this one edges through
-      (other) => !patient || !this.cars.some((one) => one.collider.handle === other.handle),
+      // the other cars of the traffic are seen along the way it will take, not straight on
+      (other) => !this.cars.some((one) => one.collider.handle === other.handle),
     );
+  }
+
+  /** The first other car standing where this one is about to be, round bends too. */
+  private carAhead(car: Car) {
+    const { path, length } = car.route;
+    const reach = 1.2 + (car.speed * car.speed) / (2 * BRAKES) + car.speed * 0.35;
+    const point = new THREE.Vector3();
+    for (let d = 0.4; d <= reach + 0.4; d += 0.5) {
+      // where its nose will be
+      path.getPointAt(((car.s + HALF_LENGTH + d) % length) / length, point);
+      for (const other of this.cars) {
+        if (other === car) continue;
+        const { position, rotation } = other.body;
+        const [x, z] = [point.x - position.x, point.z - position.z];
+        const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
+        const along = x * fx + z * fz;
+        const aside = Math.abs(x * fz - z * fx);
+        if (Math.abs(along) < HALF_LENGTH + 0.3 && aside < 2.05) return other;
+      }
+    }
+    return null;
   }
 
   update(dt: number, viewer: THREE.Vector3) {
@@ -279,10 +307,18 @@ export class Traffic {
     for (const car of this.cars) {
       // past the fog they drive on unseen
       car.body.visible = car.body.position.distanceTo(viewer) < 85;
-      const blocked = this.ahead(car);
-      const isTraffic = blocked !== null && this.cars.some((one) => one.collider.handle === blocked.handle);
-      car.waited = isTraffic ? car.waited + dt : car.waited > 7 && car.waited < 9 ? car.waited + dt : 0;
-      const wanted = blocked ? 0 : this.lightLimit(car);
+      const blocked = this.ahead(car) !== null;
+      const other = this.carAhead(car);
+      car.waited = other ? car.waited + dt : 0;
+      // two that have each stopped for the other would stand for ever: the earlier one goes
+      const isStuck = other !== null && car.waited > 12 && this.cars.indexOf(car) < this.cars.indexOf(other) && this.carAhead(other) === car;
+      // she is in its way: a moment's patience, then the horn, and again if she stays
+      car.held = blocked ? car.held + dt : Math.min(car.held, 0);
+      if (car.held > 1.5) {
+        playHorn(car.body.position);
+        car.held = -4.5;
+      }
+      const wanted = blocked || (other && !isStuck) ? 0 : this.lightLimit(car);
       car.speed = wanted > car.speed ? Math.min(wanted, car.speed + PULL * dt) : Math.max(wanted, car.speed - BRAKES * dt);
       if (car.speed === 0) continue;
       const heading = car.body.rotation.y;

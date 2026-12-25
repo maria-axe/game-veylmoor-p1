@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Input } from '../input/input';
+import { listenFrom } from '../audio/street-sounds';
 import type { Carol } from '../player/carol';
 import { type Interactable, pickTarget, type Sees } from './interaction';
 import { isTouchDevice } from './settings';
@@ -71,6 +72,7 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     const shift = level.update(dt, carol.position);
     if (shift) carol.shift(shift);
     carol.placeCamera(camera, level.walls);
+    listenFrom(camera);
 
     // rooftop and garage are far along z; from elsewhere they are not even drawn
     // the garage opens onto the street, which is seen a long way

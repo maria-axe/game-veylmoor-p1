@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { hearOwnCar, playCarDoor, playIgnition } from '../../../../audio/street-sounds';
 import type { Controls, Interactable, Seat } from '../../../../core/interaction';
 import type { Grip } from '../../../../player/carol-hands';
 import { showSubtitle } from '../../../../ui/hud';
@@ -25,7 +26,10 @@ const AXLES = 2.86;
 const TYRE = 0.42;
 /** The rim of the steering wheel, and how far above its middle she holds it. */
 const RIM = 0.195;
-const HOLD = THREE.MathUtils.degToRad(20);
+const HOLD = THREE.MathUtils.degToRad(42);
+
+/** Past this the car cannot be in the garage any more. */
+const EAST_WALL = 11;
 
 const UP = new THREE.Vector3(0, 1, 0);
 const RIGHT_AXLE = new THREE.Vector3(1, 0, 0);
@@ -42,6 +46,9 @@ export class CarolCar {
   private wheelRest = new THREE.Quaternion();
   private tyres: { node: THREE.Object3D; rest: THREE.Quaternion; steers: boolean }[] = [];
   private isOpen = false;
+  private isRunning = false;
+  /** Asks the street whether there is water under a spot; set once the street is built. */
+  isWet: (at: THREE.Vector3) => boolean = () => false;
   private cabinLight;
   /** One lamp for both headlights. Always in the scene, dark while she is away: adding it later would stall. */
   private beam = new THREE.SpotLight(0xfff0d4, 0, 32, 0.62, 0.55, 1.1);
@@ -111,6 +118,11 @@ export class CarolCar {
     this.cabinLight.isOn = this.isOpen || isIn;
     // the headlights come on with the door shut behind her
     this.beam.intensity = isIn && !this.isOpen ? 55 : 0;
+    // and so does the engine
+    const isRunning = isIn && !this.isOpen;
+    if (isRunning && !this.isRunning) playIgnition();
+    this.isRunning = isRunning;
+    hearOwnCar(isRunning, this.speed, this.isWet(this.place));
   }
 
   private arrive(model: THREE.Object3D) {
@@ -141,6 +153,7 @@ export class CarolCar {
   private useDoor() {
     if (this.speed !== 0 || (!this.isOpen && this.isBlocked())) return;
     this.isOpen = !this.isOpen;
+    playCarDoor(this.isOpen);
     if (this.isOpen || this.hasExplained) return;
     this.hasExplained = true;
     const keys = matchMedia('(pointer: coarse)').matches ? 'Arraste para dirigir · botão Frear' : 'W/S: acelerar e ré · A/D: virar · Espaço: frear';
@@ -153,13 +166,22 @@ export class CarolCar {
    * low by the way out, so that it looks under the door and not at the top of it.
    */
   private confineCamera(wanted: THREE.Vector3) {
-    if (this.place.x > -8.2 && Math.abs(this.place.z - this.garageZ) < HALF) {
+    if (this.isInGarage()) {
       wanted.x = Math.min(wanted.x, 9.6);
       wanted.z = THREE.MathUtils.clamp(wanted.z, this.garageZ - HALF + 0.4, this.garageZ + HALF - 0.4);
     }
     if (Math.abs(wanted.z - this.garageZ) > HALF + 0.5) return 8;
+    // out on the road, clear of the garage, nothing is overhead
+    if (this.place.x < -11 && wanted.x < -9.5) return 8;
+    // nor on the far side of her building
+    if (this.place.x > EAST_WALL + 4) return 8;
     const low = 2.5 + Math.max(0, Math.abs(wanted.x + 8.1) - 7) * 0.6;
     return Math.min(low, wanted.x > -9.5 ? CEILING - 0.8 : 8);
+  }
+
+  /** Between its four walls: the streets go round the building, on the east side too. */
+  private isInGarage() {
+    return this.place.x > -8.2 && this.place.x < EAST_WALL && Math.abs(this.place.z - this.garageZ) < HALF;
   }
 
   /** True when something stands where she would step out. */
@@ -200,7 +222,7 @@ export class CarolCar {
     // pushing against the way it goes is braking; from a stop it is setting off
     if (brake || throttle * this.speed < 0) slow(BRAKES);
     else if (Math.abs(throttle) > 0.1) {
-      const inside = this.place.x > -8.2 && Math.abs(this.place.z - this.garageZ) < HALF;
+      const inside = this.isInGarage();
       this.speed = THREE.MathUtils.clamp(this.speed + throttle * PULL * dt, -FASTEST_BACK, inside ? FASTEST_INSIDE : FASTEST);
     }
     else slow(ROLLING);

@@ -1,10 +1,10 @@
 /** The plan of the streets, seen from above; z is measured from the middle of the garage. */
-export const SIDEWALK = 3;
-export const ROAD = 11;
+export const SIDEWALK = 4;
+export const ROAD = 14;
 const STREET = ROAD + 2 * SIDEWALK;
 
 /** How wide the road swings round the four far corners, and the buildings inside that bend. */
-export const BEND = 14;
+export const BEND = 16;
 export const CORNER = BEND - STREET / 2;
 export const OUTER_CORNER = BEND + STREET / 2;
 
@@ -19,7 +19,7 @@ export const OUTER = { west: SECOND.west - STREET, east: BLOCK.east + STREET, ha
 export const ROADS_X = [SECOND.west - STREET / 2, BLOCK.west - STREET / 2, BLOCK.east + STREET / 2];
 export const ROADS_Z = [-BLOCK.half - STREET / 2, BLOCK.half + STREET / 2];
 /** From the middle of a road to the middle of each lane. */
-export const LANE = 2.75;
+export const LANE = 3.5;
 
 export const DEPTH = 5;
 export const GATE_HALF = 1.9;

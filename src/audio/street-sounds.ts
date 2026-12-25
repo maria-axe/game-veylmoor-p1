@@ -1,0 +1,277 @@
+import type * as THREE from 'three';
+import { settings } from '../core/settings';
+
+/** Where she is, for whether the street is heard. */
+export type Area = 'street' | 'garage' | 'indoors';
+
+export interface PassingCar {
+  position: THREE.Vector3;
+  speed: number;
+  /** Its tyres are in water. */
+  isWet: boolean;
+}
+
+/** How many of the passing cars are heard at once: the closest ones. */
+const VOICES = 3;
+
+/** The files under audio/, without the .wav. */
+const FILES = ['car/engine', 'car/ignition', 'car/door-open', 'car/door-close', 'house/door-open', 'house/door-close'] as const;
+type Recording = (typeof FILES)[number];
+
+let context: AudioContext | null = null;
+/** When the levels were last set, on the clock of the sound. */
+let streetSet = 0;
+let carSet = 0;
+let noise: AudioBuffer;
+let master: GainNode;
+/** All that comes from outdoors: heard in the street only. */
+let outdoors: GainNode;
+let city: GainNode;
+let passing: Voice[] = [];
+let own: Voice;
+let ear: THREE.Camera | null = null;
+/** When the engine of her car catches, on the clock of the sound. */
+let caught = 0;
+/** The recordings (public/audio/LICENSES.md), as they arrive. */
+const recorded: Partial<Record<Recording, AudioBuffer>> = {};
+
+/** One engine with its tyres. */
+interface Voice {
+  engine: AudioBufferSourceNode;
+  hum: GainNode;
+  road: GainNode;
+  water: GainNode;
+  pan: StereoPannerNode;
+  tone: BiquadFilterNode;
+}
+
+/** Looping noise through a filter, silent until something raises it. */
+function hiss(type: BiquadFilterType, frequency: number, q: number, into: AudioNode) {
+  const source = context!.createBufferSource();
+  source.buffer = noise;
+  source.loop = true;
+  const filter = context!.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = frequency;
+  filter.Q.value = q;
+  const gain = context!.createGain();
+  gain.gain.value = 0;
+  source.connect(filter).connect(gain).connect(into);
+  source.start(0, Math.random() * noise.duration);
+  return gain;
+}
+
+function voice(into: AudioNode): Voice {
+  const pan = context!.createStereoPanner();
+  pan.connect(into);
+  const hum = context!.createGain();
+  hum.gain.value = 0;
+  // takes the edge off the recording
+  const tone = context!.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = 1500;
+  tone.connect(hum).connect(pan);
+  const engine = context!.createBufferSource();
+  engine.loop = true;
+  engine.connect(tone);
+  return { engine, tone, hum, road: hiss('lowpass', 500, 0.5, pan), water: hiss('bandpass', 1100, 0.7, pan), pan };
+}
+
+/** Browsers only allow sound after a touch: call on the "new game" click. */
+export function unlockStreetSounds() {
+  if (context) return;
+  context = new AudioContext();
+  noise = context.createBuffer(1, context.sampleRate * 3, context.sampleRate);
+  const data = noise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  master = context.createGain();
+  // evens out the peaks when several things are loud at once
+  const limit = context.createDynamicsCompressor();
+  limit.threshold.value = -10;
+  master.connect(limit).connect(context.destination);
+  outdoors = context.createGain();
+  outdoors.gain.value = 0;
+  outdoors.connect(master);
+  // the far hum of a city at night
+  city = context.createGain();
+  city.connect(outdoors);
+  hiss('lowpass', 220, 0.5, city).gain.value = 0.22;
+  passing = Array.from({ length: VOICES }, () => voice(outdoors));
+  // her engine alone has its low notes brought forward
+  const body = context.createBiquadFilter();
+  body.type = 'lowshelf';
+  body.frequency.value = 220;
+  body.gain.value = 12;
+  body.connect(master);
+  own = voice(body);
+  own.tone.frequency.value = 650;
+  for (const name of FILES) {
+    fetch(`audio/${name}.wav`)
+      .then((response) => response.arrayBuffer())
+      .then((file) => context!.decodeAudioData(file))
+      .then((sound) => {
+        recorded[name] = sound;
+        if (name !== 'car/engine') return;
+        for (const of of [...passing, own]) {
+          of.engine.buffer = sound;
+          of.engine.start();
+        }
+      })
+      .catch((error) => console.warn('Sound did not load', name, error));
+  }
+  // a hidden tab stops drawing, and the engines would drone on as they were
+  document.addEventListener('visibilitychange', () => void (document.hidden ? context!.suspend() : context!.resume()));
+}
+
+/** Moves a level or a pitch towards a value without clicks. */
+const ease = (param: AudioParam, value: number, seconds = 0.08) => param.setTargetAtTime(value, context!.currentTime, seconds);
+
+/** pace: how fast the recording turns over, 1 as it was made. */
+function run(of: Voice, pace: number, engine: number, road: number, water: number) {
+  ease(of.engine.playbackRate, pace);
+  ease(of.hum.gain, engine);
+  ease(of.road.gain, road);
+  ease(of.water.gain, water);
+}
+
+/** What the camera hears from: call once it is in place. */
+export function listenFrom(camera: THREE.Camera) {
+  ear = camera;
+}
+
+/** The city around and the cars going by. */
+export function hearStreet(area: Area, cars: readonly PassingCar[]) {
+  // twenty times a second is plenty, and far less work than every frame
+  if (!context || !ear || context.currentTime - streetSet < 0.05) return;
+  streetSet = context.currentTime;
+  ease(master.gain, settings.volume, 0.05);
+  ease(outdoors.gain, area === 'street' ? 1 : 0, 0.4);
+  const e = ear.matrixWorld.elements;
+  // the garage stays silent but for her own car
+  const heard = area !== 'street' ? [] : cars
+    .map((car) => ({ car, far: car.position.distanceTo(ear!.position) }))
+    .sort((a, b) => a.far - b.far);
+  passing.forEach((of, i) => {
+    const near = heard[i];
+    if (!near || near.far > 60) return run(of, 0.6, 0, 0, 0);
+    const { car, far } = near;
+    const loud = (1 - far / 60) ** 1.4;
+    const pace = car.speed / 7;
+    // to the right or the left of where the camera looks
+    const side = ((car.position.x - ear!.position.x) * e[0] + (car.position.z - ear!.position.z) * e[2]) / Math.max(far, 1);
+    ease(of.pan.pan, Math.max(-1, Math.min(1, side)));
+    run(of, 0.6 + pace * 0.4, loud * (0.14 + pace * 0.12), loud * pace * 0.1, car.isWet ? loud * pace * 0.08 : 0);
+  });
+}
+
+/** Her own car: speed in metres a second. */
+export function hearOwnCar(isRunning: boolean, speed: number, isWet: boolean) {
+  if (!context || context.currentTime - carSet < 0.05) return;
+  carSet = context.currentTime;
+  const pace = Math.abs(speed);
+  // the revs climb and drop back with each gear
+  const gear = Math.min(3, Math.floor(pace / 4));
+  const revs = 0.36 + gear * 0.1 + (pace - gear * 4) * 0.095;
+  const road = Math.min(1, pace / 14);
+  // heard setting off, not only at speed
+  const moving = Math.min(1, pace / 3);
+  // as it catches, the engine rises once and settles
+  const since = context.currentTime - caught;
+  const flare = since > 0 ? Math.min(1, since / 0.22) * Math.exp(-Math.max(0, since - 0.22) / 0.8) : 0;
+  run(own, revs + flare * 0.3, isRunning && since > 0 ? 0.3 + moving * 0.12 + road * 0.12 + flare * 0.3 : 0, moving * 0.07 + road * 0.12, isWet ? road * 0.12 : 0);
+}
+
+/** Plays one of the recordings once. */
+function once(name: keyof typeof recorded, volume: number, delay = 0, pace = 1, into: AudioNode = master) {
+  const sound = recorded[name];
+  if (!context || !sound) return;
+  const source = context.createBufferSource();
+  source.buffer = sound;
+  source.playbackRate.value = pace;
+  const gain = context.createGain();
+  gain.gain.value = volume;
+  source.connect(gain).connect(into);
+  source.start(context.currentTime + delay);
+}
+
+/** The door takes a moment to get there before it bangs. */
+export function playCarDoor(isOpening: boolean) {
+  if (isOpening) once('car/door-open', 0.8);
+  else once('car/door-close', 0.9, 0.15);
+}
+
+/** Every door of the house sounds the same. */
+export function playHouseDoor(isOpening: boolean) {
+  if (context) master.gain.setValueAtTime(settings.volume, context.currentTime);
+  if (isOpening) once('house/door-open', 0.9);
+  else once('house/door-close', 0.9, 0.25);
+}
+
+/** A low blow felt more than heard. */
+function boom(from: number, to: number, volume: number, length: number, delay: number, into: AudioNode) {
+  const at = context!.currentTime + delay;
+  const oscillator = context!.createOscillator();
+  oscillator.frequency.setValueAtTime(from, at);
+  oscillator.frequency.exponentialRampToValueAtTime(to, at + length);
+  const gain = context!.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(volume + 0.0001, at + 0.02);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length);
+  oscillator.connect(gain).connect(into);
+  oscillator.start(at);
+  oscillator.stop(at + length);
+}
+
+/** Her 4x4: a short turn of the starter, and a big engine catching at once. */
+export function playIgnition() {
+  if (!context) return;
+  // driven hard into a soft ceiling: much louder without cracking, and the growl it adds
+  // is heard even on small speakers, which give no real bass
+  const drive = context.createWaveShaper();
+  drive.curve = Float32Array.from({ length: 1025 }, (_, i) => Math.tanh((i / 512 - 1) * 3));
+  drive.oversample = '2x';
+  const level = context.createGain();
+  level.gain.value = settings.volume;
+  drive.connect(level).connect(context.destination);
+  // the top taken off and the bottom raised
+  const deep = context.createBiquadFilter();
+  deep.type = 'lowshelf';
+  deep.frequency.value = 300;
+  deep.gain.value = 16;
+  const smooth = context.createBiquadFilter();
+  smooth.type = 'lowpass';
+  smooth.frequency.value = 750;
+  deep.connect(smooth).connect(drive);
+  // not slowed much, or it sounds flooded
+  once('car/ignition', 1.3, 0, 0.72, deep);
+  boom(80, 36, 0.9, 1.6, 0.95, drive);
+  boom(52, 30, 0.6, 2, 1, drive);
+  caught = context.currentTime + 1;
+}
+
+/** Two soft beeps from a car kept waiting, fainter the further off it is. */
+export function playHorn(position: THREE.Vector3) {
+  if (!context || !ear) return;
+  const loud = Math.max(0, 1 - position.distanceTo(ear.position) / 40) * 0.09;
+  for (const [delay, length] of [[0, 0.14], [0.24, 0.3]]) {
+    const at = context.currentTime + delay;
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(loud, at + 0.02);
+    gain.gain.setValueAtTime(loud, at + length);
+    gain.gain.linearRampToValueAtTime(0, at + length + 0.05);
+    const soft = context.createBiquadFilter();
+    soft.type = 'lowpass';
+    soft.frequency.value = 1400;
+    soft.connect(gain).connect(outdoors);
+    // the two notes of a car horn
+    for (const note of [392, 494]) {
+      const oscillator = context.createOscillator();
+      oscillator.type = 'triangle';
+      oscillator.frequency.value = note;
+      oscillator.connect(soft);
+      oscillator.start(at);
+      oscillator.stop(at + length + 0.06);
+    }
+  }
+}

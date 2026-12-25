@@ -13,7 +13,7 @@ function buildLamps(builder: Builder, z: number) {
   // the pool of light on the ground, for the lamps too far to have a real light
   const fade = paint(128, 128, (draw) => {
     const spread = draw.createRadialGradient(64, 64, 4, 64, 64, 64);
-    spread.addColorStop(0, 'rgba(255,184,110,0.34)');
+    spread.addColorStop(0, 'rgba(255,184,110,0.55)');
     spread.addColorStop(1, 'rgba(255,184,110,0)');
     draw.fillStyle = spread;
     draw.fillRect(0, 0, 128, 128);
@@ -28,7 +28,8 @@ function buildLamps(builder: Builder, z: number) {
     builder.box([0.42, 0.14, 0.3], iron, head).castShadow = false;
     builder.box([0.3, 0.05, 0.2], glow, [head[0], 4.81, head[2]]).castShadow = false;
     builder.walls.add(builder.solid([0.24, 3, 0.24], [x, 1.5, z + at]).handle);
-    builder.lights.add(0xffc58a, 34, 15, [head[0], 4.6, head[2]]);
+    // she drives past these: each comes up and dies down over a long stretch, never blinking
+    builder.lights.add(0xffc58a, 30, 15, [head[0], 4.6, head[2]]).fade = 10;
     builder.mesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool, [head[0], 0.035, head[2]]).castShadow = false;
   };
   const curb = SIDEWALK - 0.4;

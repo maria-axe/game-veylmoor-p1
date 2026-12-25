@@ -8,7 +8,8 @@ import { Facades, STYLE_COUNT } from './facades';
 import { skyline } from './skyline';
 import { furnish } from './furniture';
 import { shine } from './paintwork';
-import { curb, puddles } from './ground';
+import { curb, isPuddle, puddles } from './ground';
+import { hearStreet } from '../../../audio/street-sounds';
 import { BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { closed, flat, lengthOf, outline, pointAlong, stretch, type Line } from './outline';
 import { STOP_LINE, Traffic } from './traffic';
@@ -45,17 +46,30 @@ export class Street extends Location {
     facades.finish();
     furnish(builder, z);
     skyline(builder, z);
-    this.traffic = new Traffic(builder, z);
+    this.traffic = new Traffic(builder, z, (at) => this.isWet(at));
     this.parts = builder.scene.children.filter((object) => !before.has(object) && !(object instanceof THREE.PointLight));
     this.parkCars();
   }
 
   override update(dt: number, viewer: THREE.Vector3) {
     const isNear = viewer.z < -60;
+    hearStreet(!isNear ? 'indoors' : isStreet(viewer, this.z) ? 'street' : 'garage', this.traffic.passing);
     if (this.parts[0].visible !== isNear) for (const part of this.parts) part.visible = isNear;
     if (!isNear) return;
     this.sky.position.set(viewer.x, 0, viewer.z);
     this.traffic.update(Math.min(dt, 0.1), viewer);
+  }
+
+  /** True where there is water on the road under this spot. The garage floor is dry. */
+  isWet(at: THREE.Vector3) {
+    if (!isStreet(at, this.z)) return false;
+    const west = OUTER.west - DEPTH;
+    const width = OUTER.east + DEPTH - west;
+    const length = (OUTER.half + DEPTH) * 2;
+    // the picture repeats every 26 metres, counted as the road box lays it out
+    const u = (at.x - west) / 26;
+    const v = (1 - (at.z - this.z + length / 2) / length) * (length / 26);
+    return at.x > west && at.x < west + width && isPuddle(u, v);
   }
 
   private buildGround() {
@@ -64,7 +78,7 @@ export class Street extends Location {
     const width = OUTER.east + DEPTH - west;
     const length = (OUTER.half + DEPTH) * 2;
     // wet after the rain: a little gloss for the lamps to show in
-    const asphalt = createPhotoMaterial('asphalt', width / 4, length / 4, 0x8a8c92);
+    const asphalt = createPhotoMaterial('road', width / 4, length / 4, 0x5c5f66);
     // rough where it has dried, glossy in the puddles
     asphalt.roughness = 1;
     asphalt.roughnessMap = puddles(width / 26, length / 26);
@@ -72,7 +86,7 @@ export class Street extends Location {
     builder.box([width, 0.2, length], asphalt, [west + width / 2, -0.11, z]).castShadow = false;
     builder.solid([width, 0.2, length], [west + width / 2, -0.11, z]);
 
-    const paving = createPhotoMaterial('pavement', 0.5, 0.5, 0x9a9890);
+    const paving = createPhotoMaterial('sidewalk', 0.55, 0.55, 0xc4c2bc);
     const pavement = (line: Line, ...holes: Line[]) => (builder.mesh(flat(line, ...holes), paving, [0, 0.025, z]).castShadow = false);
     const { half } = BLOCK;
     // round her block: the pavement leaves the way out of the garage level with the road
