@@ -55,22 +55,22 @@ export class FollowCamera {
 
   /**
    * High behind the car, looking over its roof at the road ahead; the mouse circles it and
-   * raises or lowers. ignore is the car itself, highest tells how high the camera may be at a spot.
+   * raises or lowers. ignore is the car itself, confine holds the camera in the room and gives its height there.
    */
-  placeAround(camera: THREE.PerspectiveCamera, world: RAPIER.World, center: THREE.Vector3, walls: Set<number>, ignore: number, highest: (at: THREE.Vector3) => number, dt: number) {
+  placeAround(camera: THREE.PerspectiveCamera, world: RAPIER.World, center: THREE.Vector3, walls: Set<number>, ignore: number, confine: (wanted: THREE.Vector3) => number, dt: number) {
     const ahead = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const wanted = center.clone().addScaledVector(ahead, -7);
     // the roof over the camera, not over the car, decides: it trails far behind
-    const height = Math.min(THREE.MathUtils.clamp(3.7 - (this.pitch + 0.3) * 6, 2.4, 7), highest(wanted));
-    // going under a roof it drops at once; coming out it rises gently
-    this.height = height < this.height ? height : THREE.MathUtils.damp(this.height, height, 3, dt);
+    const height = Math.min(THREE.MathUtils.clamp(3.7 - (this.pitch + 0.3) * 6, 2.4, 7), confine(wanted));
+    // it ducks quickly under a roof and rises gently after it
+    this.height = THREE.MathUtils.damp(this.height, height, height < this.height ? 8 : 3, dt);
     wanted.y = this.height;
     const from = center.clone().setY(2.3);
     const line = wanted.clone().sub(from);
     const length = line.length();
     line.normalize();
     const hit = world.castRay(new RAPIER.Ray(from, line), length, false, undefined, undefined, undefined, undefined, (other) => other.handle !== ignore && walls.has(other.handle));
-    camera.position.copy(from).addScaledVector(line, hit ? Math.max(2.5, hit.timeOfImpact - 0.2) : length);
+    camera.position.copy(from).addScaledVector(line, hit ? Math.min(length, Math.max(2.5, hit.timeOfImpact - 0.2)) : length);
     camera.lookAt(center.x + ahead.x * 4.5, 0.6, center.z + ahead.z * 4.5);
     this.setNear(camera, 0.1);
   }

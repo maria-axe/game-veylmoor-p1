@@ -21,5 +21,9 @@ CC0 1.0. Each file name is the model name on the site.
 licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed here: repainted black,
 chrome wheels, bumpers, steps, grille and mirrors, and the driver's door split from the body.
 
-`public/textures/asphalt_*`, `brick_*` and `pavement_*`: Poly Haven (asphalt_02, red_brick_03,
-concrete_pavement), CC0.
+`public/textures/asphalt_*`, `brick_*`, `pavement_*`, `stone_*`, `darkbrick_*`, `palebrick_*`,
+`whitebrick_*` and `redbrick_*`: Poly Haven (asphalt_02, red_brick_03, concrete_pavement,
+sandstone_blocks_08, brick_wall_10, brick_wall_09, brick_wall_02, red_bricks_04), CC0.
+
+`public/textures/interiors/`: flat views cut from Poly Haven panoramas (comfy_cafe, wooden_lounge,
+machine_shop_01, reading_room, photo_studio_loft_hall, lythwood_room, hotel_room), CC0.

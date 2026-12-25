@@ -9,11 +9,12 @@ import { createShadowMaterial } from './vehicles';
 
 /** How far the driver's door swings, as the model says. */
 const OPEN = THREE.MathUtils.degToRad(-62);
-/** Metres a second, and a second each second: a garage is no place to race. */
-const FASTEST = 4;
-const FASTEST_BACK = 2;
-const PULL = 2.2;
-const BRAKES = 7;
+/** Metres a second, and a second each second: slower indoors than out in the street. */
+const FASTEST = 14;
+const FASTEST_INSIDE = 6;
+const FASTEST_BACK = 4;
+const PULL = 4.5;
+const BRAKES = 11;
 const ROLLING = 1.1;
 /** The front wheels at full lock, and the steering wheel as far as her hands follow it. */
 const LOCK = 0.66;
@@ -77,9 +78,8 @@ export class CarolCar {
       body: this.collider.handle,
       grips: this.grips,
       exit: this.exit,
+      confine: (wanted: THREE.Vector3) => this.confineCamera(wanted),
       drive: (dt: number, controls: Controls) => this.drive(dt, controls),
-      // under the beams and the top of the door in the garage (and a step before it), free in the open
-      highest: (at: THREE.Vector3) => (at.x > -9.5 && Math.abs(at.z - this.garageZ) < HALF + 0.5 ? CEILING - 0.7 : 8),
     };
     this.seat = { position: new THREE.Vector3(), turn: 0, pose: 'drive', car, isLocked: () => !this.isOpen };
 
@@ -147,6 +147,21 @@ export class CarolCar {
     showSubtitle(keys, 6);
   }
 
+  /**
+   * With the car in the garage the camera stays inside its walls, or it goes through the lift's
+   * doorway. Returns how high it may be: under the beams in the garage, free in the street, and
+   * low by the way out, so that it looks under the door and not at the top of it.
+   */
+  private confineCamera(wanted: THREE.Vector3) {
+    if (this.place.x > -8.2 && Math.abs(this.place.z - this.garageZ) < HALF) {
+      wanted.x = Math.min(wanted.x, 9.6);
+      wanted.z = THREE.MathUtils.clamp(wanted.z, this.garageZ - HALF + 0.4, this.garageZ + HALF - 0.4);
+    }
+    if (Math.abs(wanted.z - this.garageZ) > HALF + 0.5) return 8;
+    const low = 2.5 + Math.max(0, Math.abs(wanted.x + 8.1) - 7) * 0.6;
+    return Math.min(low, wanted.x > -9.5 ? CEILING - 0.8 : 8);
+  }
+
   /** True when something stands where she would step out. */
   private isBlocked() {
     const inCar = this.exit.distanceTo(this.seat.position) < 0.1;
@@ -184,14 +199,19 @@ export class CarolCar {
     const slow = (by: number) => (this.speed = Math.sign(this.speed) * Math.max(0, Math.abs(this.speed) - by * dt));
     // pushing against the way it goes is braking; from a stop it is setting off
     if (brake || throttle * this.speed < 0) slow(BRAKES);
-    else if (Math.abs(throttle) > 0.1) this.speed = THREE.MathUtils.clamp(this.speed + throttle * PULL * dt, -FASTEST_BACK, FASTEST);
+    else if (Math.abs(throttle) > 0.1) {
+      const inside = this.place.x > -8.2 && Math.abs(this.place.z - this.garageZ) < HALF;
+      this.speed = THREE.MathUtils.clamp(this.speed + throttle * PULL * dt, -FASTEST_BACK, inside ? FASTEST_INSIDE : FASTEST);
+    }
     else slow(ROLLING);
     this.steering += THREE.MathUtils.clamp(steer - this.steering, -2.2 * dt, 2.2 * dt);
 
     let turned = 0;
     if (this.speed !== 0) {
       // the car turns about its rear axle
-      turned = (-this.speed / AXLES) * Math.tan(this.steering * LOCK) * dt;
+      // the faster she goes, the less the same turn of the wheel does, or it would spin
+      const lock = LOCK / (1 + Math.max(0, Math.abs(this.speed) - 3) * 0.16);
+      turned = (-this.speed / AXLES) * Math.tan(this.steering * lock) * dt;
       const heading = this.heading + turned;
       const ahead = (angle: number) => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
       const axle = this.place.clone().addScaledVector(ahead(this.heading), REAR_AXLE + this.offset.z);

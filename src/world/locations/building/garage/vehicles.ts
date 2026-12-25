@@ -3,7 +3,7 @@ import type { Builder } from '../../../shared/builder';
 import { HALF } from './size';
 
 /** The files are about 1.9 long: scale gives the real size; width and length are of the file. */
-const VEHICLES = {
+export const VEHICLES = {
   'black-sedan-car': { scale: 2.42, width: 0.81, length: 1.9 },
   'navy-blue-sedan-car': { scale: 2.42, width: 0.82, length: 1.9 },
   'white-suv': { scale: 2.38, width: 0.91, length: 1.89 },

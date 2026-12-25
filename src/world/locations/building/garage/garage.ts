@@ -4,7 +4,7 @@ import type { Builder } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
 import { CarolCar } from './carol-car';
-import { CEILING, HALF } from './size';
+import { CEILING, GATE_TOP, HALF } from './size';
 import { parkVehicles } from './vehicles';
 
 /** A lit green sign with the word on it. */
@@ -83,16 +83,16 @@ export class Garage extends Location {
     builder.box([0.2, CEILING - 2.7, 2.8], sideWall, [10.1, (CEILING + 2.7) / 2, z]);
     // the slits above the panels beside the lift's frame
     for (const side of [-1.18, 1.18]) builder.box([0.2, 0.45, 0.46], sideWall, [10.14, 2.5, z + side]);
-    builder.box([0.2, CEILING - 3.15, 3.8], sideWall, [-8.1, (CEILING + 3.15) / 2, z]);
+    builder.box([0.2, CEILING - GATE_TOP, 3.8], sideWall, [-8.1, (CEILING + GATE_TOP) / 2, z]);
     // the rolling door to the street, in a striped frame
     const gate = createMaterial({ color: 0x6b7076, metalness: 0.6, roughness: 0.45 });
-    this.shutter = builder.group([-8.1, 3, z]);
-    for (let y = 0.07; y < 2.98; y += 0.12) builder.box([0.04, 0.11, 3.7], gate, [0, y - 3, 0], this.shutter);
-    this.gate = builder.solid([0.2, 3, 3.8], [-8.1, 1.5, z]);
+    this.shutter = builder.group([-8.1, GATE_TOP - 0.15, z]);
+    for (let y = 0.07; y < GATE_TOP - 0.17; y += 0.12) builder.box([0.04, 0.11, 3.7], gate, [0, y - GATE_TOP + 0.15, 0], this.shutter);
+    this.gate = builder.solid([0.2, GATE_TOP - 0.15, 3.8], [-8.1, (GATE_TOP - 0.15) / 2, z]);
     builder.walls.add(this.gate.handle);
-    builder.box([0.2, 0.2, 3.8], gate, [-7.92, 3.05, z]);
+    builder.box([0.2, 0.2, 3.8], gate, [-7.92, GATE_TOP - 0.1, z]);
     for (const side of [-1.88, 1.88]) {
-      for (let i = 0; i < 15; i++) builder.box([0.08, 0.2, 0.16], i % 2 ? black : yellow, [-7.96, 0.1 + i * 0.2, z + side]);
+      for (let i = 0; i < 22; i++) builder.box([0.08, 0.2, 0.16], i % 2 ? black : yellow, [-7.96, 0.1 + i * 0.2, z + side]);
     }
     // beams and pipes under the ceiling
     const beam = createConcrete('concrete', 0.3, 8, 0x9a9893);
@@ -147,7 +147,7 @@ export class Garage extends Location {
     for (const [x, offset] of tubes) {
       builder.box([1.28, 0.06, 0.24], housing, [x, CEILING - 0.08, z + offset]).castShadow = false;
       for (const side of [-0.06, 0.06]) builder.box([1.2, 0.035, 0.05], tube, [x, CEILING - 0.125, z + offset + side]).castShadow = false;
-      builder.lights.add(0xd0dcff, 6.5, 11, [x, CEILING - 0.4, z + offset]);
+      builder.lights.add(0xd0dcff, 10, 14, [x, CEILING - 0.4, z + offset]);
     }
     // the way out
     builder.mesh(new THREE.PlaneGeometry(0.6, 0.22), createExitSign(), [-7.98, 2.3, z + 2.4]).rotation.y = Math.PI / 2;

@@ -3,261 +3,153 @@ import { CEILING, HALF } from '../building/garage/size';
 import { createCitySky } from '../../shared/city-sky';
 import { Location } from '../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
-import type { Builder, Vec3 } from '../../shared/builder';
-
-/** Her building, which the streets go round; z is measured from the middle of the garage. */
-const BLOCK = { west: -8.4, east: 18, half: 14 };
-const SIDEWALK = 2.5;
-const ROAD = 8;
-/** Where the houses across the street begin. */
-const ACROSS = { west: BLOCK.west - ROAD - 2 * SIDEWALK, east: BLOCK.east + ROAD + 2 * SIDEWALK, half: BLOCK.half + ROAD + 2 * SIDEWALK };
-const DEPTH = 4;
-const GATE_HALF = 1.9;
+import type { Builder } from '../../shared/builder';
+import { Facades } from './facades';
+import { furnish } from './furniture';
+import { BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
+import { closed, flat, lengthOf, outline, pointAlong, stretch, type Line } from './outline';
+import { STOP_LINE, Traffic } from './traffic';
 
 /** True out of doors at street level, given the middle of the garage along z. */
 export const isStreet = (at: THREE.Vector3, z: number) =>
   at.z < -60 && (at.x < -8.2 || at.x > 15 || Math.abs(at.z - z) > HALF + 0.3);
 
-type Face = 'west' | 'east' | 'north' | 'south';
+/** The curb of the outer pavement turns with the road, inside the houses. */
+const CURB = OUTER_CORNER - SIDEWALK;
 
-/** A spot on a facade: where it is and which way it looks. */
-interface Opening {
-  position: Vec3;
-  turn: number;
-}
+/** Her building and the block across, rounded where the road bends round them. */
+const ownOutline = () => outline(BLOCK.west, BLOCK.east, -BLOCK.half, BLOCK.half, [0, CORNER, CORNER, 0]);
+const secondOutline = () => outline(SECOND.west, SECOND.east, -BLOCK.half, BLOCK.half, [CORNER, 0, 0, CORNER]);
 
-/** The block round her building, at night. */
+/** Two blocks of streets at night: hers and the one across from the way out. */
 export class Street extends Location {
   private sky: THREE.Mesh;
-  private brick = createPhotoMaterial('brick', 1, 1, 0xb08878);
-  private darkBrick = createPhotoMaterial('brick', 1, 1, 0x70605c);
-  private windows: Opening[] = [];
-  private shops: Opening[] = [];
+  private traffic: Traffic;
+  /** Everything of the streets, left out of the drawing from elsewhere. */
+  private parts: THREE.Object3D[];
 
   constructor(builder: Builder, private z: number) {
     super(builder);
-    this.sky = new THREE.Mesh(new THREE.SphereGeometry(75, 48, 24), createCitySky(0.04, new THREE.Vector3(-1, 0.45, 0.6), 1, THREE.BackSide));
-    this.sky.position.set(5, 0, z);
+    const before = new Set(builder.scene.children);
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), createCitySky(0.04, new THREE.Vector3(-1, 0.45, 0.6), 1, THREE.BackSide));
     builder.scene.add(this.sky);
     this.buildGround();
-    this.buildOwnBuilding();
-    this.buildHousesAcross();
-    this.hangWindows();
-    this.buildLamps();
+    const facades = new Facades(builder, z);
+    this.buildOwnBuilding(facades);
+    this.row(facades, closed(secondOutline()), 7);
+    // gone round the other way, so that they look inwards
+    this.row(facades, closed(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER])).reverse(), DEPTH);
+    facades.finish();
+    furnish(builder, z);
+    this.traffic = new Traffic(builder, z);
+    this.parts = builder.scene.children.filter((object) => !before.has(object) && !(object instanceof THREE.PointLight));
     this.parkCars();
   }
 
-  override update(_dt: number, viewer: THREE.Vector3) {
-    this.sky.visible = viewer.z < -60;
+  override update(dt: number, viewer: THREE.Vector3) {
+    const isNear = viewer.z < -60;
+    if (this.parts[0].visible !== isNear) for (const part of this.parts) part.visible = isNear;
+    if (!isNear) return;
+    this.sky.position.set(viewer.x, 0, viewer.z);
+    this.traffic.update(Math.min(dt, 0.1), viewer);
   }
 
   private buildGround() {
     const { builder, z } = this;
-    const width = ACROSS.east - ACROSS.west;
-    const length = ACROSS.half * 2;
-    const middle = (ACROSS.east + ACROSS.west) / 2;
+    const west = OUTER.west - DEPTH;
+    const width = OUTER.east + DEPTH - west;
+    const length = (OUTER.half + DEPTH) * 2;
     // wet after the rain: a little gloss for the lamps to show in
     const asphalt = createPhotoMaterial('asphalt', width / 4, length / 4, 0x8a8c92);
     asphalt.roughness = 0.45;
     // just under the garage floor, so that the two never flicker
-    builder.box([width, 0.2, length], asphalt, [middle, -0.11, z]).castShadow = false;
-    builder.solid([width, 0.2, length], [middle, -0.11, z]);
+    builder.box([width, 0.2, length], asphalt, [west + width / 2, -0.11, z]).castShadow = false;
+    builder.solid([width, 0.2, length], [west + width / 2, -0.11, z]);
 
-    const pavement = (x0: number, x1: number, z0: number, z1: number) => {
-      const material = createPhotoMaterial('pavement', (x1 - x0) / 2, (z1 - z0) / 2, 0x9a9890);
-      builder.box([x1 - x0, 0.04, z1 - z0], material, [(x0 + x1) / 2, 0.005, z + (z0 + z1) / 2]).castShadow = false;
-    };
-    const { west, east, half } = BLOCK;
-    // round her building (the west one leaves the way out of the garage level with the road)
-    pavement(west - SIDEWALK, west, -half - SIDEWALK, -GATE_HALF);
-    pavement(west - SIDEWALK, west, GATE_HALF, half + SIDEWALK);
-    for (const side of [-1, 1]) pavement(west, east, ...((side < 0 ? [-half - SIDEWALK, -half] : [half, half + SIDEWALK]) as [number, number]));
-    pavement(east, east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK);
-    // across the street
-    pavement(ACROSS.west, ACROSS.west + SIDEWALK, -ACROSS.half, ACROSS.half);
-    pavement(ACROSS.east - SIDEWALK, ACROSS.east, -ACROSS.half, ACROSS.half);
-    pavement(ACROSS.west + SIDEWALK, ACROSS.east - SIDEWALK, -ACROSS.half, -ACROSS.half + SIDEWALK);
-    pavement(ACROSS.west + SIDEWALK, ACROSS.east - SIDEWALK, ACROSS.half - SIDEWALK, ACROSS.half);
+    const paving = createPhotoMaterial('pavement', 0.5, 0.5, 0x9a9890);
+    const pavement = (line: Line, ...holes: Line[]) => (builder.mesh(flat(line, ...holes), paving, [0, 0.025, z]).castShadow = false);
+    const { half } = BLOCK;
+    // round her block: the pavement leaves the way out of the garage level with the road
+    const own = outline(BLOCK.west - SIDEWALK, BLOCK.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [SIDEWALK, CORNER + SIDEWALK, CORNER + SIDEWALK, SIDEWALK]);
+    const gate = (x: number, side: number) => new THREE.Vector2(x, side * GATE_HALF);
+    const curb = BLOCK.west - SIDEWALK;
+    pavement([gate(curb, -1), ...own, gate(curb, 1), gate(BLOCK.west, 1), ...ownOutline().reverse(), gate(BLOCK.west, -1)]);
+    // round the block across
+    pavement(
+      outline(SECOND.west - SIDEWALK, SECOND.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [CORNER + SIDEWALK, SIDEWALK, SIDEWALK, CORNER + SIDEWALK]),
+      secondOutline(),
+    );
+    pavement(
+      outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER]),
+      outline(OUTER.west + SIDEWALK, OUTER.east - SIDEWALK, -OUTER.half + SIDEWALK, OUTER.half - SIDEWALK, [CURB, CURB, CURB, CURB]),
+    );
 
-    // broken yellow lines down the middle of each street, and a crossing by the gate
     const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
     const white = createMaterial({ color: 0xbfc0ba, roughness: 0.6 });
-    const off = SIDEWALK + ROAD / 2;
-    const dash = (x: number, at: number, along: 'x' | 'z') =>
-      (builder.box(along === 'x' ? [1.6, 0.006, 0.14] : [0.14, 0.006, 1.6], yellow, [x, -0.006, z + at]).castShadow = false);
-    for (let at = -half - off + 3; at <= half + off - 3; at += 3.2) for (const x of [west - off, east + off]) dash(x, at, 'z');
-    for (let x = west - off + 3; x <= east + off - 3; x += 3.2) for (const at of [-half - off, half + off]) dash(x, at, 'x');
-    for (let x = west - SIDEWALK - ROAD + 0.6; x < west - SIDEWALK; x += 1) builder.box([0.5, 0.006, 2.4], white, [x, -0.005, z + 6]).castShadow = false;
-  }
-
-  /** A brick box whose bricks keep their size whatever the size of the box. */
-  private house(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, material: THREE.Material) {
-    const size: Vec3 = [x1 - x0, y1 - y0, z1 - z0];
-    const geometry = new THREE.BoxGeometry(...size);
-    const uv = geometry.attributes.uv;
-    const faces = [[size[2], size[1]], [size[2], size[1]], [size[0], size[2]], [size[0], size[2]], [size[0], size[1]], [size[0], size[1]]];
-    for (let i = 0; i < uv.count; i++) {
-      const [u, v] = faces[Math.floor(i / 4)];
-      uv.setXY(i, (uv.getX(i) * u) / 2.4, (uv.getY(i) * v) / 2.4);
+    const mark = (w: number, d: number, x: number, at: number, material: THREE.Material) =>
+      (builder.box([w, 0.006, d], material, [x, -0.006, z + at]).castShadow = false);
+    // broken lines down the middle: round the whole ring, and along the road across
+    const [north, south] = ROADS_Z;
+    for (let at = north + 8; at <= south - 8; at += 3.2) mark(0.14, 1.6, ROADS_X[1], at, yellow);
+    const ring = closed(outline(ROADS_X[0], ROADS_X[2], north, south, [BEND, BEND, BEND, BEND]));
+    const around = lengthOf(ring);
+    for (let at = 1.6; at < around; at += 3.2) {
+      const { point, out } = pointAlong(ring, at);
+      if (Math.abs(point.x - ROADS_X[1]) < 8) continue;
+      const dash = builder.box([1.6, 0.006, 0.14], yellow, [point.x, -0.006, z + point.y]);
+      dash.rotation.y = Math.atan2(out.x, out.y);
+      dash.castShadow = false;
     }
-    const centre: Vec3 = [(x0 + x1) / 2, (y0 + y1) / 2, this.z + (z0 + z1) / 2];
-    const mesh = this.builder.mesh(geometry, material, centre);
-    mesh.castShadow = false;
-    mesh.userData.isStructure = true;
-    if (y0 < 2) this.builder.walls.add(this.builder.solid(size, centre).handle);
-    // a stone ledge along the top
-    this.builder.box([size[0] + 0.3, 0.3, size[2] + 0.3], this.builder.trim, [centre[0], y1, centre[2]]).castShadow = false;
-  }
-
-  /** Rows of windows on one face; at is the plane of the face, from-to its width. */
-  private openings(face: Face, at: number, from: number, to: number, top: number) {
-    const turn = { west: -Math.PI / 2, east: Math.PI / 2, north: Math.PI, south: 0 }[face];
-    const out = face === 'west' || face === 'north' ? -0.02 : 0.02;
-    const place = (along: number, y: number): Opening =>
-      face === 'west' || face === 'east' ? { position: [at + out, y, this.z + along], turn } : { position: [along, y, this.z + at + out], turn };
-    const count = Math.floor((to - from) / 2.6);
-    const step = (to - from) / count;
-    for (let i = 0; i < count; i++) {
-      const along = from + step * (i + 0.5);
-      // the way out of the garage stays clear
-      if (!(face === 'west' && at === BLOCK.west && Math.abs(along) < GATE_HALF + 1)) this.shops.push(place(along, 1.35));
-      for (let y = 4.4; y < top - 1; y += 2.9) this.windows.push(place(along, y));
-    }
-  }
-
-  private buildOwnBuilding() {
-    const { west, east, half } = BLOCK;
-    const top = 21;
-    this.house(west, east, CEILING + 0.1, top, -half, half, this.brick);
-    // the ground floor is hollow: the garage and the lift are inside
-    this.house(west, west + 0.2, 0, CEILING + 0.1, -half, -GATE_HALF, this.brick);
-    this.house(west, west + 0.2, 0, CEILING + 0.1, GATE_HALF, half, this.brick);
-    this.house(west + 0.2, east, 0, CEILING + 0.1, -half, -half + 0.2, this.brick);
-    this.house(west + 0.2, east, 0, CEILING + 0.1, half - 0.2, half, this.brick);
-    this.house(east - 0.2, east, 0, CEILING + 0.1, -half + 0.2, half - 0.2, this.brick);
-    this.openings('west', west, -half, half, top);
-    this.openings('east', east, -half, half, top);
-    this.openings('north', -half, west, east, top);
-    this.openings('south', half, west, east, top);
-  }
-
-  private buildHousesAcross() {
-    const { west, east, half } = ACROSS;
-    const row = (face: Face, from: number, to: number) => {
-      let start = from;
-      // houses side by side, none as tall as the next
-      for (let i = 0; start < to - 1; i++) {
-        const end = to - start < 12 ? to : start + 6 + Math.floor(this.builder.random() * 4);
-        const height = 6.5 + Math.floor(this.builder.random() * 3) * 2.2;
-        const material = i % 2 ? this.darkBrick : this.brick;
-        if (face === 'west') this.house(west - DEPTH, west, 0, height, start, end, material);
-        if (face === 'east') this.house(east, east + DEPTH, 0, height, start, end, material);
-        if (face === 'north') this.house(start, end, 0, height, -half - DEPTH, -half, material);
-        if (face === 'south') this.house(start, end, 0, height, half, half + DEPTH, material);
-        // these look back at her building
-        const looks = ({ west: 'east', east: 'west', north: 'south', south: 'north' } as const)[face];
-        this.openings(looks, { west, east, north: -half, south: half }[face], start, end, height);
-        start = end;
+    // at every arm of a crossing: stripes to walk over, and the line the cars stop at
+    for (const crossing of CROSSINGS) {
+      for (const [ax, az] of crossing.arms) {
+        for (let across = -ROAD / 2 + 0.55; across < ROAD / 2; across += 0.98) {
+          mark(ax ? 1.8 : 0.5, ax ? 0.5 : 1.8, crossing.x + ax * 5.1 + (ax ? 0 : across), crossing.z + az * 5.1 + (az ? 0 : across), white);
+        }
+        // only the lane arriving
+        mark(ax ? 0.3 : 3.8, ax ? 3.8 : 0.3, crossing.x + ax * STOP_LINE + az * LANE, crossing.z + az * STOP_LINE - ax * LANE, white);
       }
-    };
-    row('west', -half - DEPTH, half + DEPTH);
-    row('east', -half - DEPTH, half + DEPTH);
-    row('north', west, east);
-    row('south', west, east);
+    }
   }
 
-  /** All the windows are a few shapes repeated, so the whole block costs little to draw. */
-  private hangWindows() {
-    const { builder } = this;
-    const frame = createMaterial({ color: 0xb9b4a8, roughness: 0.7 });
-    const dark = createMaterial({ color: 0x0b0f16, roughness: 0.15, metalness: 0.6 });
-    const lit = createMaterial({ color: 0x2a1c0c, emissive: 0xffc070, emissiveIntensity: 0.75 });
-    const cool = createMaterial({ color: 0x101820, emissive: 0x9fc0ff, emissiveIntensity: 0.4 });
-    const shutter = createMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.5 });
-
-    const repeat = (geometry: THREE.BufferGeometry, material: THREE.Material, spots: Opening[]) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
-      const item = new THREE.Object3D();
-      spots.forEach(({ position, turn }, i) => {
-        item.position.set(...position);
-        item.rotation.y = turn;
-        item.updateMatrix();
-        mesh.setMatrixAt(i, item.matrix);
-      });
-      builder.scene.add(mesh);
-    };
-    const pane = (width: number, height: number, ahead: number) => new THREE.PlaneGeometry(width, height).translate(0, 0, ahead);
-
-    const panes: [Opening[], THREE.Material][] = [[[], dark], [[], lit], [[], cool]];
-    for (const spot of this.windows) {
-      const chance = builder.random();
-      panes[chance < 0.78 ? 0 : chance < 0.93 ? 1 : 2][0].push(spot);
-    }
-    repeat(new THREE.BoxGeometry(1.26, 1.72, 0.07), frame, this.windows);
-    for (const [spots, material] of panes) repeat(pane(1.1, 1.56, 0.04), material, spots);
-    // glazing bars
-    repeat(new THREE.BoxGeometry(0.05, 1.56, 0.02).translate(0, 0, 0.05), frame, this.windows);
-    repeat(new THREE.BoxGeometry(1.1, 0.06, 0.02).translate(0, 0, 0.05), frame, this.windows);
-    repeat(new THREE.BoxGeometry(1.4, 0.1, 0.2).translate(0, -0.9, 0.04), frame, this.windows);
-    // the shops are shut, but for one here and there
-    const open = this.shops.filter(() => builder.random() < 0.15);
-    repeat(new THREE.BoxGeometry(1.96, 2.3, 0.06), builder.trim, this.shops);
-    repeat(pane(1.7, 2.05, 0.035), shutter, this.shops.filter((spot) => !open.includes(spot)));
-    repeat(pane(1.7, 2.05, 0.035), createMaterial({ color: 0x1a120a, emissive: 0xffb060, emissiveIntensity: 0.3 }), open);
-    repeat(new THREE.BoxGeometry(0.06, 2.05, 0.02).translate(0, 0, 0.05), builder.trim, open);
-    repeat(new THREE.BoxGeometry(1.7, 0.07, 0.02).translate(0, 0.45, 0.05), builder.trim, open);
-    for (let y = -0.9; y < 1; y += 0.22) repeat(new THREE.BoxGeometry(1.7, 0.02, 0.02).translate(0, y, 0.045), builder.trim, this.shops.filter((spot) => !open.includes(spot)));
+  private buildOwnBuilding(facades: Facades) {
+    const { west } = BLOCK;
+    const top = 21;
+    const brick = facades.wall();
+    const round = closed(ownOutline());
+    facades.ribbon(round, CEILING + 0.1, top + 0.5, brick);
+    facades.roof(ownOutline(), top, facades.base);
+    // the ground floor is open in front of the garage, and hollow: the lift is inside too
+    const [first, ...rest] = ownOutline();
+    const ground = [new THREE.Vector2(west, -GATE_HALF), first, ...rest, new THREE.Vector2(west, GATE_HALF)];
+    facades.ribbon(ground, 0, CEILING + 0.1, brick);
+    facades.block(ground);
+    facades.ledge(round, top, 0.22, 0.4);
+    facades.ledge(ground, 3.05, 0.18, 0.22);
+    const isWayOut = (at: THREE.Vector2) => at.x < west + 1 && Math.abs(at.y) < GATE_HALF + 1;
+    facades.openings(round, top, 'windows', isWayOut);
+    facades.openings(ground, top, 'shops', isWayOut);
   }
 
-  private buildLamps() {
-    const { builder, z } = this;
-    const iron = createMaterial({ color: 0x23262a, metalness: 0.7, roughness: 0.45 });
-    const glow = createMaterial({ color: 0xfff0d8, emissive: 0xffc27a, emissiveIntensity: 2.4 });
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 128;
-    const draw = canvas.getContext('2d')!;
-    const fade = draw.createRadialGradient(64, 64, 4, 64, 64, 64);
-    fade.addColorStop(0, 'rgba(255,184,110,0.34)');
-    fade.addColorStop(1, 'rgba(255,184,110,0)');
-    draw.fillStyle = fade;
-    draw.fillRect(0, 0, 128, 128);
-    // the pool of light on the ground, for the lamps too far to have a real light
-    const pool = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-
-    /** toRoad: the direction of the arm. */
-    const lamp = (x: number, at: number, dx: number, dz: number) => {
-      builder.cylinder(0.06, 0.1, 5, iron, [x, 2.5, z + at]).castShadow = false;
-      builder.box([dx ? 1.1 : 0.08, 0.08, dz ? 1.1 : 0.08], iron, [x + dx * 0.55, 4.96, z + at + dz * 0.55]).castShadow = false;
-      const head: Vec3 = [x + dx * 1.1, 4.9, z + at + dz * 1.1];
-      builder.box([0.42, 0.14, 0.3], iron, head).castShadow = false;
-      builder.box([0.3, 0.05, 0.2], glow, [head[0], 4.81, head[2]]).castShadow = false;
-      builder.walls.add(builder.solid([0.24, 3, 0.24], [x, 1.5, z + at]).handle);
-      builder.lights.add(0xffc58a, 34, 15, [head[0], 4.6, head[2]]);
-      builder.mesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool, [head[0], 0.035, head[2]]).castShadow = false;
-    };
-    const { west, east, half } = BLOCK;
-    const curb = SIDEWALK - 0.4;
-    for (const at of [-11, 11]) {
-      lamp(west - curb, at, -1, 0);
-      lamp(east + curb, at, 1, 0);
-    }
-    for (const at of [-half + 3, half - 3]) {
-      lamp(ACROSS.west + curb, at * 1.8, 1, 0);
-      lamp(ACROSS.east - curb, at * 1.8, -1, 0);
-    }
-    for (const x of [-2, 12]) {
-      lamp(x, -half - curb, 0, -1);
-      lamp(x, half + curb, 0, 1);
+  /** Houses side by side along a line, much the same height, their fronts to the street. */
+  private row(facades: Facades, line: Line, depth: number) {
+    const { random } = this.builder;
+    const length = lengthOf(line);
+    for (let start = 0; start < length - 0.5; ) {
+      const end = length - start < 14 ? length : start + 7 + random() * 3;
+      facades.house(stretch(line, start, end), random() < 0.65 ? 9 : 11.2, depth);
+      start = end;
     }
   }
 
   private parkCars() {
     const { builder, z } = this;
     const park = (name: string, x: number, at: number, turn: number) =>
-      void builder.place(`vehicles/${name}.glb`, { x, z: z + at, turn, scale: 2.35, solid: true });
-    park('navy-blue-sedan-car', ACROSS.west + SIDEWALK + 1.1, -9, 0);
-    park('white-suv', ACROSS.east - SIDEWALK - 1.1, 6, Math.PI);
-    park('burgundy-hatchback-car', 4, -ACROSS.half + SIDEWALK + 1.1, Math.PI / 2);
-    park('black-sedan-car', 8, ACROSS.half - SIDEWALK - 1.1, -Math.PI / 2);
+      void builder.place(`vehicles/${name}.glb`, { x, z: z + at, turn, scale: 2.35, solid: true }).then((car) => this.parts.push(car));
+    // half on the pavement, clear of the lanes
+    park('navy-blue-sedan-car', OUTER.west + 1.2, 4, 0);
+    park('white-suv', OUTER.east - 1.2, -6, Math.PI);
+    park('burgundy-hatchback-car', 4, -OUTER.half + 1.2, Math.PI / 2);
+    park('black-sedan-car', -36, OUTER.half - 1.2, -Math.PI / 2);
   }
 }

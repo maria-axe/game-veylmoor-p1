@@ -1,0 +1,269 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+import { loadModel } from '../../shared/assets';
+import type { Builder } from '../../shared/builder';
+import { createMaterial } from '../../shared/materials';
+import { createShadowMaterial, VEHICLES } from '../building/garage/vehicles';
+import { BEND, CROSSINGS, LANE, ROADS_X, ROADS_Z } from './layout';
+import { splitWheels, type Wheels } from './wheels';
+
+type Axis = 'x' | 'z';
+type Colour = 'red' | 'yellow' | 'green';
+
+/** Seconds each way has green, then yellow. */
+const GREEN = 9;
+const YELLOW = 2;
+
+/** Metres a second the traffic goes, and picks up and loses each second. */
+const CRUISE = 7;
+const PULL = 3;
+const BRAKES = 9;
+/** Half the length of a car. */
+const HALF_LENGTH = 2.3;
+/** How far before the middle of a crossing the cars wait. */
+export const STOP_LINE = 6.4;
+
+/** The lights of every crossing change together. */
+class Signals {
+  private time = 0;
+  private lenses: Record<Axis, Record<Colour, THREE.MeshStandardMaterial>>;
+
+  constructor(builder: Builder, z: number) {
+    const lens = (color: number) => createMaterial({ color: 0x111111, emissive: color, emissiveIntensity: 0.05 });
+    const set = () => ({ red: lens(0xff2a1a), yellow: lens(0xffb000), green: lens(0x22ff77) });
+    this.lenses = { x: set(), z: set() };
+    const iron = createMaterial({ color: 0x1c1f22, metalness: 0.6, roughness: 0.5 });
+    const disc = new THREE.CircleGeometry(0.11, 20);
+    for (const crossing of CROSSINGS) {
+      for (const [ax, az] of crossing.arms) {
+        // on the right hand of whoever arrives along this arm, facing them
+        const [x, at] = [crossing.x + ax * 5.6 + az * 4.6, crossing.z + az * 5.6 - ax * 4.6];
+        builder.cylinder(0.07, 0.09, 3.6, iron, [x, 1.8, z + at]).castShadow = false;
+        builder.walls.add(builder.solid([0.2, 3, 0.2], [x, 1.5, z + at]).handle);
+        const head = builder.group([x, 3.9, z + at], Math.atan2(ax, az));
+        builder.box([0.34, 0.96, 0.26], iron, [0, 0, 0], head).castShadow = false;
+        const lenses = this.lenses[ax ? 'x' : 'z'];
+        (['red', 'yellow', 'green'] as const).forEach((colour, i) => {
+          builder.mesh(disc, lenses[colour], [0, 0.29 - i * 0.29, 0.135], head).castShadow = false;
+          builder.box([0.28, 0.04, 0.14], iron, [0, 0.43 - i * 0.29, 0.19], head).castShadow = false;
+        });
+      }
+    }
+  }
+
+  colour(axis: Axis): Colour {
+    const half = GREEN + YELLOW;
+    const at = (this.time + (axis === 'z' ? 0 : half)) % (half * 2);
+    return at < GREEN ? 'green' : at < half ? 'yellow' : 'red';
+  }
+
+  update(dt: number) {
+    this.time += dt;
+    for (const axis of ['x', 'z'] as const) {
+      const now = this.colour(axis);
+      for (const colour of ['red', 'yellow', 'green'] as const) this.lenses[axis][colour].emissiveIntensity = colour === now ? 2.2 : 0.05;
+    }
+  }
+}
+
+interface Route {
+  path: THREE.CurvePath<THREE.Vector3>;
+  length: number;
+  stops: { at: number; axis: Axis }[];
+}
+
+/** Round a rectangle through its corners in the order given, each turned on its own radius. */
+function createRoute(corners: [number, number][], radii: number[], z: number): Route {
+  const points = corners.map(([x, at]) => new THREE.Vector3(x, 0, z + at));
+  const path = new THREE.CurvePath<THREE.Vector3>();
+  const near = (from: THREE.Vector3, to: THREE.Vector3, radius: number) => from.clone().add(to.clone().sub(from).setLength(radius));
+  points.forEach((corner, i) => {
+    const before = points[(i + 3) % 4];
+    const after = points[(i + 1) % 4];
+    const [from, to] = [near(corner, before, radii[i]), near(corner, after, radii[i])];
+    // a quarter of a circle
+    path.add(new THREE.CubicBezierCurve3(from, from.clone().lerp(corner, 0.5523), to.clone().lerp(corner, 0.5523), to));
+    path.add(new THREE.LineCurve3(to, near(after, corner, radii[(i + 1) % 4])));
+  });
+  const length = path.getLength();
+  const stops: Route['stops'] = [];
+  const point = new THREE.Vector3();
+  const way = new THREE.Vector3();
+  let last = -10;
+  for (let s = 0; s < length; s += 0.2) {
+    path.getPointAt(s / length, point);
+    path.getTangentAt(s / length, way);
+    if (Math.max(Math.abs(way.x), Math.abs(way.z)) < 0.995) continue;
+    for (const crossing of CROSSINGS) {
+      const dx = crossing.x - point.x;
+      const dz = z + crossing.z - point.z;
+      const along = dx * way.x + dz * way.z;
+      const aside = Math.abs(dx * way.z - dz * way.x);
+      if (Math.abs(along - STOP_LINE) < 0.15 && aside < LANE + 0.6 && s - last > 3) {
+        stops.push({ at: s, axis: Math.abs(way.x) > 0.5 ? 'x' : 'z' });
+        last = s;
+      }
+    }
+  }
+  return { path, length, stops };
+}
+
+interface Car {
+  route: Route;
+  s: number;
+  speed: number;
+  body: THREE.Group;
+  collider: RAPIER.Collider;
+  rolling?: Wheels & { scale: number };
+  /** Seconds held up by another car of the traffic. */
+  waited: number;
+}
+
+/** The tyres of each car, in the units of its file. */
+const TYRES: Record<string, number> = {
+  'navy-blue-sedan-car': 0.15,
+  'white-suv': 0.19,
+  'burgundy-hatchback-car': 0.178,
+  'black-sedan-car': 0.152,
+};
+
+/** Cars going about their business: they keep right, stop at red and wait for what is ahead. */
+export class Traffic {
+  private signals: Signals;
+  private cars: Car[] = [];
+
+  constructor(private builder: Builder, z: number) {
+    this.signals = new Signals(builder, z);
+    const [west, middle, east] = ROADS_X;
+    const [north, south] = ROADS_Z;
+    // keeping right: round each block one way, round the outside the other
+    const ring = (x0: number, x1: number, radii: number[]) =>
+      createRoute([[x0 + LANE, north + LANE], [x1 - LANE, north + LANE], [x1 - LANE, south - LANE], [x0 + LANE, south - LANE]], radii, z);
+    const swing = BEND + LANE;
+    const outside = createRoute(
+      [[west - LANE, north - LANE], [west - LANE, south + LANE], [east + LANE, south + LANE], [east + LANE, north - LANE]],
+      [swing, swing, swing, swing],
+      z,
+    );
+    // tight at the crossings, wide round the far bends
+    const [turn, bend] = [4, BEND - LANE];
+    const names = ['navy-blue-sedan-car', 'white-suv', 'burgundy-hatchback-car', 'black-sedan-car'] as const;
+    let next = 0;
+    for (const [route, count] of [[ring(middle, east, [turn, bend, bend, turn]), 2], [ring(west, middle, [bend, turn, turn, bend]), 3], [outside, 4]] as const) {
+      for (let i = 0; i < count; i++) this.add(names[next++ % names.length], route, ((i + 0.37) / count) * route.length);
+    }
+  }
+
+  private add(name: keyof typeof VEHICLES, route: Route, s: number) {
+    const { builder } = this;
+    const { scale, width, length } = VEHICLES[name];
+    const body = builder.group([0, 0, 0]);
+    const patch = new THREE.PlaneGeometry(width * scale * 1.25, length * scale * 1.12).rotateX(-Math.PI / 2);
+    builder.mesh(patch, createShadowMaterial(), [0, 0.012, 0], body).castShadow = false;
+    const collider = builder.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.75, HALF_LENGTH));
+    const car: Car = { route, s, speed: CRUISE, body, collider, waited: 0 };
+    builder.loading.push(
+      loadModel(`vehicles/${name}.glb`).then((model) => {
+        model.scale.setScalar(scale);
+        const bounds = new THREE.Box3().setFromObject(model);
+        const centre = bounds.getCenter(new THREE.Vector3());
+        model.position.set(-centre.x, -bounds.min.y, -centre.z);
+        let shell: THREE.Mesh | undefined;
+        model.traverse((node) => {
+          node.castShadow = false;
+          if (node instanceof THREE.Mesh) shell = node;
+        });
+        this.fitLamps(body, model);
+        if (shell) car.rolling = { ...splitWheels(shell, TYRES[name]), scale };
+        body.add(model);
+      }),
+    );
+    this.cars.push(car);
+    this.move(car);
+  }
+
+  /** Head and tail lamps laid on the bodywork, wherever its nose and tail are. */
+  private fitLamps(body: THREE.Group, model: THREE.Object3D) {
+    const white = createMaterial({ color: 0xffffff, emissive: 0xfff1d0, emissiveIntensity: 1.6 });
+    const red = createMaterial({ color: 0x400000, emissive: 0xff1a10, emissiveIntensity: 1.6 });
+    model.updateMatrixWorld(true);
+    const ray = new THREE.Raycaster();
+    for (const [end, material, y] of [[1, white, 0.68], [-1, red, 0.85]] as const) {
+      for (const x of [-0.6, 0.6]) {
+        ray.set(new THREE.Vector3(x, y, end * 5), new THREE.Vector3(0, 0, -end));
+        const hit = ray.intersectObject(model, true)[0];
+        if (hit) this.builder.box([0.2, 0.07, 0.03], material, [x, y, hit.point.z], body).castShadow = false;
+      }
+    }
+  }
+
+  private move(car: Car) {
+    const { path, length } = car.route;
+    const at = path.getPointAt(car.s / length);
+    const way = path.getTangentAt(car.s / length);
+    car.body.position.copy(at);
+    car.body.rotation.y = Math.atan2(way.x, way.z);
+    car.collider.setTranslation({ x: at.x, y: 0.85, z: at.z });
+    car.collider.setRotation(car.body.quaternion);
+  }
+
+  /** How fast it may go so as to stop at the next light against it. */
+  private lightLimit(car: Car) {
+    const { length, stops } = car.route;
+    let limit = CRUISE;
+    for (const stop of stops) {
+      const gap = (stop.at - car.s - HALF_LENGTH + length) % length;
+      if (gap > 12) continue;
+      const colour = this.signals.colour(stop.axis);
+      // too close to a light that has just turned: carry on
+      if (colour === 'green' || (colour === 'yellow' && gap < 3)) continue;
+      limit = Math.min(limit, Math.sqrt(2 * 3 * Math.max(0, gap - 0.3)));
+    }
+    return limit;
+  }
+
+  /** What stands just ahead: her car, herself or another car. */
+  private ahead(car: Car) {
+    const reach = 1.5 + car.speed * 0.6;
+    const forward = new THREE.Vector3(0, 0, HALF_LENGTH + reach / 2 + 0.05).applyQuaternion(car.body.quaternion).add(car.body.position);
+    const shape = new RAPIER.Cuboid(1, 0.5, reach / 2);
+    const patient = car.waited > 7;
+    return this.builder.world.intersectionWithShape(
+      { x: forward.x, y: 1, z: forward.z },
+      car.body.quaternion,
+      shape,
+      undefined,
+      undefined,
+      car.collider,
+      undefined,
+      // two cars that have been waiting for each other too long: this one edges through
+      (other) => !patient || !this.cars.some((one) => one.collider.handle === other.handle),
+    );
+  }
+
+  update(dt: number, viewer: THREE.Vector3) {
+    this.signals.update(dt);
+    for (const car of this.cars) {
+      // past the fog they drive on unseen
+      car.body.visible = car.body.position.distanceTo(viewer) < 85;
+      const blocked = this.ahead(car);
+      const isTraffic = blocked !== null && this.cars.some((one) => one.collider.handle === blocked.handle);
+      car.waited = isTraffic ? car.waited + dt : car.waited > 7 && car.waited < 9 ? car.waited + dt : 0;
+      const wanted = blocked ? 0 : this.lightLimit(car);
+      car.speed = wanted > car.speed ? Math.min(wanted, car.speed + PULL * dt) : Math.max(wanted, car.speed - BRAKES * dt);
+      if (car.speed === 0) continue;
+      const heading = car.body.rotation.y;
+      car.s = (car.s + car.speed * dt) % car.route.length;
+      const { rolling } = car;
+      this.move(car);
+      if (!rolling) continue;
+      const turned = Math.atan2(Math.sin(car.body.rotation.y - heading), Math.cos(car.body.rotation.y - heading));
+      // the front wheels point the way the bend asks, given the length between the axles
+      const lock = Math.atan((2.8 * turned) / (car.speed * dt));
+      rolling.wheels.forEach((wheel, i) => {
+        wheel.pivot.rotation.x += (car.speed * dt) / (rolling.radius * rolling.scale);
+        if (i > 1) wheel.pivot.rotation.y = THREE.MathUtils.damp(wheel.pivot.rotation.y, lock, 10, dt);
+      });
+    }
+  }
+}

@@ -200,7 +200,7 @@ export class Carol {
     if (car) {
       // through her eyes the head itself is not drawn, or her hair would fill the view
       this.head?.scale.setScalar(this.isFirstPerson ? 0.001 : 1);
-      if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body, car.highest, this.frame);
+      if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body, car.confine, this.frame);
       const ahead = new THREE.Vector3(Math.sin(this.seat!.turn), 0, Math.cos(this.seat!.turn));
       const eye = this.head.getWorldPosition(new THREE.Vector3()).addScaledVector(ahead, 0.09);
       eye.y += 0.01;

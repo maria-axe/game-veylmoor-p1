@@ -22,8 +22,8 @@ export interface Seat {
     center: THREE.Vector3;
     body: number;
     grips: Grips;
-    /** How high the camera outside may be at a spot. */
-    highest(at: THREE.Vector3): number;
+    /** Keeps the camera outside in the room the car is in; returns how high it may be there. */
+    confine(wanted: THREE.Vector3): number;
     /** Where she is once out of it. */
     exit: THREE.Vector3;
     /** Moves the car for one frame; returns how much it turned. */
