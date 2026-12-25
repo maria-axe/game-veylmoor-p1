@@ -69,6 +69,15 @@ function inside(name: string, intensity: number) {
 }
 
 /** Buildings and everything on their walls; the repeated parts are drawn together at the end. */
+/** One flat or solid piece of an opening, sized, placed and tilted against it. */
+interface Part {
+  isFlat: boolean;
+  size: [number, number, number];
+  at: [number, number, number];
+  tiltX: number;
+  tiltZ: number;
+}
+
 export class Facades {
   private walls = [
     createPhotoMaterial('brick', 1, 1, 0xb89080),
@@ -249,20 +258,32 @@ export class Facades {
     const { random, trim } = builder;
     const { frame, dark, iron, lit, shutter, names, rooms, cloth } = (this.kit ??= this.materials());
 
-    const repeat = (geometry: THREE.BufferGeometry, material: THREE.Material, spots: Opening[]) => {
-      if (!spots.length) return;
-      const mesh = new THREE.InstancedMesh(geometry, material, spots.length);
-      const item = new THREE.Object3D();
-      spots.forEach(({ position, turn }, i) => {
-        item.position.set(...position);
-        item.rotation.y = turn;
-        item.updateMatrix();
-        mesh.setMatrixAt(i, item.matrix);
-      });
-      builder.scene.add(mesh);
+    // every part is a unit box or square, stretched into place: all that shares a material is
+    // one drawing, whatever its shape
+    const boxes = new Map<THREE.Material, THREE.Matrix4[]>();
+    const panes = new Map<THREE.Material, THREE.Matrix4[]>();
+    const item = new THREE.Object3D();
+    const add = (into: Map<THREE.Material, THREE.Matrix4[]>, material: THREE.Material, matrix: THREE.Matrix4) => {
+      const list = into.get(material);
+      if (list) list.push(matrix);
+      else into.set(material, [matrix]);
     };
-    const pane = (width: number, height: number, ahead: number) => new THREE.PlaneGeometry(width, height).translate(0, 0, ahead);
-    const bar = (w: number, h: number, d: number, x: number, y: number, z: number) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const repeat = (part: Part, material: THREE.Material, spots: Opening[]) => {
+      item.position.set(...part.at);
+      item.rotation.set(part.tiltX, 0, part.tiltZ);
+      item.scale.set(...part.size);
+      item.updateMatrix();
+      const local = item.matrix.clone();
+      for (const { position, turn } of spots) {
+        item.position.set(...position);
+        item.rotation.set(0, turn, 0);
+        item.scale.set(1, 1, 1);
+        item.updateMatrix();
+        add(part.isFlat ? panes : boxes, material, item.matrix.clone().multiply(local));
+      }
+    };
+    const pane = (width: number, height: number, ahead: number, up = 0): Part => ({ isFlat: true, size: [width, height, 1], at: [0, up, ahead], tiltX: 0, tiltZ: 0 });
+    const bar = (w: number, h: number, d: number, x: number, y: number, z: number, tiltX = 0, tiltZ = 0): Part => ({ isFlat: false, size: [w, h, d], at: [x, y, z], tiltX, tiltZ });
 
     STYLES.forEach(({ width, height, upright, cross }, style) => {
       const spots = this.windows[style];
@@ -291,31 +312,19 @@ export class Facades {
     // names over the open ones, and an awning over every other
     names.forEach((material, i) => {
       const these = open.filter((_, j) => j % SHOPS.length === i);
-      repeat(pane(2.3, 0.43, 0.1).translate(0, 1.42, 0), material, these);
+      repeat(pane(2.3, 0.43, 0.1, 1.42), material, these);
       repeat(pane(1.7, 2.05, 0.035), rooms[i], these);
     });
     cloth.forEach((material, i) =>
-      repeat(new THREE.BoxGeometry(2.1, 0.05, 0.85).rotateX(0.38).translate(0, 1.08, 0.42), material, open.filter((_, j) => j % 6 === i * 2)),
+      repeat(bar(2.1, 0.05, 0.85, 0, 1.08, 0.42, 0.38), material, open.filter((_, j) => j % 6 === i * 2)),
     );
-    const ledges = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.base, this.ledges.length);
-    const item = new THREE.Object3D();
-    this.ledges.forEach(({ position, turn, size }, i) => {
+    for (const { position, turn, size } of [...this.ledges, ...this.piers]) {
       item.position.set(...position);
-      item.rotation.y = turn;
+      item.rotation.set(0, turn, 0);
       item.scale.set(...size);
       item.updateMatrix();
-      ledges.setMatrixAt(i, item.matrix);
-    });
-    builder.scene.add(ledges);
-    const piers = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), this.base, this.piers.length);
-    this.piers.forEach(({ position, turn, size }, i) => {
-      item.position.set(...position);
-      item.rotation.y = turn;
-      item.scale.set(...size);
-      item.updateMatrix();
-      piers.setMatrixAt(i, item.matrix);
-    });
-    builder.scene.add(piers);
+      add(boxes, this.base, item.matrix.clone());
+    }
     // air conditioners hanging under some of the windows
     const cooled = this.windows[0].filter(() => random() < 0.14);
     repeat(bar(0.72, 0.42, 0.34, 0, -0.6, 0.2), frame, cooled);
@@ -324,7 +333,14 @@ export class Facades {
     repeat(bar(1.9, 0.07, 0.85, 0, 0, 0.45), iron, this.escapes);
     repeat(bar(1.9, 0.05, 0.04, 0, 0.9, 0.86), iron, this.escapes);
     for (const x of [-0.93, -0.47, 0, 0.47, 0.93]) repeat(bar(0.035, 0.9, 0.035, x, 0.45, 0.86), iron, this.escapes);
-    for (const x of [0.45, 0.8]) repeat(new THREE.BoxGeometry(0.04, 3.1, 0.04).rotateZ(0.38).translate(x - 0.6, -1.45, 0.7), iron, this.escapes);
+    for (const x of [0.45, 0.8]) repeat(bar(0.04, 3.1, 0.04, x - 0.6, -1.45, 0.7, 0, 0.38), iron, this.escapes);
+    for (const [shape, batches] of [[new THREE.BoxGeometry(1, 1, 1), boxes], [new THREE.PlaneGeometry(1, 1), panes]] as const) {
+      for (const [material, matrices] of batches) {
+        const mesh = new THREE.InstancedMesh(shape, material, matrices.length);
+        matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+        builder.scene.add(mesh);
+      }
+    }
     this.windows = STYLES.map(() => []);
     [this.shops, this.balconies, this.escapes, this.ledges, this.piers] = [[], [], [], [], []];
   }

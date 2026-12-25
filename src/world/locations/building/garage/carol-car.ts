@@ -54,6 +54,10 @@ export class CarolCar {
   private wheelRest = new THREE.Quaternion();
   private tyres: { node: THREE.Object3D; rest: THREE.Quaternion; steers: boolean }[] = [];
   private isOpen = false;
+  /** Seconds until the door shuts, and until she gets up; 0 when neither is coming. */
+  private shutting = 0;
+  private standing = 0;
+  private isLeaving = false;
   private isRunning = false;
   /** Asks the street whether there is water under a spot; set once the street is built. */
   isWet: (at: THREE.Vector3) => boolean = () => false;
@@ -100,24 +104,33 @@ export class CarolCar {
       body: this.collider.handle,
       grips: this.grips,
       exit: this.exit,
+      isShut: () => !this.isOpen,
       confine: (wanted: THREE.Vector3) => this.confineCamera(wanted),
       drive: (dt: number, controls: Controls) => this.drive(dt, controls),
     };
-    this.seat = { position: new THREE.Vector3(), turn: 0, pose: 'drive', car, isLocked: () => !this.isOpen };
+    this.seat = { position: new THREE.Vector3(), turn: 0, pose: 'drive', car, isLocked: () => true, isLeaving: () => this.isLeaving };
 
-    const door: Interactable = {
+    // in and out on one key; the door opens and shuts by itself
+    const way: Interactable = {
       position: this.handle,
-      points: () => [this.isOpen ? this.edge : this.handle],
+      isVehicle: true,
       prompt: () => {
         if (this.speed !== 0) return null;
-        if (this.isOpen) return 'Fechar a porta';
-        return this.isBlocked() ? 'Sem espaço para abrir a porta' : 'Abrir a porta';
+        return this.isBlocked() ? 'Sem espaço para abrir a porta' : 'Entrar no carro';
       },
-      use: () => this.useDoor(),
+      seat: this.seat,
+      use: () => this.board(),
     };
-    const driver: Interactable = { position: this.doorway, seat: this.seat, prompt: () => (this.isOpen ? 'Entrar no carro' : null), use: () => {} };
-    this.seat.door = door;
-    this.interactables = [door, driver];
+    this.seat.door = {
+      position: this.handle,
+      isVehicle: true,
+      prompt: () => {
+        if (this.speed !== 0 || this.isOpen) return null;
+        return this.isBlocked() ? 'Sem espaço para sair' : 'Sair do carro';
+      },
+      use: () => this.leave(),
+    };
+    this.interactables = [way];
     this.cabinLight = builder.lights.add(0xffe2bc, 1.6, 2.4, [x, 1.75, z - 0.3]);
     this.cabinLight.isOn = false;
     builder.scene.add(this.beam, this.beam.target);
@@ -161,7 +174,6 @@ export class CarolCar {
     const at = this.place.z - this.garageZ;
     return {
       isInCar: viewer.distanceTo(this.seat.position) < 0.8,
-      isDoorShut: !this.isOpen,
       fuelMissing: this.fuelMissing,
       isFilling: this.fuelling === null,
       isCarAtStation: this.place.x > from && this.place.x < to && at < -AVENUE.road + 4 && at > -back,
@@ -178,6 +190,7 @@ export class CarolCar {
 
   update(dt: number, viewer: THREE.Vector3) {
     if (!this.hinge) return;
+    this.swingDoor(dt);
     this.tank.update(dt);
     this.hinge.rotation.y = THREE.MathUtils.damp(this.hinge.rotation.y, this.isOpen ? OPEN : 0, 7, dt);
     // the lamp inside lights up with the door, and stays while she is in there
@@ -241,13 +254,37 @@ export class CarolCar {
     this.follow();
   }
 
-  private useDoor() {
-    if (this.speed !== 0 || (!this.isOpen && this.isBlocked())) return;
-    this.isOpen = !this.isOpen;
-    playCarDoor(this.isOpen);
-    if (this.isOpen || this.hasExplained) return;
+  private setDoor(isOpen: boolean) {
+    if (this.isOpen === isOpen) return;
+    this.isOpen = isOpen;
+    playCarDoor(isOpen);
+  }
+
+  private board() {
+    if (this.speed !== 0 || this.isBlocked()) return;
+    this.isLeaving = false;
+    this.setDoor(true);
+    // long enough to get in
+    this.shutting = 1;
+  }
+
+  private leave() {
+    if (this.speed !== 0 || this.isOpen || this.isBlocked()) return;
+    this.setDoor(true);
+    this.standing = 0.35;
+  }
+
+  /** The door's own timing: she gets up once it is open, and it shuts behind her. */
+  private swingDoor(dt: number) {
+    if (this.standing > 0 && (this.standing -= dt) <= 0) {
+      this.isLeaving = true;
+      this.shutting = 1.1;
+    }
+    if (this.shutting <= 0 || (this.shutting -= dt) > 0) return;
+    this.setDoor(false);
+    if (this.isLeaving || this.hasExplained) return;
     this.hasExplained = true;
-    const keys = matchMedia('(pointer: coarse)').matches ? 'Arraste para dirigir · botão Frear' : 'W/S: acelerar e ré · A/D: virar · Espaço: frear';
+    const keys = matchMedia('(pointer: coarse)').matches ? 'Arraste para dirigir · botão Frear' : 'W/S: acelerar e ré · A/D: virar · Espaço: frear · F: sair';
     showSubtitle(keys, 6);
   }
 

@@ -32,5 +32,16 @@
   "payNight": { "speaker": "Carol", "audio": "audio/pay_night.wav", "en": "Here's your money. Good night.", "pt": "Aqui está o dinheiro. Boa noite.", "seconds": 2.1 },
   "manGoOn": { "speaker": "Attendant", "audio": "audio/man_go_on.wav", "en": "Go on. You'd better not be late... Carol.", "pt": "Atendente: Vai. É melhor não se atrasar... Carol.", "seconds": 3.3 },
   "manNight": { "speaker": "Attendant", "audio": "audio/man_night.wav", "en": "Good night... Carol. Drive safe.", "pt": "Atendente: Boa noite... Carol. Dirija com cuidado.", "seconds": 3.1 },
-  "weird": { "speaker": "Carol", "audio": "audio/weird.wav", "en": "That was... so strange. I never told him my name.", "pt": "Que coisa estranha... Eu nunca disse o meu nome pra ele.", "seconds": 4.1 }
+  "weird": { "speaker": "Carol", "audio": "audio/weird.wav", "en": "That was... so strange. I never told him my name.", "pt": "Que coisa estranha... Eu nunca disse o meu nome pra ele.", "seconds": 4.1 },
+  "canPay": { "speaker": "Carol", "audio": "audio/can_pay.wav", "en": "Hi. Can I pay for the gas here?", "pt": "Oi. Posso pagar a gasolina aqui?", "seconds": 2.7 },
+  "townSure": { "speaker": "Attendant", "audio": "audio/town_sure.wav", "en": "Sure thing, hon. You got a long night ahead of you?", "pt": "Atendente: Claro, querida. Vai ter uma noite longa pela frente?", "seconds": 3.3 },
+  "toTheWoods": { "speaker": "Carol", "audio": "audio/to_the_woods.wav", "en": "I'm driving out to a cabin, in the woods.", "pt": "Vou dirigindo até uma cabana, na floresta.", "seconds": 3.0 },
+  "visiting": { "speaker": "Carol", "audio": "audio/visiting.wav", "en": "Just visiting someone.", "pt": "Só vou visitar uma pessoa.", "seconds": 1.9 },
+  "ratherNot": { "speaker": "Carol", "audio": "audio/rather_not.wav", "en": "I'd rather not say.", "pt": "Prefiro não dizer.", "seconds": 1.9 },
+  "townWoods": { "speaker": "Attendant", "audio": "audio/town_woods.wav", "en": "The woods? At this hour? Well... take that old road slow. The fog gets thick.", "pt": "Atendente: A floresta? A essa hora? Bom... vá devagar naquela estrada velha. A neblina fica fechada.", "seconds": 5.6 },
+  "townSpecial": { "speaker": "Attendant", "audio": "audio/town_special.wav", "en": "Must be somebody special, to get you out this late.", "pt": "Atendente: Deve ser alguém especial, pra te tirar de casa tão tarde.", "seconds": 3.7 },
+  "townFair": { "speaker": "Attendant", "audio": "audio/town_fair.wav", "en": "Fair enough. None of my business.", "pt": "Atendente: Tá certo. Não é da minha conta.", "seconds": 2.8 },
+  "whatsAhead": { "speaker": "Carol", "audio": "audio/whats_ahead.wav", "en": "Is there anything on the way?", "pt": "Tem alguma coisa no caminho?", "seconds": 1.9 },
+  "thanksNight": { "speaker": "Carol", "audio": "audio/thanks_night.wav", "en": "Thank you. Have a good night.", "pt": "Obrigada. Boa noite.", "seconds": 2.2 },
+  "townLastStop": { "speaker": "Attendant", "audio": "audio/town_last_stop.wav", "en": "Only one station, the Last Stop. If I were you... I wouldn't stay long.", "pt": "Atendente: Só um posto, o Last Stop. Se eu fosse você... não demorava lá.", "seconds": 5.8 }
 }

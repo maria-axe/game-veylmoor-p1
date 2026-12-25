@@ -75,3 +75,22 @@ Its own small building (`src/world/locations/forest/old-station.ts`): a shack of
 round-topped pumps, meat hooks, skulls, a chainsaw on the wall, an empty rocking chair still rocking. The mood is
 1970s rural horror; the place, its name and the man are our own. Talking to him pays for the petrol, and only
 then do the pumps out there give it. She arrives with a little over half a tank.
+
+## The talk at the town station (added 2026-12-25)
+
+Replies are picked with the mouse or a tap, at both stations. In town the talk happens the first time she pays
+for petrol, before the card goes through; the woman is kind and mentions the Last Stop.
+
+| File | Who | English | Subtitle |
+|---|---|---|---|
+| can_pay.wav | Carol | Hi. Can I pay for the gas here? | Oi. Posso pagar a gasolina aqui? |
+| town_sure.wav | Attendant | Sure thing, hon. You got a long night ahead of you? | Claro, querida. Vai ter uma noite longa pela frente? |
+| to_the_woods.wav | Carol | I'm driving out to a cabin, in the woods. | Vou dirigindo até uma cabana, na floresta. |
+| visiting.wav | Carol | Just visiting someone. | Só vou visitar uma pessoa. |
+| rather_not.wav | Carol | I'd rather not say. | Prefiro não dizer. |
+| town_woods.wav | Attendant | The woods? At this hour? Well... take that old road slow. The fog gets thick. | A floresta? A essa hora? Bom... vá devagar naquela estrada velha. A neblina fica fechada. |
+| town_special.wav | Attendant | Must be somebody special, to get you out this late. | Deve ser alguém especial, pra te tirar de casa tão tarde. |
+| town_fair.wav | Attendant | Fair enough. None of my business. | Tá certo. Não é da minha conta. |
+| whats_ahead.wav | Carol | Is there anything on the way? | Tem alguma coisa no caminho? |
+| thanks_night.wav | Carol | Thank you. Have a good night. | Obrigada. Boa noite. |
+| town_last_stop.wav | Attendant | Only one station, the Last Stop. If I were you... I wouldn't stay long. | Só um posto, o Last Stop. Se eu fosse você... não demorava lá. |

@@ -139,7 +139,8 @@ export class Carol {
     }
     if (this.seat) {
       const jumps = input.takeJump();
-      if (this.seat.isLocked?.() || (!jumps && Math.hypot(move.x, move.y) < 0.3)) return this.rest(this.seat, dt, input);
+      const stays = this.seat.isLocked?.() || (!jumps && Math.hypot(move.x, move.y) < 0.3);
+      if (!this.seat.isLeaving?.() && stays) return this.rest(this.seat, dt, input);
       this.stand();
     }
     const isRunning = input.running();
@@ -174,7 +175,7 @@ export class Carol {
     const before = seat.position.clone();
     const move = input.move();
     // with the door open the pedals do nothing
-    const isShut = seat.isLocked?.() ?? false;
+    const isShut = car.isShut();
     const turned = car.drive(dt, isShut ? { throttle: move.y, steer: move.x, brake: input.braking() } : { throttle: 0, steer: 0, brake: true });
     this.model.position.add(before.subVectors(seat.position, before));
     this.model.rotation.y += turned;

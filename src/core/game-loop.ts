@@ -21,9 +21,12 @@ interface GameParts {
   input: Input;
   camera: THREE.PerspectiveCamera;
   interactButton: HTMLButtonElement;
-  showPrompt(text: string | null): void;
+  showPrompt(text: string | null, key: string): void;
   showViewHint(text: string | null, isTouch: boolean): void;
 }
+
+/** How near the handle she must be for F to take the car. */
+const CAR_REACH = 1.8;
 
 /** Returns the function that advances and draws one frame of the game. */
 export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scene, { world, level, carol, input, camera, interactButton, showPrompt, showViewHint }: GameParts) {
@@ -50,9 +53,18 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     // the camera of the last frame is what the player is looking at
     camera.getWorldDirection(view).setY(0).normalize();
     // seated, the other seats are out of the question, but what is at hand is not
-    const items = carol.isSitting ? level.interactables.filter((item) => !item.seat) : level.interactables;
-    target = carol.door ?? pickTarget(items, carol.position, view, target, sees);
-    if (input.takeInteract()) {
+    const items = level.interactables.filter((item) => !item.isVehicle && !(carol.isSitting && item.seat));
+    target = pickTarget(items, carol.position, view, target, sees);
+    // the car has its own key: in her seat it is the way out, on foot the way in
+    const car = carol.door ?? (carol.isSitting ? undefined : level.interactables.find((item) => item.isVehicle && item.prompt() !== null && carol.position.distanceTo(item.position) < CAR_REACH));
+    let isPressed = input.takeInteract();
+    // on touch there is one button: it takes the car when there is nothing else at hand
+    if (car && (input.takeVehicle() || (isPressed && !target && !(carol.isSitting && !carol.door)))) {
+      if (car.seat) carol.sit(car.seat);
+      car.use();
+      isPressed = false;
+    } else input.takeVehicle();
+    if (isPressed) {
       if (target?.seat) carol.sit(target.seat);
       else if (target) {
         if (!carol.isSitting) carol.faceTowards(target.position);
@@ -60,10 +72,11 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
       } else if (carol.isSitting) carol.stand();
     }
     // read after using it, so the text changes at once
-    // in the car only its door is at hand, and not while it moves
-    const seated = carol.door ? carol.door.prompt() : ((target?.seat ? null : target?.prompt()) ?? 'Levantar');
-    const action = carol.isSitting ? seated : (target?.prompt() ?? null);
-    showPrompt(action);
+    const aimed = (target?.seat ? null : target?.prompt()) ?? null;
+    const boarding = car?.prompt() ?? null;
+    const sitting = carol.isSitting && !carol.door ? 'Levantar' : null;
+    const action = aimed ?? boarding ?? sitting ?? target?.prompt() ?? null;
+    showPrompt(action, !aimed && boarding ? 'F' : 'E');
     showViewHint(carol.viewHint, touch);
     // on touch, also a button to press
     interactButton.hidden = !action || !touch;

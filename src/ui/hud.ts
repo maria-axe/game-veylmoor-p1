@@ -19,10 +19,12 @@ export function showViewHint(text: string | null, isTouch: boolean) {
 
 const prompt = document.querySelector<HTMLDivElement>('#prompt')!;
 const promptText = prompt.querySelector('span')!;
+const promptKey = prompt.querySelector('kbd')!;
 
 /** The quiet line that says what E (or the hand button) would do; null hides it. */
-export function showPrompt(text: string | null) {
+export function showPrompt(text: string | null, key = 'E') {
   prompt.hidden = text === null;
+  if (promptKey.textContent !== key) promptKey.textContent = key;
   if (text !== null && promptText.textContent !== text) promptText.textContent = text;
 }
 

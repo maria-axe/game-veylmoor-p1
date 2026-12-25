@@ -30,11 +30,31 @@ const STATION: Answer[][] = [
   ],
 ];
 
-/** Starts the talk; over is called when the last word has been said. */
-export function talkAtStation(over: () => void) {
+/** The talk in town, where she first pays: a kind woman, and the first word about the road. */
+const TOWN: Answer[][] = [
+  [
+    { says: 'askPump', then: ['townSure'] },
+    { says: 'canPay', then: ['townSure'] },
+  ],
+  [
+    { says: 'toTheWoods', then: ['townWoods'] },
+    { says: 'visiting', then: ['townSpecial'] },
+    { says: 'ratherNot', then: ['townFair'] },
+  ],
+  [
+    { says: 'whatsAhead', then: ['townLastStop', 'clerkPaid'] },
+    { says: 'thanksNight', then: ['clerkPaid'] },
+  ],
+];
+
+export const talkAtStation = (over: () => void) => talk(STATION, over);
+export const talkInTown = (over: () => void) => talk(TOWN, over);
+
+/** Starts a talk; over is called when the last word has been said. */
+function talk(rounds: Answer[][], over: () => void) {
   hold.isTalking = true;
   const turn = (i: number) => {
-    const answers = STATION[i];
+    const answers = rounds[i];
     if (!answers) {
       hold.isTalking = false;
       return over();

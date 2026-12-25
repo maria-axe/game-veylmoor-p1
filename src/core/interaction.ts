@@ -22,6 +22,8 @@ export interface Seat {
     center: THREE.Vector3;
     body: number;
     grips: Grips;
+    /** True with the door shut behind her: only then do the pedals work. */
+    isShut(): boolean;
     /** Keeps the camera outside in the room the car is in; returns how high it may be there. */
     confine(wanted: THREE.Vector3): number;
     /** Where she is once out of it. */
@@ -29,15 +31,19 @@ export interface Seat {
     /** Moves the car for one frame; returns how much it turned. */
     drive(dt: number, controls: Controls): number;
   };
-  /** What E does while she is there, wherever the camera looks. */
+  /** The way out of it, on the F key, wherever the camera looks. */
   door?: Interactable;
-  /** True while something keeps her from getting up. */
+  /** True while something keeps her from getting up by walking off. */
   isLocked?(): boolean;
+  /** True once the way out is open and she is to get up. */
+  isLeaving?(): boolean;
 }
 
 /** Anything Carol can act on with the E key (or the hand button on touch). */
 export interface Interactable {
   readonly position: THREE.Vector3;
+  /** Set on the car: it answers to F and not to E, from any side of the door and unaimed. */
+  readonly isVehicle?: boolean;
   /** Set on places to sit: acting on them sits her down. */
   readonly seat?: Seat;
   /** Spots to look at, for things wider than one spot; position is used when absent. */

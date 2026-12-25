@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { say } from '../../../audio/voice';
+import { hold } from '../../../core/hold';
+import { talkInTown } from '../../../story/conversation';
 import type { Interactable } from '../../../core/interaction';
 import { CarolAnimation } from '../../../player/carol-animation';
 import { dressCarol } from '../../../player/carol-outfit';
@@ -241,6 +243,7 @@ export function buildShop(builder: Builder, z: number, site: Site): Station {
 
   const basket: { price: number }[] = [];
   let isPaid = false;
+  let hasTalked = false;
   let car: Customer | undefined;
 
   const actions = (customer: Customer): Interactable[] => {
@@ -261,16 +264,26 @@ export function buildShop(builder: Builder, z: number, site: Site): Station {
     });
     const petrol = () => (!isPaid && customer.fuelling === 'wanted' ? customer.fuelMissing * FULL_TANK : 0);
     const total = () => petrol() + basket.reduce((sum, one) => sum + one.price, 0);
+    const pay = () => {
+      const paid = total();
+      const isForPetrol = petrol() > 0;
+      basket.length = 0;
+      write('APPROVED', money(paid));
+      if (isForPetrol) isPaid = true;
+      else showSubtitle(`Pago no cartão: ${money(paid)}`, 4);
+    };
     const till: Interactable = {
       position: new THREE.Vector3(tillX - 0.6, 1.2, z + tillAt),
-      prompt: () => (total() > 0 ? `Pagar ${money(total())}` : null),
+      prompt: () => (!hold.isTalking && total() > 0 ? `Pagar ${money(total())}` : null),
       use: () => {
-        const paid = total();
+        // the first time she pays for petrol, the two of them talk before the card goes through
+        if (petrol() > 0 && !hasTalked) {
+          hasTalked = true;
+          return talkInTown(pay);
+        }
         const isForPetrol = petrol() > 0;
-        basket.length = 0;
-        write('APPROVED', money(paid));
-        if (!isForPetrol) return showSubtitle(`Pago no cartão: ${money(paid)}`, 4);
-        isPaid = true;
+        pay();
+        if (!isForPetrol) return;
         say('askPump');
         say('clerkPaid');
       },

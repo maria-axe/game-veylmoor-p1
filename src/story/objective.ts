@@ -5,7 +5,6 @@ export interface Progress {
   /** True down in the garage and out in the streets. */
   isDownstairs: boolean;
   isInCar: boolean;
-  isDoorShut: boolean;
   /** How much of the tank is empty, from 0 to 1. */
   fuelMissing: number;
   isFilling: boolean;
@@ -20,8 +19,8 @@ export interface Progress {
 /** The next thing to do, for whoever missed what Carol said. */
 export function objective(progress: Progress) {
   const { isInCar, fuelMissing, isCarAtPump } = progress;
+  if (hold.isTalking) return 'Escolha o que responder';
   if (progress.isOnForestRoad) {
-    if (hold.isTalking) return 'Escolha o que responder';
     if (progress.isFilling) return 'Espere o tanque encher';
     // paid for at the counter and not yet in the tank
     if (progress.hasTalked && progress.isFuelPaid) {
@@ -42,5 +41,5 @@ export function objective(progress: Progress) {
   if (progress.isCarAtStation) return isInCar ? 'Desça e vá pagar na loja do posto' : 'Pague no caixa da Veyl Mart';
   if (!progress.isDownstairs) return 'Vá de elevador até a garagem e pegue o carro';
   if (!isInCar) return 'Entre no carro';
-  return progress.isDoorShut ? 'Vá até o posto de gasolina na avenida' : 'Feche a porta do carro';
+  return 'Vá até o posto de gasolina na avenida';
 }

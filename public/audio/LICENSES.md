@@ -17,3 +17,5 @@ Resemble AI; carries an inaudible watermark), with the Piper Kristin voice as re
 
 `evening_pay`, `evening_open`, `man_thirty`, `man_open`, `man_alone`, `cabin`, `not_business`, `not_alone`, `man_cabin`, `man_business`, `man_waiting`, `man_called`, `how_know`, `nobody_called`, `man_look`, `man_hands`, `man_advice`, `whats_out`, `pay_night`, `man_go_on`, `man_night`, `weird`: synthetic voices made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
 reference, the man with Piper Norman (LibriVox data, public domain).
+`can_pay`, `town_sure`, `to_the_woods`, `visiting`, `rather_not`, `town_woods`, `town_special`, `town_fair`, `whats_ahead`, `thanks_night`, `town_last_stop`: synthetic voices made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
+reference, the woman attendant with Piper LJSpeech (public domain).

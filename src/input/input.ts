@@ -8,6 +8,7 @@ export class Input {
   private lookY = 0;
   private interactPressed = false;
   private jumpPressed = false;
+  private vehiclePressed = false;
   private viewPressed = false;
   private brakeHeld = false;
   private moveTouch: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
@@ -25,6 +26,7 @@ export class Input {
       if (e.code === 'KeyE' && !e.repeat) this.interactPressed = true;
       if (e.code === 'Space' && !e.repeat) this.jumpPressed = true;
       if (e.code === 'KeyC' && !e.repeat) this.viewPressed = true;
+      if (e.code === 'KeyF' && !e.repeat) this.vehiclePressed = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
@@ -111,6 +113,13 @@ export class Input {
     const look = { x: this.lookX * settings.sensitivity, y: this.lookY * settings.sensitivity };
     this.lookX = this.lookY = 0;
     return look;
+  }
+
+  /** F: into the car and out of it. */
+  takeVehicle() {
+    const pressed = this.vehiclePressed;
+    this.vehiclePressed = false;
+    return pressed && !hold.isTalking;
   }
 
   takeInteract() {

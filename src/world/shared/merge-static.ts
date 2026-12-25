@@ -49,7 +49,7 @@ export function mergeStatic(root: THREE.Group) {
 }
 
 /** Side of the squares of ground within which things are joined, so the far ones can still be left out. */
-const CELL = 30;
+const CELL = 64;
 
 /**
  * The same for the loose still pieces of an open place, added straight to the scene: those
