@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Input } from '../input/input';
 import type { Seat } from '../core/interaction';
+import { dressCarol } from './carol-outfit';
 import { CarolAnimation } from './carol-animation';
 import { FollowCamera } from './follow-camera';
 
@@ -36,6 +37,7 @@ export class Carol {
   /** How the player last chose to be in the car. */
   private isFirstPerson = true;
   private head?: THREE.Object3D;
+  private hair?: THREE.Object3D;
   /** Seconds since the player last moved the view. */
   private unlooked = 0;
   /** How far the drawn body still is from the capsule after getting up. */
@@ -56,6 +58,8 @@ export class Carol {
       node.castShadow = node.receiveShadow = true;
       node.frustumCulled = false;
     });
+    // while she still stands as the file was made
+    this.hair = dressCarol(body);
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);
     this.head = body.getObjectByName('Head');
     body.rotation.y = Math.PI; // the file faces +z; the game walks towards -z
@@ -200,6 +204,7 @@ export class Carol {
     if (car) {
       // through her eyes the head itself is not drawn, or her hair would fill the view
       this.head?.scale.setScalar(this.isFirstPerson ? 0.001 : 1);
+      if (this.hair) this.hair.visible = !this.isFirstPerson;
       if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body, car.confine, this.frame);
       const ahead = new THREE.Vector3(Math.sin(this.seat!.turn), 0, Math.cos(this.seat!.turn));
       const eye = this.head.getWorldPosition(new THREE.Vector3()).addScaledVector(ahead, 0.09);

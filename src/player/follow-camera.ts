@@ -31,7 +31,7 @@ export class FollowCamera {
 
   look(dx: number, dy: number) {
     this.yaw -= dx * 0.0025;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0025, -0.6, 0.22);
+    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * 0.0025, -1.05, 0.22);
   }
 
   /** Turns the view part of the way to a heading and a tilt. */

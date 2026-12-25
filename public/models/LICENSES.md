@@ -27,3 +27,6 @@ sandstone_blocks_08, brick_wall_10, brick_wall_09, brick_wall_02, red_bricks_04)
 
 `public/textures/interiors/`: flat views cut from Poly Haven panoramas (comfy_cafe, wooden_lounge,
 machine_shop_01, reading_room, photo_studio_loft_hall, lythwood_room, hotel_room), CC0.
+
+`textures/denim_diff.jpg`, `textures/denim_nor.jpg`: "Denim Fabric" from Poly Haven
+(https://polyhaven.com/a/denim_fabric), CC0.
