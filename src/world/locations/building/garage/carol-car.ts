@@ -1,12 +1,18 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { hearOwnCar, playCarDoor, playIgnition } from '../../../../audio/street-sounds';
+import { say } from '../../../../audio/voice';
 import type { Controls, Interactable, Seat } from '../../../../core/interaction';
 import type { Grip } from '../../../../player/carol-hands';
 import { showSubtitle } from '../../../../ui/hud';
 import type { Builder } from '../../../shared/builder';
+import { AVENUE } from '../../outside/layout';
+import { Tank } from './fuel';
 import { CEILING, HALF } from './size';
 import { createShadowMaterial } from './vehicles';
+
+/** Under this much she means to fill up before going anywhere. */
+const WANTS_GAS = 0.5;
 
 /** How far the driver's door swings, as the model says. */
 const OPEN = THREE.MathUtils.degToRad(-62);
@@ -14,6 +20,8 @@ const OPEN = THREE.MathUtils.degToRad(-62);
 const FASTEST = 14;
 const FASTEST_INSIDE = 6;
 const FASTEST_BACK = 4;
+/** All she gets out of an empty tank, so that she is never left stranded. */
+const FASTEST_DRY = 2.5;
 const PULL = 4.5;
 const BRAKES = 11;
 const ROLLING = 1.1;
@@ -50,6 +58,10 @@ export class CarolCar {
   /** Asks the street whether there is water under a spot; set once the street is built. */
   isWet: (at: THREE.Vector3) => boolean = () => false;
   private cabinLight;
+  private tank = new Tank();
+  /** Seconds until she says she needs petrol; 0 when she is not about to. */
+  private reminder = 0;
+  private hasSeenStation = false;
   /** One lamp for both headlights. Always in the scene, dark while she is away: adding it later would stall. */
   private beam = new THREE.SpotLight(0xfff0d4, 0, 32, 0.62, 0.55, 1.1);
   private collider: RAPIER.Collider;
@@ -110,8 +122,24 @@ export class CarolCar {
     builder.place('vehicles/carol-4x4.glb', { x, z }).then((model) => this.arrive(model));
   }
 
+  /** Whether she has stopped close enough to this pump for the hose to reach. */
+  reaches(pump: THREE.Vector3) {
+    return this.speed === 0 && Math.hypot(this.place.x - pump.x, this.place.z - pump.z) < 6;
+  }
+
+  /** What the pump beside her offers; null while it is at work. */
+  get fuelling(): 'wanted' | 'full' | null {
+    if (this.tank.isFilling) return null;
+    return this.tank.level > 0.97 ? 'full' : 'wanted';
+  }
+
+  refuel() {
+    this.tank.fill();
+  }
+
   update(dt: number, viewer: THREE.Vector3) {
     if (!this.hinge) return;
+    this.tank.update(dt);
     this.hinge.rotation.y = THREE.MathUtils.damp(this.hinge.rotation.y, this.isOpen ? OPEN : 0, 7, dt);
     // the lamp inside lights up with the door, and stays while she is in there
     const isIn = viewer.distanceTo(this.seat.position) < 0.8;
@@ -120,9 +148,28 @@ export class CarolCar {
     this.beam.intensity = isIn && !this.isOpen ? 55 : 0;
     // and so does the engine
     const isRunning = isIn && !this.isOpen;
-    if (isRunning && !this.isRunning) playIgnition();
+    const isStarting = isRunning && !this.isRunning;
+    if (isStarting) playIgnition();
     this.isRunning = isRunning;
+    // every time she sets off from home short of petrol, after the keys have been explained
+    if (isStarting && this.isInGarage() && this.tank.level < WANTS_GAS) this.reminder = 6.5;
+    this.guide(dt, isRunning);
+    // nobody pumps with the engine going
+    if (isRunning) this.tank.isFilling = false;
     hearOwnCar(isRunning, this.speed, this.isWet(this.place));
+  }
+
+  /** What she says to show the way. */
+  private guide(dt: number, isRunning: boolean) {
+    if (!isRunning) return void (this.reminder = 0);
+    if (this.reminder > 0 && (this.reminder -= dt) <= 0) say('needGas');
+    if (this.tank.level >= WANTS_GAS) return void (this.hasSeenStation = false);
+    const { from, to } = AVENUE.station;
+    const isAtStation = Math.abs(this.place.x - (from + to) / 2) < (to - from) / 2 && this.place.z - this.garageZ < -AVENUE.road + 4 && this.place.z - this.garageZ > -AVENUE.station.back;
+    if (isAtStation && !this.hasSeenStation) {
+      this.hasSeenStation = true;
+      say('station');
+    }
   }
 
   private arrive(model: THREE.Object3D) {
@@ -140,6 +187,11 @@ export class CarolCar {
     }
     const patch = new THREE.PlaneGeometry(2.5, 5.4).rotateX(-Math.PI / 2);
     this.builder.mesh(patch, createShadowMaterial(), [0, 0.009 - model.position.y, 0], model).castShadow = false;
+    // the fuel screen sits over the dials, turned to the driver's eyes
+    const { panel } = this.tank;
+    panel.position.set(0.36, 1.275, 0.48);
+    panel.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(new THREE.Vector3(0.427, 1.586, -0.154), panel.position, UP));
+    model.add(panel);
     // chrome and black paint show nothing without something to mirror
     model.traverse((node) => {
       const material = (node as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -223,7 +275,8 @@ export class CarolCar {
     if (brake || throttle * this.speed < 0) slow(BRAKES);
     else if (Math.abs(throttle) > 0.1) {
       const inside = this.isInGarage();
-      this.speed = THREE.MathUtils.clamp(this.speed + throttle * PULL * dt, -FASTEST_BACK, inside ? FASTEST_INSIDE : FASTEST);
+      const fastest = this.tank.isEmpty ? FASTEST_DRY : inside ? FASTEST_INSIDE : FASTEST;
+      this.speed = THREE.MathUtils.clamp(this.speed + throttle * PULL * dt, -Math.min(FASTEST_BACK, fastest), fastest);
     }
     else slow(ROLLING);
     this.steering += THREE.MathUtils.clamp(steer - this.steering, -2.2 * dt, 2.2 * dt);
@@ -250,6 +303,7 @@ export class CarolCar {
         this.place.copy(move.place);
         this.heading = move.heading;
         this.rolled += (this.speed * dt) / TYRE;
+        this.tank.burn(Math.abs(this.speed) * dt);
       }
     }
     this.follow();

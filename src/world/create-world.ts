@@ -1,3 +1,4 @@
+import { pumpActions } from './locations/outside/gas-station';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Reflector } from 'three/addons/objects/Reflector.js';
@@ -81,6 +82,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const far = [rooftop, garage, street];
   locations.push(...far);
   interactables.push(...far.flatMap((location) => location.interactables));
+  interactables.push(...pumpActions(streetZ, garage.carolCar));
 
   /** Waits for every model, including the ones placed on top of others. */
   const loadModels = async () => {
@@ -140,13 +142,13 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       const fog = scene.fog as THREE.Fog;
       const inStreet = isStreet(viewer, streetZ);
       leaveOutBuilding(viewer.z < -60);
-      fog.near = inStreet ? 25 : elevator.isOutdoors ? 12 : 6;
-      fog.far = inStreet ? 95 : elevator.isOutdoors ? 40 : 18;
+      fog.near = inStreet ? 35 : elevator.isOutdoors ? 12 : 6;
+      fog.far = inStreet ? 140 : elevator.isOutdoors ? 40 : 18;
       // walking up to the garage door, the street beyond it comes out of the dark
       if (!inStreet && viewer.z < -60) {
         const near = THREE.MathUtils.smoothstep(-viewer.x, -4, 7);
-        fog.near = THREE.MathUtils.lerp(12, 25, near);
-        fog.far = THREE.MathUtils.lerp(36, 95, near);
+        fog.near = THREE.MathUtils.lerp(12, 35, near);
+        fog.far = THREE.MathUtils.lerp(36, 140, near);
       }
       return elevator.takeShift();
     },

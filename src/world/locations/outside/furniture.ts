@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
-import { BLOCK, CROSSINGS, OUTER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
+import { AVENUE, BLOCK, CROSSINGS, OUTER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { board, paint } from './paint';
 
 const NAMES_X = ['HARBOR ST', 'VEYL ST', 'MILL ST'];
@@ -43,9 +43,12 @@ function buildLamps(builder: Builder, z: number) {
     lamp(middle, -half - curb, 0, -1);
     lamp(middle, half + curb, 0, 1);
   }
-  for (const at of [-9, 9]) {
-    lamp(OUTER.west + curb, at, 1, 0);
-    lamp(OUTER.east - curb, at, -1, 0);
+  // none on the west side: the avenue opens there
+  for (const at of [-9, 9]) lamp(OUTER.east - curb, at, -1, 0);
+  // down both sides of the avenue, and over its far end
+  for (let x = OUTER.west - 12; x > AVENUE.end + 6; x -= 24) {
+    if (x < AVENUE.station.from || x > AVENUE.station.to) lamp(x, -AVENUE.road - 0.6, 0, 1);
+    lamp(x - 12, AVENUE.road + 0.6, 0, -1);
   }
   for (const x of [-42, -26, -4, 12]) {
     lamp(x, -OUTER.half + curb, 0, 1);
@@ -119,7 +122,6 @@ function buildSmallThings(builder: Builder, z: number) {
   hydrant(-35, OUTER.half - 2);
   for (const [x, at] of [[BLOCK.west - 0.45, 5.6], [SECOND.east + 0.45, -6], [SECOND.west - 0.45, 3], [BLOCK.east + 0.45, -4], [0, -BLOCK.half - 0.45]]) bin(x, at);
   bench(SECOND.east + 0.6, 2, Math.PI / 2);
-  bench(OUTER.west + 0.6, -3, Math.PI / 2);
   bench(-28, BLOCK.half + 0.6, 0);
 }
 

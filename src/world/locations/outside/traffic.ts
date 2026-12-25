@@ -4,7 +4,7 @@ import { loadModel } from '../../shared/assets';
 import type { Builder } from '../../shared/builder';
 import { createMaterial } from '../../shared/materials';
 import { createShadowMaterial, VEHICLES } from '../building/garage/vehicles';
-import { BEND, CROSSINGS, LANE, ROAD, ROADS_X, ROADS_Z } from './layout';
+import { AVENUE, AVENUE_LANES, OUTER, BEND, CROSSINGS, LANE, ROAD, ROADS_X, ROADS_Z } from './layout';
 import { playHorn } from '../../../audio/street-sounds';
 import { paint } from './paint';
 import { shine } from './paintwork';
@@ -182,9 +182,17 @@ export class Traffic {
     );
     // tight at the crossings, wide round the far bends
     const [turn, bend] = [5.5, BEND - LANE];
+    // down the avenue and back, turning round at either end; the inner loop nests in the outer
+    const avenue = AVENUE_LANES.map((lane, i) => {
+      const inside = AVENUE_LANES[AVENUE_LANES.length - 1] - lane;
+      const [far, near] = [AVENUE.end + 8 + inside, OUTER.west - 4 - inside];
+      // a hair short of the whole width, so that a straight is left between the two quarters
+      const radius = lane - 0.05;
+      return createRoute([[near, -lane], [far, -lane], [far, lane], [near, lane]], [radius, radius, radius, radius], z);
+    });
     const names = ['navy-blue-sedan-car', 'white-suv', 'burgundy-hatchback-car', 'black-sedan-car'] as const;
     let next = 0;
-    for (const [route, count] of [[ring(middle, east, [turn, bend, bend, turn]), 2], [ring(west, middle, [bend, turn, turn, bend]), 3], [outside, 4]] as const) {
+    for (const [route, count] of [[ring(middle, east, [turn, bend, bend, turn]), 2], [ring(west, middle, [bend, turn, turn, bend]), 3], [outside, 4], ...avenue.map((route) => [route, 5] as const)] as const) {
       for (let i = 0; i < count; i++) this.add(names[next++ % names.length], route, ((i + 0.37) / count) * route.length);
     }
   }
@@ -306,7 +314,7 @@ export class Traffic {
     this.signals.update(dt);
     for (const car of this.cars) {
       // past the fog they drive on unseen
-      car.body.visible = car.body.position.distanceTo(viewer) < 85;
+      car.body.visible = car.body.position.distanceTo(viewer) < 135;
       const blocked = this.ahead(car) !== null;
       const other = this.carAhead(car);
       car.waited = other ? car.waited + dt : 0;

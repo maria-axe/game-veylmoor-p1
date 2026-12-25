@@ -21,6 +21,22 @@ export const ROADS_Z = [-BLOCK.half - STREET / 2, BLOCK.half + STREET / 2];
 /** From the middle of a road to the middle of each lane. */
 export const LANE = 3.5;
 
+/**
+ * The avenue that leaves the western street westwards, at the middle of the garage along z:
+ * half its width with and without the pavements, half the median, and where it ends.
+ */
+export const AVENUE = {
+  half: 24,
+  road: 18,
+  median: 2,
+  end: OUTER.west - 420,
+  crossings: [OUTER.west - 95, OUTER.west - 205, OUTER.west - 315],
+  /** The gap in the north side where the gas station stands, and how far back it goes. */
+  station: { from: OUTER.west - 172, to: OUTER.west - 128, back: 44 },
+};
+/** From its middle to the middle of each of the four lanes of one way; past them, cars stand. */
+export const AVENUE_LANES = [3.75, 7.25, 10.75, 14.25];
+
 export const DEPTH = 5;
 export const GATE_HALF = 1.9;
 

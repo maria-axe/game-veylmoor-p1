@@ -225,15 +225,29 @@ export class Facades {
     }
   }
 
-  /** All the windows are a few shapes repeated, so the streets cost little to draw. */
+  private kit?: ReturnType<Facades['materials']>;
+
+  private materials() {
+    return {
+      frame: createMaterial({ color: 0xa8a296, roughness: 0.7 }),
+      dark: createMaterial({ color: 0x0b0f16, roughness: 0.12, metalness: 0.7 }),
+      iron: createMaterial({ color: 0x1b1d20, roughness: 0.5, metalness: 0.7 }),
+      lit: Array.from({ length: ROOMS }, (_, i) => inside(`room_${i}`, 0.62)),
+      shutter: createMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.5 }),
+      names: SHOPS.map(([name, ground, ink]) => new THREE.MeshBasicMaterial({ map: board(name, 512, 96, ground, ink), color: 0xbdbdbd })),
+      rooms: SHOPS.map((_, i) => inside(`shop_${i}`, 0.62)),
+      cloth: [0x5a1a1a, 0x1c3a2a, 0x1c2a4a].map((color) => createMaterial({ color, roughness: 0.9 })),
+    };
+  }
+
+  /**
+   * All the windows are a few shapes repeated, so the streets cost little to draw. Draws what
+   * was gathered since the last time, so that a long street can be left out piece by piece.
+   */
   finish() {
     const { builder } = this;
     const { random, trim } = builder;
-    const frame = createMaterial({ color: 0xa8a296, roughness: 0.7 });
-    const dark = createMaterial({ color: 0x0b0f16, roughness: 0.12, metalness: 0.7 });
-    const iron = createMaterial({ color: 0x1b1d20, roughness: 0.5, metalness: 0.7 });
-    const lit = Array.from({ length: ROOMS }, (_, i) => inside(`room_${i}`, 0.62));
-    const shutter = createMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.5 });
+    const { frame, dark, iron, lit, shutter, names, rooms, cloth } = (this.kit ??= this.materials());
 
     const repeat = (geometry: THREE.BufferGeometry, material: THREE.Material, spots: Opening[]) => {
       if (!spots.length) return;
@@ -275,13 +289,11 @@ export class Facades {
     repeat(bar(0.06, 2.05, 0.03, 0.3, 0, 0.05), trim, open);
     repeat(bar(1.7, 0.07, 0.03, 0, -0.45, 0.05), trim, open);
     // names over the open ones, and an awning over every other
-    SHOPS.forEach(([name, ground, ink], i) => {
-      const material = new THREE.MeshBasicMaterial({ map: board(name, 512, 96, ground, ink), color: 0xbdbdbd });
+    names.forEach((material, i) => {
       const these = open.filter((_, j) => j % SHOPS.length === i);
       repeat(pane(2.3, 0.43, 0.1).translate(0, 1.42, 0), material, these);
-      repeat(pane(1.7, 2.05, 0.035), inside(`shop_${i}`, 0.62), these);
+      repeat(pane(1.7, 2.05, 0.035), rooms[i], these);
     });
-    const cloth = [0x5a1a1a, 0x1c3a2a, 0x1c2a4a].map((color) => createMaterial({ color, roughness: 0.9 }));
     cloth.forEach((material, i) =>
       repeat(new THREE.BoxGeometry(2.1, 0.05, 0.85).rotateX(0.38).translate(0, 1.08, 0.42), material, open.filter((_, j) => j % 6 === i * 2)),
     );
@@ -313,5 +325,7 @@ export class Facades {
     repeat(bar(1.9, 0.05, 0.04, 0, 0.9, 0.86), iron, this.escapes);
     for (const x of [-0.93, -0.47, 0, 0.47, 0.93]) repeat(bar(0.035, 0.9, 0.035, x, 0.45, 0.86), iron, this.escapes);
     for (const x of [0.45, 0.8]) repeat(new THREE.BoxGeometry(0.04, 3.1, 0.04).rotateZ(0.38).translate(x - 0.6, -1.45, 0.7), iron, this.escapes);
+    this.windows = STYLES.map(() => []);
+    [this.shops, this.balconies, this.escapes, this.ledges, this.piers] = [[], [], [], [], []];
   }
 }

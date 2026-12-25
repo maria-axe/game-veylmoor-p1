@@ -1,4 +1,9 @@
 {
   "call": { "speaker": "Voice", "audio": "audio/call.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
-  "someone": { "speaker": "Carol", "audio": "audio/someone_there.wav", "en": "Hello?... Is someone there?", "pt": "Tem alguém aí?", "seconds": 2.4 }
+  "someone": { "speaker": "Carol", "audio": "audio/someone_there.wav", "en": "Hello?... Is someone there?", "pt": "Tem alguém aí?", "seconds": 2.4 },
+  "needGas": { "speaker": "Carol", "audio": "audio/need_gas.wav", "en": "I'm running low on gas. I should fill up before I leave town. There's a station on the avenue.", "pt": "Estou com pouco combustível. Preciso abastecer antes de sair da cidade. Tem um posto na avenida.", "seconds": 7.2 },
+  "station": { "speaker": "Carol", "audio": "audio/station.wav", "en": "There it is. I'll pull up next to a pump, and get out.", "pt": "Ali está. Vou parar ao lado de uma bomba e descer.", "seconds": 4.4 },
+  "tankFull": { "speaker": "Carol", "audio": "audio/tank_full.wav", "en": "All set. Now... let's get on the road.", "pt": "Pronto. Agora... vamos pegar a estrada.", "seconds": 3.6 },
+  "lowGas": { "speaker": "Carol", "audio": "audio/low_gas.wav", "en": "I'm almost out of gas. I need that station.", "pt": "Estou quase sem combustível. Preciso daquele posto.", "seconds": 3.6 },
+  "outOfGas": { "speaker": "Carol", "audio": "audio/out_of_gas.wav", "en": "No, no... I'm out of gas.", "pt": "Não, não... acabou o combustível.", "seconds": 3.0 }
 }

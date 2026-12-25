@@ -10,8 +10,9 @@ import { furnish } from './furniture';
 import { shine } from './paintwork';
 import { curb, isPuddle, puddles } from './ground';
 import { hearStreet } from '../../../audio/street-sounds';
-import { BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
-import { closed, flat, lengthOf, outline, pointAlong, stretch, type Line } from './outline';
+import { AVENUE, BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
+import { buildAvenue } from './avenue';
+import { closed, flat, lengthOf, openWest, outline, pointAlong, stretch, type Line } from './outline';
 import { STOP_LINE, Traffic } from './traffic';
 
 /** True out of doors at street level, given the middle of the garage along z. */
@@ -29,6 +30,8 @@ const secondOutline = () => outline(SECOND.west, SECOND.east, -BLOCK.half, BLOCK
 export class Street extends Location {
   private sky: THREE.Mesh;
   private traffic: Traffic;
+  /** The pieces of the avenue, each with where it is along it: the far ones are not drawn. */
+  private stretches: { object: THREE.Object3D; x: number }[] = [];
   /** Everything of the streets, left out of the drawing from elsewhere. */
   readonly parts: THREE.Object3D[];
 
@@ -42,10 +45,13 @@ export class Street extends Location {
     this.buildOwnBuilding(facades);
     this.row(facades, closed(secondOutline()), 7);
     // gone round the other way, so that they look inwards
-    this.row(facades, closed(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER])).reverse(), DEPTH);
+    this.row(facades, openWest(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER]), OUTER.west, AVENUE.half).reverse(), DEPTH);
+    buildAvenue(builder, z, facades);
     facades.finish();
     furnish(builder, z);
     skyline(builder, z);
+    // before the cars, which move about
+    for (const object of builder.scene.children) if (!before.has(object)) this.leaveWhenFar(object);
     this.traffic = new Traffic(builder, z, (at) => this.isWet(at));
     this.parts = builder.scene.children.filter((object) => !before.has(object) && !(object instanceof THREE.PointLight));
     this.parkCars();
@@ -57,7 +63,15 @@ export class Street extends Location {
     if (this.parts[0].visible !== isNear) for (const part of this.parts) part.visible = isNear;
     if (!isNear) return;
     this.sky.position.set(viewer.x, 0, viewer.z);
+    // past the fog
+    for (const { object, x } of this.stretches) object.visible = Math.abs(x - viewer.x) < 190;
     this.traffic.update(Math.min(dt, 0.1), viewer);
+  }
+
+  private leaveWhenFar(object: THREE.Object3D) {
+    const box = new THREE.Box3().setFromObject(object);
+    if (box.isEmpty() || box.max.x > OUTER.west || box.max.x - box.min.x > 90) return;
+    this.stretches.push({ object, x: (box.min.x + box.max.x) / 2 });
   }
 
   /** True where there is water on the road under this spot. The garage floor is dry. */
@@ -99,15 +113,19 @@ export class Street extends Location {
       outline(SECOND.west - SIDEWALK, SECOND.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [CORNER + SIDEWALK, SIDEWALK, SIDEWALK, CORNER + SIDEWALK]),
       secondOutline(),
     );
-    pavement(
-      outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER]),
+    // the outer pavement and its curb leave the avenue open
+    const outer = openWest(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER]), OUTER.west, AVENUE.road);
+    const inner = openWest(
       outline(OUTER.west + SIDEWALK, OUTER.east - SIDEWALK, -OUTER.half + SIDEWALK, OUTER.half - SIDEWALK, [CURB, CURB, CURB, CURB]),
+      OUTER.west + SIDEWALK,
+      AVENUE.road,
     );
+    pavement([...outer, ...inner.slice().reverse()]);
 
     // the raised edges of the pavements
     curb(builder, z, [gate(edge, -1), ...own, gate(edge, 1)]);
     curb(builder, z, closed(outline(SECOND.west - SIDEWALK, SECOND.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [CORNER + SIDEWALK, SIDEWALK, SIDEWALK, CORNER + SIDEWALK])));
-    curb(builder, z, closed(outline(OUTER.west + SIDEWALK, OUTER.east - SIDEWALK, -OUTER.half + SIDEWALK, OUTER.half - SIDEWALK, [CURB, CURB, CURB, CURB])));
+    curb(builder, z, inner);
 
     const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
     const white = createMaterial({ color: 0xbfc0ba, roughness: 0.6 });
@@ -177,9 +195,18 @@ export class Street extends Location {
       void builder.place(`vehicles/${name}.glb`, { x, z: z + at, turn, scale: 2.35, solid: true }).then((car) => {
         shine(car);
         this.parts.push(car);
+        this.leaveWhenFar(car);
       });
     // half on the pavement, clear of the lanes
-    park('navy-blue-sedan-car', OUTER.west + SIDEWALK, 4, 0);
+    park('navy-blue-sedan-car', OUTER.west - 24, AVENUE.road - 1.2, Math.PI / 2);
+    // left for the night down both sides of the avenue
+    const left = ['white-suv', 'burgundy-hatchback-car', 'black-sedan-car', 'navy-blue-sedan-car'];
+    for (let x = OUTER.west - 42, i = 0; x > AVENUE.end + 20; x -= 27, i++) {
+      const side = i % 2 ? 1 : -1;
+      // not across the way into the gas station
+      if (side < 0 && x > AVENUE.station.from - 3 && x < AVENUE.station.to + 3) continue;
+      park(left[i % left.length], x, side * (AVENUE.road - 1.2), (side * Math.PI) / 2);
+    }
     park('white-suv', OUTER.east - SIDEWALK, -6, Math.PI);
     park('burgundy-hatchback-car', 4, -OUTER.half + SIDEWALK, Math.PI / 2);
     park('black-sedan-car', -36, OUTER.half - SIDEWALK, -Math.PI / 2);

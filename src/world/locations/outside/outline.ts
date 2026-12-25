@@ -74,3 +74,23 @@ export function flat(line: Line, ...holes: Line[]) {
   shape.holes.push(...holes.map((hole) => new THREE.Path(up(hole))));
   return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
 }
+
+/**
+ * A closed outline cut open where its western side runs from -gap to gap: it then starts
+ * just north of the opening and ends just south of it.
+ */
+export function openWest(line: Line, west: number, gap: number): Line {
+  // the west side may already be bending away where the opening begins
+  const xAt = (z: number) => {
+    for (let i = 0; i < line.length; i++) {
+      const [a, b] = [line[i], line[(i + 1) % line.length]];
+      if (a.x < west + 10 && (a.y - z) * (b.y - z) <= 0 && a.y !== b.y) return a.x + ((b.x - a.x) * (z - a.y)) / (b.y - a.y);
+    }
+    return west;
+  };
+  const kept = line.filter((point) => point.x > west + 10 || Math.abs(point.y) > gap);
+  // gone round from the north edge of the opening to its south edge
+  const first = kept.findIndex((point, i) => point.y < 0 && kept[(i + kept.length - 1) % kept.length].y > 0 && point.x < west + 10);
+  const turned = first > 0 ? [...kept.slice(first), ...kept.slice(0, first)] : kept;
+  return [new THREE.Vector2(xAt(-gap), -gap), ...turned, new THREE.Vector2(xAt(gap), gap)];
+}
