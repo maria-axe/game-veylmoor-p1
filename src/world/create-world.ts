@@ -212,6 +212,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         fog.far = 75;
       }
       street.mist(fog.color);
+      forest.mist(fog.color);
       return elevator.takeShift();
     },
   };

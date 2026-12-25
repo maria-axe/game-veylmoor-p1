@@ -39,14 +39,6 @@ export function showObjective(text: string) {
 
 const dark = document.querySelector<HTMLDivElement>('#fade')!;
 
-/** The last word of the story so far, over the black. */
-export function showEnding() {
-  const ending = document.querySelector<HTMLDivElement>('#ending')!;
-  document.exitPointerLock();
-  ending.hidden = false;
-  ending.querySelector('button')!.addEventListener('click', () => location.reload());
-}
-
 /** The screen goes slowly black, or comes back. */
 export function fade(isDark: boolean) {
   dark.classList.toggle('on', isDark);

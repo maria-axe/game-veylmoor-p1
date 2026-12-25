@@ -26,7 +26,7 @@ export function objective(progress: Progress) {
   if (progress.isAtCabin) {
     if (progress.isPastTurn) return 'Volte: a cabana fica na estrada de terra';
     if (isInCar) return progress.isUpTheHill ? 'Estacione em frente à cabana e desça' : 'Vire à esquerda e suba a estrada de terra';
-    return progress.hasTalked ? 'Vá até a porta da cabana' : 'Vá até a cabana, ou volte ao posto';
+    return 'Vá até a cabana';
   }
   if (progress.isOnForestRoad) {
     if (progress.isFilling) return 'Espere o tanque encher';

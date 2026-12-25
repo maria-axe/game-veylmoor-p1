@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import { groundHeight } from '../world/shared/ground';
+import { floorHeight, groundHeight } from '../world/shared/ground';
 
 /** Radius of the ball that feels for walls: thin, so door frames do not catch it. */
 const RADIUS = 0.1;
@@ -110,7 +110,8 @@ export class FollowCamera {
     const direction = back.normalize();
     // close up she is kept nearer the middle of the screen. This is measured from the head:
     // taken from the camera's own distance, it fed back into it and pumped by door frames
-    const top = TOP + groundHeight(target.x, target.z);
+    // the floor she is on, with her body centre three quarters of a metre over it
+    const top = TOP + floorHeight(target.x, target.z, target.y - 0.75);
     const behind = free(head, direction, length);
     const shoulder = head.clone().addScaledVector(right, this.side * THREE.MathUtils.clamp(behind, 0.2, 1));
     const underCeiling = direction.y > 0 ? (top - shoulder.y) / direction.y : length;

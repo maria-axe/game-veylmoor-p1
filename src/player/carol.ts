@@ -6,7 +6,7 @@ import type { Seat } from '../core/interaction';
 import { dressCarol } from './carol-outfit';
 import { CarolAnimation } from './carol-animation';
 import { FollowCamera } from './follow-camera';
-import { groundHeight } from '../world/shared/ground';
+import { floorHeight, groundHeight } from '../world/shared/ground';
 
 const WALK_SPEED = 1.25;
 const RUN_SPEED = 3;
@@ -243,7 +243,7 @@ export class Carol {
     const moved = this.controller.computedMovement();
     const p = this.body.translation();
     const next = { x: p.x + moved.x, y: p.y + moved.y, z: p.z + moved.z };
-    const floor = REST + groundHeight(next.x, next.z);
+    const floor = REST + floorHeight(next.x, next.z, p.y - REST);
     if (!this.isAirborne) next.y = floor;
     else if (this.fall < 0 && next.y <= floor) {
       next.y = floor;

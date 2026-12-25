@@ -1,0 +1,24 @@
+# Credits
+
+Everything the game uses that asks to be credited. Keep this up to date when an asset is added, and the "Créditos" panel in `index.html` with it; the details of every
+asset, credited or not, are in the `LICENSES.md` files under `public/`.
+
+## Must appear in the game (the licence requires it)
+
+| What | Author | Licence | Source | Changes |
+|---|---|---|---|---|
+| Carol's car, "Soft-Top 4x4" | Vinish | CC BY 4.0 | https://vinish.dev/free-3d-models/offroad-4x4s | repainted, chrome parts added, driver's door split off |
+| City view (`textures/city.jpg`) | Joe Ravi | CC BY-SA 3.0 | to be confirmed | used as the city seen from the building |
+| Wind in the woods, "20060824.forest03" | dobroide (freesound) | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Dobroide_-_20060824.forest03_(cc-by)_(freesound).wav | birdsong filtered out, looped |
+| Crickets, "Forest ambience" | Gravity Sound | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav | cut and looped |
+| Owl, "Tawny owl calling at night in Tuntorp" | W.carter | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg | cut to one call, filtered |
+
+## Courtesy (asked for or good practice)
+
+- Moon map: NASA's Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720
+- Three.js (MIT) and Rapier (Apache 2.0): their notices go with the code.
+
+## To disclose where a store asks about AI
+
+- Carol's and the man's 3D models (Grab3D, CC0) are AI-assisted.
+- The voices are synthetic (Chatterbox Turbo).

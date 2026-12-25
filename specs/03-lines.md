@@ -97,23 +97,11 @@ for petrol, before the card goes through; the woman is kind and mentions the Las
 
 ## The cabin and saving (added 2026-12-25)
 
-The ending follows `game-veylmoor`: the road ends, she walks the trail by the light of her phone, opens the door
-with the key the man left, the door slams, the fire lights itself, the voice calls her, everything goes black:
-"Continua...". The game saves by itself on reaching the garage, the town station, the forest road, the end of the
-talk at the last station and the cabin; `Continuar` on the menu takes it up there.
+The road goes on past a crossroads; the dirt road on the left climbs a small hill (`world/shared/ground.ts`,
+`world/locations/forest/track.ts`) to the cabin. The door opens and shuts; inside there is a room with the hearth and, up a stair, the bedroom (`addFloor` in `ground.ts`). The house is meant to look long abandoned: dust, sheets, old things, no modern ones and no bones. The sky over the woods (`forest-sky.ts`) has stars, the moon and slow, heavy clouds. What happens
+there is not written yet: no key, no voice and no ending until it is. Reaching the cabin is saved, and `Continuar` on
+the menu takes it up there.
 
-| File | Who | English | Subtitle |
+| File | Speaker | English | Portuguese |
 |---|---|---|---|
-| key_left.wav | Carol | He left a key on the counter. It has an old wooden tag. The cabin. | Ele deixou uma chave no balcão. Tem uma etiqueta velha de madeira. A cabana. |
 | road_ends.wav | Carol | The road goes on, but the cabin has to be up that dirt road, on the left. | A estrada continua, mas a cabana deve ser subindo aquela estrada de terra, à esquerda. |
-| door_locked.wav | Carol | It's locked. Maybe the man at the station knows something. | Está trancada. Talvez o homem do posto saiba de alguma coisa. |
-| key_fits.wav | Carol | The key fits. | A chave serve. |
-| whisper.wav | Voice | Carol... | Carol... |
-
-The cabin also reuses `someone_there.wav` ("Hello?... Is someone there?").
-
-The asphalt carries on into the fog; a dirt road with loose stones, a rail fence and pines leaves it to the left
-(`world/locations/forest/track.ts`), climbs a small hill (`world/shared/ground.ts`) and ends before the cabin, where she
-parks: a two-floor house with wooden verandas drawn after the cover.
-A wooden sign marks the mouth of the dirt road. The cabin takes its details from a photograph the player sent: a steep
-roof reaching low, pale tiles on its edge, chairs on the upper veranda, lanterns and bushes.

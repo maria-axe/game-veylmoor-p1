@@ -4,10 +4,6 @@
 #choices[hidden] { display: none; }
 #choices button { display: flex; align-items: center; gap: 10px; padding: 10px 14px; text-align: left; font: inherit; font-size: clamp(14px, 2.4vw, 18px); color: #eee6da; background: #000c; border: 1px solid #ddd6cc44; border-radius: 6px; cursor: pointer; }
 #choices button:hover, #choices button:focus-visible { border-color: #b8342a; background: #1a0a09ee; }
-#ending { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; pointer-events: auto; }
-#ending[hidden] { display: none; }
-#ending p { font-size: clamp(28px, 6vw, 56px); letter-spacing: 0.08em; }
-#ending button { padding: 10px 20px; font: inherit; color: #eee6da; background: #000c; border: 1px solid #ddd6cc55; border-radius: 6px; cursor: pointer; }
 #interact { position: absolute; right: 6%; bottom: 20%; pointer-events: auto; width: 56px; height: 56px; border-radius: 50%; font-size: 24px; }
 #jump { position: absolute; right: 6%; bottom: 6%; pointer-events: auto; padding: 12px 20px; }
 #fade { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 1.5s ease; }

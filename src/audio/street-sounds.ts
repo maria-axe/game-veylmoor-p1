@@ -77,6 +77,9 @@ function voice(into: AudioNode): Voice {
   return { engine, tone, hum, road: hiss('lowpass', 240, 0.5, pan), water: hiss('bandpass', 650, 0.9, pan), pan };
 }
 
+/** The same way out, for the other places that are heard: null before the first touch. */
+export const soundOut = () => (context ? { context, out: master } : null);
+
 /** Browsers only allow sound after a touch: call on the "new game" click. */
 export function unlockStreetSounds() {
   if (context) return;

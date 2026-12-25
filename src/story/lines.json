@@ -44,9 +44,5 @@
   "whatsAhead": { "speaker": "Carol", "audio": "audio/whats_ahead.wav", "en": "Is there anything on the way?", "pt": "Tem alguma coisa no caminho?", "seconds": 1.9 },
   "thanksNight": { "speaker": "Carol", "audio": "audio/thanks_night.wav", "en": "Thank you. Have a good night.", "pt": "Obrigada. Boa noite.", "seconds": 2.2 },
   "townLastStop": { "speaker": "Attendant", "audio": "audio/town_last_stop.wav", "en": "Only one station, the Last Stop. If I were you... I wouldn't stay long.", "pt": "Atendente: Só um posto, o Last Stop. Se eu fosse você... não demorava lá.", "seconds": 5.8 },
-  "keyLeft": { "speaker": "Carol", "audio": "audio/key_left.wav", "en": "He left a key on the counter. It has an old wooden tag. The cabin.", "pt": "Ele deixou uma chave no balcão. Tem uma etiqueta velha de madeira. A cabana.", "seconds": 4.3 },
-  "roadEnds": { "speaker": "Carol", "audio": "audio/road_ends.wav", "en": "The road goes on, but the cabin has to be up that dirt road, on the left.", "pt": "A estrada continua, mas a cabana deve ser subindo aquela estrada de terra, à esquerda.", "seconds": 5.1 },
-  "doorLocked": { "speaker": "Carol", "audio": "audio/door_locked.wav", "en": "It's locked. Maybe the man at the station knows something.", "pt": "Está trancada. Talvez o homem do posto saiba de alguma coisa.", "seconds": 3.7 },
-  "keyFits": { "speaker": "Carol", "audio": "audio/key_fits.wav", "en": "The key fits.", "pt": "A chave serve.", "seconds": 2.0 },
-  "whisper": { "speaker": "Voice", "audio": "audio/whisper.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.0 }
+  "roadEnds": { "speaker": "Carol", "audio": "audio/road_ends.wav", "en": "The road goes on, but the cabin has to be up that dirt road, on the left.", "pt": "A estrada continua, mas a cabana deve ser subindo aquela estrada de terra, à esquerda.", "seconds": 5.1 }
 }

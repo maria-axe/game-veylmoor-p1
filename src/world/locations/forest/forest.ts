@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hearForest } from '../../../audio/forest-sounds';
 import { say } from '../../../audio/voice';
 import { talkAtStation } from '../../../story/conversation';
 import { saveCheckpoint } from '../../../core/save';
@@ -12,6 +13,8 @@ import type { CarolCar } from '../building/garage/carol-car';
 import { CITY_END } from '../outside/avenue-bend';
 import { buildCabin, CABIN_AT, inClearing, ROAD_END } from './cabin';
 import { buildOldStation, type OldStation } from './old-station';
+import { createForestSky } from './forest-sky';
+import { sway, windTime } from './sway';
 import { buildTrack } from './track';
 import { board, paint } from '../outside/paint';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
@@ -56,8 +59,9 @@ export class Forest extends Location {
     this.buildRoad();
     this.plantTrees();
     this.station = this.buildStation();
-    this.cabin = buildCabin(builder, this.group, this.z, () => this.hasTalked);
+    this.cabin = buildCabin(builder, this.group, this.z);
     this.interactables.push(this.cabin.door);
+    this.group.add(this.sky.mesh);
   }
 
   isAtCabin(viewer: THREE.Vector3) {
@@ -78,6 +82,13 @@ export class Forest extends Location {
   }
 
   /** True while she is out on the forest road. */
+  private readonly sky = createForestSky();
+
+  /** The colour of the fog, which the foot of the sky must match. */
+  mist(color: THREE.Color) {
+    this.sky.haze.copy(color);
+  }
+
   isAt(viewer: THREE.Vector3) {
     return viewer.z < this.z + 400;
   }
@@ -88,6 +99,8 @@ export class Forest extends Location {
 
   override update(dt: number, viewer: THREE.Vector3) {
     this.group.visible = this.isAt(viewer);
+    // the woods: muffled by the car or the cabin walls, silent as the story goes black
+    hearForest(!this.group.visible ? 0 : this.cabin.isInside ? 0.35 : this.car.state(viewer).isInCar ? 0.4 : 1);
     this.timer += dt;
     if (this.stage === 'city') {
       const place = this.car.position;
@@ -109,6 +122,8 @@ export class Forest extends Location {
       saveCheckpoint('road');
     }
     if (!this.group.visible) return;
+    windTime.value += dt;
+    this.sky.mesh.position.set(viewer.x, 0, viewer.z);
     this.station.update(dt, viewer);
     this.cabin.update(dt, viewer, this.car.state(viewer).isInCar);
     // back by the car, what has just happened sinks in
@@ -191,7 +206,7 @@ export class Forest extends Location {
   private plantTrees() {
     const { group, z } = this;
     const { random } = this.builder;
-    const material = new THREE.MeshLambertMaterial({ map: this.pine(), alphaTest: 0.5, side: THREE.DoubleSide });
+    const material = sway(new THREE.MeshLambertMaterial({ map: this.pine(), alphaTest: 0.5, side: THREE.DoubleSide }), 0.13, 'position.y / 9.0');
     // three boards crossed, standing on the ground
     const shape = mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(4.6, 9).translate(0, 4.5, 0).rotateY((i * Math.PI) / 3)));
     const item = new THREE.Object3D();
@@ -272,7 +287,6 @@ export class Forest extends Location {
           this.hasTalked = true;
           station.settle();
           saveCheckpoint('station');
-          say('keyLeft');
         });
       },
     });

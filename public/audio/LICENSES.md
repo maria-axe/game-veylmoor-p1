@@ -19,5 +19,14 @@ Resemble AI; carries an inaudible watermark), with the Piper Kristin voice as re
 reference, the man with Piper Norman (LibriVox data, public domain).
 `can_pay`, `town_sure`, `to_the_woods`, `visiting`, `rather_not`, `town_woods`, `town_special`, `town_fair`, `whats_ahead`, `thanks_night`, `town_last_stop`: synthetic voices made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
 reference, the woman attendant with Piper LJSpeech (public domain).
-`key_left`, `road_ends`, `door_locked`, `key_fits`, `whisper`: synthetic voices made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
-reference, the voice in the cabin with Piper Norman, processed with ffmpeg.
+`road_ends`: synthetic voice made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
+reference.
+
+`forest/`, from Wikimedia Commons, cut, filtered, looped and levelled with ffmpeg to mono 22 kHz:
+
+- `wind.wav`: "20060824.forest03" by dobroide (freesound), CC BY 3.0 (birdsong filtered out)
+  https://commons.wikimedia.org/wiki/File:Dobroide_-_20060824.forest03_(cc-by)_(freesound).wav
+- `crickets.wav`: "Forest ambience" by Gravity Sound, CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav
+- `owl.wav`: "Tawny owl calling at night in Tuntorp, Brastad, Sweden", CC BY 4.0
+  https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg
