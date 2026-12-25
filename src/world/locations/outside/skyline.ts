@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Builder } from '../../shared/builder';
 import { AVENUE, DEPTH, OUTER } from './layout';
 import { paint } from './paint';
@@ -41,6 +42,22 @@ export function skyline(builder: Builder, z: number) {
     const { from, to, back: lot } = AVENUE.station;
     clear.push([x, x > from - 10 && x < to + 10 ? -lot - 16 : -AVENUE.half - back], [x, AVENUE.half + back]);
   }
+  // walls and roofs are gathered by squares of ground and drawn together: a box with a
+  // picture on some sides and not on others would cost six drawings each
+  const gathered = new Map<string, { material: THREE.Material; parts: THREE.BufferGeometry[] }>();
+  const gather = (geometry: THREE.BufferGeometry, material: THREE.Material, [x, y, at]: [number, number, number]) => {
+    const key = `${material.uuid} ${Math.floor(x / 64)} ${Math.floor(at / 64)}`;
+    if (!gathered.has(key)) gathered.set(key, { material, parts: [] });
+    gathered.get(key)!.parts.push(geometry.translate(x, y, at));
+  };
+  /** Some of the six sides of a box: east, west, top, bottom, south, north. */
+  const sides = (box: THREE.BoxGeometry, wanted: number[]) => {
+    const some = box.clone();
+    const index = box.index!.array;
+    some.setIndex(wanted.flatMap((i) => Array.from(index.slice(box.groups[i].start, box.groups[i].start + box.groups[i].count))));
+    some.clearGroups();
+    return some;
+  };
   for (const map of faces) {
     // no fog: they stand against the sky, which has none either
     const material = new THREE.MeshBasicMaterial({ map, color: 0xb0b0b0, fog: false });
@@ -49,15 +66,19 @@ export function skyline(builder: Builder, z: number) {
       const [width, height, depth] = [6 + random() * 6, 13 + random() * 20, 6 + random() * 3];
       const [cx, cz] = [x + random() * 8 - 4, z + at + random() * 4 - 2];
       const block = (w: number, h: number, d: number, y: number) => {
-        const part = builder.mesh(new THREE.BoxGeometry(w, h, d), material, [cx, y + h / 2, cz]);
-        part.material = [material, material, roof, roof, material, material] as unknown as THREE.Material;
-        part.castShadow = part.receiveShadow = false;
+        const box = new THREE.BoxGeometry(w, h, d);
+        gather(sides(box, [0, 1, 4, 5]), material, [cx, y + h / 2, cz]);
+        gather(sides(box, [2, 3]), roof, [cx, y + h / 2, cz]);
       };
       block(width, height, depth, 0);
       // some step back towards the top, some carry a mast
       const top = random() < 0.6 ? 2 + random() * 6 : 0;
       if (top) block(width * 0.6, top, depth * 0.6, height);
-      if (random() < 0.4) builder.mesh(new THREE.CylinderGeometry(0.06, 0.12, 4, 6), roof, [cx, height + top + 2, cz]).castShadow = false;
+      if (random() < 0.4) gather(new THREE.CylinderGeometry(0.06, 0.12, 4, 6), roof, [cx, height + top + 2, cz]);
     }
+  }
+  for (const { material, parts } of gathered.values()) {
+    const mesh = builder.mesh(mergeGeometries(parts), material, [0, 0, 0]);
+    mesh.castShadow = mesh.receiveShadow = false;
   }
 }

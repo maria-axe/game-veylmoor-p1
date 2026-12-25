@@ -6,6 +6,8 @@ const vertexShader = `
   void main() {
     ray = position;
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    // as far off as can be, so that whatever stands anywhere is in front of it
+    gl_Position.z = gl_Position.w;
   }
 `;
 
@@ -101,7 +103,8 @@ export function createForestSky() {
     depthWrite: false,
   });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), material);
-  mesh.renderOrder = -10;
+  // after everything solid: the sky is then worked out only where it shows
+  mesh.renderOrder = 10;
   mesh.frustumCulled = false;
   mesh.userData.isDynamic = true;
   return { mesh, haze };

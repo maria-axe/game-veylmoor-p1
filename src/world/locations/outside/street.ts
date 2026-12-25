@@ -44,11 +44,12 @@ export class Street extends Location {
     const before = new Set(builder.scene.children);
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), createCitySky(0.04, new THREE.Vector3(-1, 0.45, 0.6), 1, THREE.BackSide));
     builder.scene.add(this.sky);
-    // behind everything: a ball this size would otherwise hide the houses further off than itself
-    this.sky.renderOrder = -10;
+    // after everything solid, so that it is worked out only where it shows
+    this.sky.renderOrder = 10;
     this.sky.frustumCulled = false;
     const sky = this.sky.material as THREE.ShaderMaterial;
     sky.depthWrite = false;
+    sky.defines = { DOME: '' };
     sky.uniforms.hazy.value = 1;
     this.buildGround();
     const facades = new Facades(builder, z);

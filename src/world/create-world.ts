@@ -111,6 +111,8 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const leaveOutBuilding = leftOut(scene, street.parts, (box) => box.min.z > streetZ + 15);
   // and the other way about: from the house the mirrors would draw the garage, far as it is
   const leaveOutGarage = leftOut(scene, street.parts, (box) => box.max.z < streetZ + HALF + 1);
+  // far down the avenue the fog has long swallowed her building and all in it
+  const leaveOutFarOff = leftOut(scene, street.parts, (box) => box.min.x > -8.5 && box.min.z <= streetZ + 15);
   let prepared: Promise<void> | undefined;
   /** Gets textures and shaders ready, without drawing. Safe to call while the menu shows. */
   const prepare = (renderer: THREE.WebGLRenderer) => {
@@ -192,6 +194,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       const inStreet = isStreet(viewer, streetZ);
       leaveOutBuilding(viewer.z < -60);
       leaveOutGarage(viewer.z > -40);
+      leaveOutFarOff(viewer.z < -60 && viewer.z > streetZ - 700 && viewer.x < -165);
       fog.near = inStreet ? 35 : elevator.isOutdoors ? 12 : 6;
       fog.far = inStreet ? 140 : elevator.isOutdoors ? 40 : 18;
       // walking up to the garage door, the street beyond it comes out of the dark

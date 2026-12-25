@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
-import { mergeNearby } from '../../../shared/merge-static';
+import { mergeNearby, mergeStatic } from '../../../shared/merge-static';
 import { CarolCar } from './carol-car';
 import { CEILING, GATE_TOP, HALF } from './size';
 import { parkVehicles } from './vehicles';
@@ -91,6 +91,8 @@ export class Garage extends Location {
     const gate = createMaterial({ color: 0x6b7076, metalness: 0.6, roughness: 0.45 });
     this.shutter = builder.group([-8.1, GATE_TOP - 0.15, z]);
     for (let y = 0.07; y < GATE_TOP - 0.17; y += 0.12) builder.box([0.04, 0.11, 3.7], gate, [0, y - GATE_TOP + 0.15, 0], this.shutter);
+    // its slats rise and fall as one
+    mergeStatic(this.shutter);
     this.gate = builder.solid([0.2, GATE_TOP - 0.15, 3.8], [-8.1, (GATE_TOP - 0.15) / 2, z]);
     builder.walls.add(this.gate.handle);
     builder.box([0.2, 0.2, 3.8], gate, [-7.92, GATE_TOP - 0.1, z]);

@@ -6,6 +6,10 @@ const vertexShader = /* glsl */ `
     vec4 world = modelMatrix * vec4(position, 1.0);
     vWorld = world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
+    // a dome that goes about with her is as far off as can be: whatever stands anywhere is in front
+    #ifdef DOME
+      gl_Position.z = gl_Position.w;
+    #endif
   }
 `;
 

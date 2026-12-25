@@ -397,7 +397,9 @@ export function buildOldStation(builder: Builder, parent: THREE.Object3D, middle
       // the porch bulb is dying
       porch.intensity = Math.sin(time * 23) + Math.sin(time * 7.3) > 1.5 ? 3 : 16;
       bulb.emissiveIntensity = porch.intensity / 6.5;
-      if (Math.abs(viewer.x - middle) < 70) animation?.update(dt);
+      // he is heavy to draw, and nobody can make him out from far off
+      clerk.visible = Math.abs(viewer.x - middle) < 80;
+      if (clerk.visible) animation?.update(dt);
     },
   };
 }

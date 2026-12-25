@@ -34,12 +34,15 @@ export function mergeStatic(root: THREE.Group) {
   };
   root.updateMatrixWorld(true);
   collect(root);
+  // where each part stands within the group, which need not be at the middle of the world
+  const inverse = root.matrixWorld.clone().invert();
+  const within = (mesh: THREE.Mesh) => inverse.clone().multiply(mesh.matrixWorld);
 
   for (const meshes of batches.values()) {
     if (meshes.length < 2) continue;
     // a mirrored part would be turned inside out
-    if (meshes.some((mesh) => mesh.matrixWorld.determinant() < 0)) continue;
-    const merged = mergeGeometries(meshes.map((mesh) => plain(mesh.geometry).applyMatrix4(mesh.matrixWorld)));
+    if (meshes.some((mesh) => within(mesh).determinant() < 0)) continue;
+    const merged = mergeGeometries(meshes.map((mesh) => plain(mesh.geometry).applyMatrix4(within(mesh))));
     const one = new THREE.Mesh(merged, meshes[0].material);
     one.castShadow = meshes[0].castShadow;
     one.receiveShadow = meshes[0].receiveShadow;

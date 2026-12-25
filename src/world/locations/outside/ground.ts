@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createMaterial } from '../../shared/materials';
 import type { Builder } from '../../shared/builder';
 import { outward, type Line } from './outline';
@@ -56,16 +57,22 @@ export function curb(builder: Builder, z: number, line: Line) {
       blocks.push({ at: a.clone().lerp(b, (k + 0.5) / count), turn: Math.atan2(out.x, out.y), length: length / count });
     }
   }
-  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 0.09, 0.24), stone, blocks.length);
+  // joined by the square of ground they stand in, so that the kerbs of all the streets
+  // there can be drawn together afterwards
+  const cells = new Map<string, THREE.BufferGeometry[]>();
   const item = new THREE.Object3D();
-  blocks.forEach(({ at, turn, length }, i) => {
+  for (const { at, turn, length } of blocks) {
     item.position.set(at.x, 0.025, z + at.y);
     item.rotation.y = turn;
     // a hair apart, for the joints to show
     item.scale.x = Math.max(0.05, length - 0.015);
     item.updateMatrix();
-    mesh.setMatrixAt(i, item.matrix);
-  });
-  mesh.receiveShadow = true;
-  builder.scene.add(mesh);
+    const key = `${Math.floor(at.x / 64)} ${Math.floor(at.y / 64)}`;
+    cells.set(key, [...(cells.get(key) ?? []), new THREE.BoxGeometry(1, 0.09, 0.24).applyMatrix4(item.matrix)]);
+  }
+  for (const boxes of cells.values()) {
+    const mesh = new THREE.Mesh(mergeGeometries(boxes), stone);
+    mesh.receiveShadow = true;
+    builder.scene.add(mesh);
+  }
 }

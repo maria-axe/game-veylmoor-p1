@@ -294,11 +294,13 @@ export class Traffic {
     const { path, length } = car.route;
     const reach = 1.2 + (car.speed * car.speed) / (2 * BRAKES) + car.speed * 0.35;
     const point = new THREE.Vector3();
+    // only those close enough to be met within that reach are worth looking at
+    const near = this.cars.filter((other) => other !== car && other.body.position.distanceTo(car.body.position) < HALF_LENGTH + reach + 4.5);
+    if (!near.length) return null;
     for (let d = 0.4; d <= reach + 0.4; d += 0.5) {
       // where its nose will be
       path.getPointAt(((car.s + HALF_LENGTH + d) % length) / length, point);
-      for (const other of this.cars) {
-        if (other === car) continue;
+      for (const other of near) {
         const { position, rotation } = other.body;
         const [x, z] = [point.x - position.x, point.z - position.z];
         const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
