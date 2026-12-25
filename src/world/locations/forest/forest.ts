@@ -68,9 +68,12 @@ export class Forest extends Location {
   resume(from: 'road' | 'station' | 'cabin') {
     this.stage = 'road';
     if (from === 'road') return this.car.moveTo(-8, this.z, -Math.PI / 2, 0);
-    this.hasSeenStation = true;
-    if (from === 'station') return this.car.moveTo(-850, this.z - 9, -Math.PI / 2, 0);
-    this.hasTalked = this.hasStartedTalk = this.hasCommented = true;
+    // both of these are saved after the talk: it is not had again, and she keeps the key
+    this.hasSeenStation = this.hasTalked = this.hasStartedTalk = this.hasCommented = true;
+    if (from === 'station') {
+      this.station.settle();
+      return this.car.moveTo(-850, this.z - 9, -Math.PI / 2, 0);
+    }
     this.car.moveTo(ROAD_END + 12, this.z, -Math.PI / 2, 0);
   }
 
