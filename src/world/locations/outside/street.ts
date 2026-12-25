@@ -3,6 +3,7 @@ import { CEILING, HALF } from '../building/garage/size';
 import { createCitySky } from '../../shared/city-sky';
 import { Location } from '../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
+import { mergeNearby } from '../../shared/merge-static';
 import type { Builder } from '../../shared/builder';
 import { Facades, STYLE_COUNT } from './facades';
 import { skyline } from './skyline';
@@ -59,6 +60,10 @@ export class Street extends Location {
     facades.finish();
     furnish(builder, z);
     skyline(builder, z);
+    // thousands of still boxes, drawn together; by the garage, what is seen from the house and
+    // what is seen from the street stay apart (see leftOut in create-world)
+    const still = builder.scene.children.filter((object) => !before.has(object) && object !== this.sky);
+    mergeNearby(builder.scene, still, (box) => `${box.min.z > z + 15} ${box.max.z < z + HALF + 1}`);
     // before the cars, which move about
     for (const object of builder.scene.children) if (!before.has(object)) this.leaveWhenFar(object);
     this.traffic = new Traffic(builder, z, (at) => this.isWet(at));

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
+import { mergeNearby } from '../../../shared/merge-static';
 import { CarolCar } from './carol-car';
 import { CEILING, GATE_TOP, HALF } from './size';
 import { parkVehicles } from './vehicles';
@@ -43,11 +44,13 @@ export class Garage extends Location {
 
   constructor(builder: Builder, private z: number) {
     super(builder);
+    const before = new Set(builder.scene.children);
     this.buildStructure();
     this.paintSpaces();
     this.furnish();
     parkVehicles(builder, z);
     this.buildLights();
+    mergeNearby(builder.scene, builder.scene.children.filter((object) => !before.has(object)), (box) => `${box.min.z > z + 15}`);
     // nose in, by the elevator, with room to open her door
     this.carolCar = new CarolCar(builder, 2.4, z + HALF - 2.55);
     this.interactables.push(...this.carolCar.interactables);

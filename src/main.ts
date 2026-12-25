@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { createRain } from './audio/rain';
+import { createAdaptiveResolution } from './core/adaptive-resolution';
 import { unlockSoundEffects } from './audio/sound-effects';
 import { unlockStreetSounds } from './audio/street-sounds';
 import { unlockAudio } from './audio/voice';
@@ -80,6 +81,7 @@ Promise.all([level.ready, carol.ready])
   .then(() => level.prepare(renderer))
   .catch((error) => console.error('Could not prepare the game', error));
 
+const adaptResolution = createAdaptiveResolution(renderer);
 const timer = new THREE.Timer();
 const performanceMeter = createPerformanceMeter(renderer);
 renderer.setAnimationLoop(() => {
@@ -87,6 +89,7 @@ renderer.setAnimationLoop(() => {
   performanceMeter.update();
   const dt = Math.min(timer.getDelta(), 0.05);
   if (isPlaying) {
+    adaptResolution(timer.getDelta());
     showObjective(level.objective(carol.position));
     return gameFrame(dt);
   }

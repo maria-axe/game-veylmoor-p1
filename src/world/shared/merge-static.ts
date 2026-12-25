@@ -47,3 +47,43 @@ export function mergeStatic(root: THREE.Group) {
     meshes.forEach((mesh) => mesh.removeFromParent());
   }
 }
+
+/** Side of the squares of ground within which things are joined, so the far ones can still be left out. */
+const CELL = 30;
+
+/**
+ * The same for the loose still pieces of an open place, added straight to the scene: those
+ * that share a material and stand near one another become one. Groups, models and anything
+ * see-through are left alone. apart tells which pieces must never be joined to each other.
+ */
+export function mergeNearby(scene: THREE.Scene, added: THREE.Object3D[], apart: (box: THREE.Box3) => string) {
+  const batches = new Map<string, THREE.Mesh[]>();
+  const box = new THREE.Box3();
+  const centre = new THREE.Vector3();
+  const size = new THREE.Vector3();
+  for (const object of added) {
+    const mesh = object as THREE.Mesh;
+    if (!mesh.isMesh || (mesh as THREE.InstancedMesh).isInstancedMesh || (mesh as THREE.SkinnedMesh).isSkinnedMesh) continue;
+    const material = mesh.material as THREE.Material;
+    if (mesh.children.length || !mesh.visible || mesh.userData.isDynamic || mesh.renderOrder || !mesh.frustumCulled) continue;
+    if (Array.isArray(material) || material.transparent || Object.keys(mesh.geometry.morphAttributes).length) continue;
+    mesh.updateMatrixWorld(true);
+    if (mesh.matrixWorld.determinant() < 0) continue;
+    box.setFromObject(mesh);
+    box.getSize(size);
+    if (size.x > CELL || size.z > CELL) continue;
+    box.getCenter(centre);
+    const attributes = Object.keys(mesh.geometry.attributes).sort().join();
+    const key = [material.uuid, mesh.castShadow, mesh.receiveShadow, attributes, Math.floor(centre.x / CELL), Math.floor(centre.z / CELL), apart(box)].join(' ');
+    batches.set(key, [...(batches.get(key) ?? []), mesh]);
+  }
+  for (const meshes of batches.values()) {
+    if (meshes.length < 2) continue;
+    const merged = mergeGeometries(meshes.map((mesh) => plain(mesh.geometry).applyMatrix4(mesh.matrixWorld)));
+    const one = new THREE.Mesh(merged, meshes[0].material);
+    one.castShadow = meshes[0].castShadow;
+    one.receiveShadow = meshes[0].receiveShadow;
+    scene.add(one);
+    meshes.forEach((mesh) => scene.remove(mesh));
+  }
+}
