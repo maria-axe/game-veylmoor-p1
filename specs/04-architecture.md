@@ -33,7 +33,7 @@ menus and action prompts.
             corridor/          corridor, apartment-door, front-door
             elevator/          elevator, elevator-cabin
             rooftop/           rooftop, rooftop-materials, pool, seating, flowers, night-sky
-            garage/            garage, car
+            garage/            garage
           road/, forest/, cabin/   created when we build them
       audio/                   rain, sound-effects, voice
       ui/                      hud, loading-screen, floor-panel, performance-meter

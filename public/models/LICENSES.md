@@ -1,9 +1,10 @@
 # 3D models and textures
 
-All from Poly Haven (https://polyhaven.com), CC0 licence. Each folder name in `public/models/` is the
+All from Poly Haven (https://polyhaven.com), CC0 licence, except `vehicles/` (below). Each folder name in `public/models/` is the
 model name on the site. Textures in `public/textures/`: old_wood_floor (floor), decrepit_wallpaper (wall),
 wool_boucle (wool), floor_tiles_06 (bathfloor), checkered_pavement_tiles (kitchenfloor),
-long_white_tiles (kitchentile) and rough_linen (linen).
+long_white_tiles (kitchentile), rough_linen (linen), concrete_floor_worn_001 (garagefloor) and concrete_wall_008
+(concrete).
 
 `public/textures/moon.jpg`: Moon map from the "CGI Moon Kit", NASA's Scientific Visualization Studio
 (Lunar Reconnaissance Orbiter images). https://svs.gsfc.nasa.gov/4720 (credit: NASA).
@@ -12,3 +13,6 @@ The model geometry is compressed with Meshopt (glTF-Transform `meshopt`, level m
 works with or without it.
 
 The model textures were reduced to 512 px (except the bed and the sofa).
+
+`vehicles/*.glb`: cars and motorbike from Mint (https://mint.gg/free-3d-models), published there as
+CC0 1.0. Each file name is the model name on the site.

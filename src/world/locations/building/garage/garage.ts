@@ -1,58 +1,123 @@
+import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
-import { createMaterial } from '../../../shared/materials';
-import { Car, createCarMaterials } from './car';
+import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
+import { parkVehicles } from './vehicles';
+
+/** A lit green sign with the word on it. */
+function createExitSign() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 96;
+  const draw = canvas.getContext('2d')!;
+  draw.fillStyle = '#0d6b3a';
+  draw.fillRect(0, 0, 256, 96);
+  draw.fillStyle = '#eafff2';
+  draw.font = 'bold 70px sans-serif';
+  draw.textAlign = 'center';
+  draw.textBaseline = 'middle';
+  draw.fillText('EXIT', 128, 52);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({ map });
+}
+
+/** Only a few real lights exist at once: the concrete glows a little, so the far end is not black. */
+function createConcrete(name: string, repeatX: number, repeatY: number, color: number) {
+  const material = createPhotoMaterial(name, repeatX, repeatY, color);
+  material.emissiveMap = material.map;
+  material.emissive.set(color).multiplyScalar(0.16);
+  return material;
+}
 
 /** Garage. The elevator door is at x = 10, z = doorZ. */
 export class Garage extends Location {
   constructor(builder: Builder, private z: number) {
     super(builder);
     this.buildStructure();
-    this.parkCars();
+    this.paintSpaces();
+    this.furnish();
+    parkVehicles(builder, z);
     this.buildLights();
   }
 
   private buildStructure() {
     const { builder, z } = this;
-    const concrete = createMaterial({ color: 0x6d6b67, roughness: 0.95 });
-    const paint = createMaterial({ color: 0xc9c4ae, roughness: 0.8 });
+    const wall = createConcrete('concrete', 6, 1, 0xb4b2ac);
+    const sideWall = createConcrete('concrete', 3, 1, 0xb4b2ac);
+    const pillar = createConcrete('concrete', 0.3, 1.5, 0xc4c2bc);
     const yellow = createMaterial({ color: 0xb8901c, roughness: 0.7 });
-    builder.floor(-8, 10, z - 7, z + 7, createMaterial({ color: 0x3a3a3c, roughness: 0.75 }));
-    builder.box([18, 0.1, 14], concrete, [1, 2.75, z]).castShadow = false;
-    builder.wall([18, 2.7, 0.2], [1, 1.35, z - 7.1], concrete);
-    builder.wall([18, 2.7, 0.2], [1, 1.35, z + 7.1], concrete);
-    builder.wall([0.2, 2.7, 14], [-8.1, 1.35, z], concrete);
-    for (const side of [-1, 1]) builder.wall([0.2, 2.7, 5.6], [10.1, 1.35, z + side * 4.2], concrete);
-    // ramp gate, shut
-    const gate = createMaterial({ color: 0x4a4f55, metalness: 0.6, roughness: 0.5 });
-    for (let y = 0.1; y < 2.4; y += 0.16) builder.box([0.04, 0.14, 3.6], gate, [-7.97, y, z]);
-    // pillars with a yellow band
+    const black = createMaterial({ color: 0x151515, roughness: 0.7 });
+    // a little gloss, so the tubes show on the floor
+    const floor = createConcrete('garagefloor', 6, 5, 0xc8c8c8);
+    floor.roughness = 0.55;
+    builder.floor(-8, 10, z - 7, z + 7, floor);
+    builder.box([18, 0.1, 14], createConcrete('concrete', 6, 5, 0x8a8884), [1, 2.75, z]).castShadow = false;
+    builder.wall([18, 2.7, 0.2], [1, 1.35, z - 7.1], wall);
+    builder.wall([18, 2.7, 0.2], [1, 1.35, z + 7.1], wall);
+    builder.wall([0.2, 2.7, 14], [-8.1, 1.35, z], sideWall);
+    for (const side of [-1, 1]) builder.wall([0.2, 2.7, 5.6], [10.1, 1.35, z + side * 4.2], sideWall);
+    // ramp gate, shut, in a striped frame
+    const gate = createMaterial({ color: 0x6b7076, metalness: 0.6, roughness: 0.45 });
+    for (let y = 0.07; y < 2.4; y += 0.12) builder.box([0.04, 0.11, 3.6], gate, [-7.97, y, z]);
+    builder.box([0.2, 0.25, 3.8], gate, [-7.92, 2.55, z]);
+    for (const side of [-1.88, 1.88]) {
+      for (let i = 0; i < 12; i++) builder.box([0.08, 0.2, 0.16], i % 2 ? black : yellow, [-7.96, 0.1 + i * 0.2, z + side]);
+    }
+    // beams and pipes under the ceiling
+    const beam = createConcrete('concrete', 0.3, 5, 0x9a9893);
+    for (const x of [-4.6, 1, 5.4]) builder.box([0.35, 0.22, 14], beam, [x, 2.59, z]).castShadow = false;
+    const red = createMaterial({ color: 0x8c1d16, metalness: 0.3, roughness: 0.5 });
+    const steel = createMaterial({ color: 0x8b8f94, metalness: 0.8, roughness: 0.4 });
+    for (const [offset, radius, material] of [[-6.5, 0.07, red], [-6.2, 0.045, steel], [6.4, 0.09, steel]] as const) {
+      builder.cylinder(radius, radius, 18, material, [1, 2.41, z + offset]).rotation.z = Math.PI / 2;
+    }
+    // pillars with a striped foot
     for (const x of [-4.6, 1, 5.4]) {
       for (const pz of [z - 2, z + 2]) {
-        builder.wall([0.35, 2.7, 0.35], [x, 1.35, pz], concrete);
-        builder.box([0.37, 0.5, 0.37], yellow, [x, 0.8, pz]);
+        builder.wall([0.35, 2.7, 0.35], [x, 1.35, pz], pillar);
+        for (let i = 0; i < 5; i++) builder.box([0.37, 0.16, 0.37], i % 2 ? black : yellow, [x, 0.08 + i * 0.16, pz]);
       }
-    }
-    // parking spaces
-    for (const side of [-1, 1]) {
-      for (let x = -7.4; x <= 4; x += 2.8) builder.box([0.09, 0.006, 4.4], paint, [x, 0.004, z + side * 4.7]);
     }
   }
 
-  private parkCars() {
+  private paintSpaces() {
     const { builder, z } = this;
-    const materials = createCarMaterials();
-    [0x7a1016, 0x1c2f55, 0xb9bcc0, 0x18191c].forEach((color, i) => new Car(builder, -6 + i * 2.8, z - 4.7, -Math.PI / 2, color, materials));
-    // front row: the second space stays free for Carol's motorbike
-    for (const [x, color] of [[-6, 0x2f4a38], [-0.4, 0xd8d5cc], [2.4, 0x4a4d55]]) new Car(builder, x, z + 4.7, Math.PI / 2, color, materials);
+    const paint = createMaterial({ color: 0xbdb8a4, roughness: 0.7 });
+    const stop = createMaterial({ color: 0x8f8c84, roughness: 0.9 });
+    for (const side of [-1, 1]) {
+      for (let x = -7.4; x <= 4; x += 2.8) builder.box([0.09, 0.006, 4.6], paint, [x, 0.004, z + side * 4.65]);
+      for (let x = -6; x <= 2.4; x += 2.8) builder.roundedBox([1.6, 0.11, 0.16], stop, [x, 0.055, z + side * 6.8], 0.03);
+    }
+    // the walkway from the elevator
+    for (let x = 6.4; x < 9.6; x += 0.7) builder.box([0.4, 0.006, 1.6], stop, [x, 0.004, z]);
+  }
+
+  /** The corners by the elevator are used for keeping things. */
+  private furnish() {
+    const { builder, z } = this;
+    for (const x of [7, 8.1]) builder.place('worn_metal_rack', { x, z: z - 6.65, solid: true });
+    // boxes on the shelves, not too tidy
+    for (const [x, y, turn] of [[6.82, 0.43, 0.1], [7.25, 0.43, -0.15], [7.0, 0.92, 0.3], [8.0, 0.92, -0.05], [8.28, 1.41, 0.2], [7.9, 0.03, 0]]) {
+      builder.place('cardboard_box_01', { x, y, z: z - 6.65, turn });
+    }
+    builder.place('metal_tool_chest', { x: 9.3, z: z - 6.65, solid: true });
+    for (const [x, at] of [[9.4, 6.5], [8.7, 6.6], [9.45, 5.8]]) builder.place('Barrel_01', { x, z: z + at, solid: true });
+    for (const x of [6.6, 7.3]) builder.place('old_tyre', { x, z: z + 6.8 });
   }
 
   private buildLights() {
     const { builder, z } = this;
-    const tube = createMaterial({ color: 0xe8f0ff, emissive: 0xc8d8ff, emissiveIntensity: 1 });
-    for (const [x, offset] of [[-5.5, 0], [-1.5, 0], [3, 0], [7.5, 0], [-3, -4.5], [1, 4.5]]) {
-      builder.box([1.2, 0.05, 0.14], tube, [x, 2.68, z + offset]).castShadow = false;
-      builder.lights.add(0xc4d4ff, 3, 7.5, [x, 2.4, z + offset]);
+    const tube = createMaterial({ color: 0xe8f0ff, emissive: 0xdce8ff, emissiveIntensity: 1.8 });
+    const housing = createMaterial({ color: 0x9a9da2, metalness: 0.5, roughness: 0.5 });
+    // down the aisle, then over each row of cars
+    const tubes = [[-5.9, 0], [-1.8, 0], [3, 0], [7.5, 0], ...[-4.6, 1, 5.4].flatMap((x) => [[x - 1.4, -4.5], [x - 1.4, 4.5]])];
+    for (const [x, offset] of tubes) {
+      builder.box([1.28, 0.06, 0.24], housing, [x, 2.67, z + offset]).castShadow = false;
+      for (const side of [-0.06, 0.06]) builder.box([1.2, 0.035, 0.05], tube, [x, 2.625, z + offset + side]).castShadow = false;
+      builder.lights.add(0xd0dcff, 4.2, 8, [x, 2.35, z + offset]);
     }
+    // the way out
+    builder.mesh(new THREE.PlaneGeometry(0.6, 0.22), createExitSign(), [-7.98, 2.3, z + 2.4]).rotation.y = Math.PI / 2;
   }
 }

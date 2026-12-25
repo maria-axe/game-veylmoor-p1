@@ -10,7 +10,9 @@ const cache = new Map<string, Promise<THREE.Group>>();
 export async function loadModel(name: string) {
   let original = cache.get(name);
   if (!original) {
-    original = loader.loadAsync(`models/${name}/${name}.gltf`).then((gltf) => {
+    // a name ending in .glb is one file; the others are a folder with a .gltf of the same name
+    const file = name.endsWith('.glb') ? name : `${name}/${name}.gltf`;
+    original = loader.loadAsync(`models/${file}`).then((gltf) => {
       gltf.scene.traverse((node) => (node.castShadow = node.receiveShadow = true));
       return gltf.scene;
     });
