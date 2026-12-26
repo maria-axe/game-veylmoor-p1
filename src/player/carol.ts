@@ -6,7 +6,7 @@ import type { Seat } from '../core/interaction';
 import { dressCarol } from './carol-outfit';
 import { burden } from './burden';
 import { CarolAnimation } from './carol-animation';
-import type { Grips } from './carol-hands';
+import { Carrying } from './carrying';
 import { FollowCamera } from './follow-camera';
 import { floorHeight, groundHeight } from '../world/shared/ground';
 
@@ -22,9 +22,8 @@ const RADIUS = 0.23; // narrow enough to pass between the furniture
 /** Height of the body centre when she stands on the floor. */
 const REST = HALF + RADIUS + 0.02;
 
-/** Where what she carries lies, from the middle of her body, and how far apart her hands are under it. */
-const LOAD = new THREE.Vector3(0, 0.27, -0.33);
-const GRASP = 0.17;
+/** She gives up walking to where something is done from after so many seconds, and does it all the same. */
+const PATIENCE = 1.6;
 
 /** Carol: her body, movement and camera. */
 export class Carol {
@@ -50,13 +49,9 @@ export class Carol {
   /** How far the drawn body still is from the capsule after getting up. */
   private settle = new THREE.Vector3();
 
-  private load: THREE.Object3D | null = null;
-  /** How far her arms are up to hold it, from 0 to 1. */
-  private lift = 0;
-  private grips: Grips = {
-    Left: { point: new THREE.Vector3(), inward: new THREE.Vector3(0, 1, 0), ahead: new THREE.Vector3() },
-    Right: { point: new THREE.Vector3(), inward: new THREE.Vector3(0, 1, 0), ahead: new THREE.Vector3() },
-  };
+  private carrying = new Carrying(this.model);
+  /** Where she is going by herself, what for, and for how long already. */
+  private errand: { to: THREE.Vector3; then: () => void; seconds: number } | null = null;
 
   constructor(scene: THREE.Scene, private world: RAPIER.World) {
     scene.add(this.model);
@@ -91,6 +86,16 @@ export class Carol {
     this.lookAt = Math.atan2(this.model.position.x - point.x, this.model.position.z - point.z);
   }
 
+  /** Walks a few steps to a spot by herself, then does something there. */
+  walkTo(to: THREE.Vector3, then: () => void) {
+    this.errand = { to: to.clone(), then, seconds: 0 };
+  }
+
+  /** True while she does what she was told and cannot be told anything else. */
+  get isBusy() {
+    return this.errand !== null;
+  }
+
   get isSitting() {
     return this.seat !== null;
   }
@@ -103,7 +108,7 @@ export class Carol {
   /** The capsule stays where she stood: only the drawn body goes to the seat. */
   sit(seat: Seat) {
     this.seat = seat;
-    if (this.load) this.load.visible = false; // laid down beside her
+    this.carrying.isVisible = false; // laid down beside her
     this.lookAt = null;
     this.velocity.set(0, 0, 0);
     this.animation?.setPose(seat.pose);
@@ -123,7 +128,7 @@ export class Carol {
   stand() {
     if (!this.seat) return;
     this.seat = null;
-    if (this.load) this.load.visible = true;
+    this.carrying.isVisible = true;
     this.head?.scale.setScalar(1);
     const p = this.body.translation();
     this.settle.set(this.model.position.x - p.x, this.model.position.y - p.y, this.model.position.z - p.z);
@@ -157,7 +162,7 @@ export class Carol {
     // through her eyes she turns her head, not all the way round
     if (this.seat?.car && this.isFirstPerson) this.camera.keepNear(this.seat.turn + Math.PI, 1.15);
 
-    const move = input.move();
+    const move = this.errand ? { x: 0, y: 0 } : input.move();
     if (input.takeView() && this.seat?.car) {
       this.isFirstPerson = !this.isFirstPerson;
       // each view starts looking straight ahead
@@ -173,6 +178,7 @@ export class Carol {
     const isRunning = input.running();
     const speed = isRunning ? RUN_SPEED : WALK_SPEED;
     const step = new THREE.Vector3(move.x, 0, -move.y).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.camera.yaw).multiplyScalar(speed);
+    if (this.errand) this.approach(this.errand, step, dt);
     // starts, stops and turns gradually
     this.velocity.lerp(step, 1 - Math.exp(-18 * dt));
     // going back she keeps looking ahead and steps backwards
@@ -193,28 +199,20 @@ export class Carol {
     const isMoving = Math.hypot(moved.x, moved.z) > 0.25 * dt; // over 25 cm/s
     this.animation?.setPose(this.isAirborne ? 'jump' : !isMoving ? 'idle' : isRunning ? 'run' : 'walk');
     this.animation?.setBackwards(isBacking && !this.isAirborne);
-    this.carry(dt);
+    this.carrying.update(dt, Math.hypot(moved.x, moved.z) / Math.max(dt, 1e-4), this.camera.yaw, this.camera.pitch);
+    this.animation?.update(dt, this.carrying.worldGrips ?? undefined, this.carrying.shares);
   }
 
-  /** Moves her with her arms under what she carries, or by her sides. */
-  private carry(dt: number) {
-    const { load } = burden;
-    if (load !== this.load) {
-      this.load?.removeFromParent();
-      this.load = load;
-      if (load) this.model.add(load);
+  /** One step of an errand, or its end. */
+  private approach(errand: NonNullable<Carol['errand']>, step: THREE.Vector3, dt: number) {
+    step.subVectors(errand.to, this.position).setY(0);
+    const far = step.length();
+    if (far < 0.1 || (errand.seconds += dt) > PATIENCE) {
+      step.set(0, 0, 0);
+      this.errand = null;
+      return errand.then();
     }
-    this.load?.position.copy(LOAD);
-    this.lift = THREE.MathUtils.damp(this.lift, load ? 1 : 0, 9, dt);
-    if (this.lift < 0.01) return this.animation?.update(dt);
-    this.model.updateMatrixWorld();
-    for (const [side, x] of [['Left', -GRASP], ['Right', GRASP]] as const) {
-      const grip = this.grips[side];
-      // her palms up under the two lower logs, the fingers forward
-      this.model.localToWorld(grip.point.set(x, LOAD.y - 0.045, LOAD.z));
-      grip.ahead.set(0, 0, -1).applyQuaternion(this.model.quaternion);
-    }
-    this.animation?.update(dt, this.grips, this.lift);
+    step.setLength(Math.min(WALK_SPEED, far * 6));
   }
 
   /** Drives the car she is in, and goes along with it. */

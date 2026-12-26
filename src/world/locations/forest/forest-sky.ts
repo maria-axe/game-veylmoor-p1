@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloudPicture, cloudsPars } from '../../shared/clouds';
+import { createStars } from '../../shared/stars';
 import { windTime } from '../../shared/sway';
 
 const vertexShader = `
@@ -19,26 +20,6 @@ const fragmentShader = `
   varying vec3 ray;
   ${cloudsPars}
 
-  float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-
-  /** One field of stars: at most one in each little cube round the dome, a pixel wide; few are bright. */
-  vec3 stars(vec3 dir, float fine, float rare) {
-    vec3 p = dir * fine;
-    vec3 cell = floor(p);
-    float chance = hash(cell);
-    if (chance < rare) return vec3(0.0);
-    vec3 spot = vec3(hash(cell + 3.1), hash(cell + 7.7), hash(cell + 9.2)) * 0.5 + 0.25;
-    float size = pow(hash(cell + 5.5), 9.0);
-    float wide = max(length(fwidth(p)), 0.004) * (0.62 + 0.5 * size);
-    float away = length(fract(p) - spot) / wide;
-    float point = exp(-away * away * 1.6);
-    // they tremble more low down, through more air
-    float tremble = mix(0.45, 0.12, smoothstep(0.1, 0.7, dir.y));
-    float twinkle = 1.0 - tremble + tremble * sin(windTime * (1.5 + 4.0 * hash(cell + 1.3)) + chance * 60.0);
-    vec3 tint = mix(vec3(1.0, 0.78, 0.58), vec3(0.66, 0.8, 1.0), smoothstep(0.15, 0.6, hash(cell + 2.2)));
-    return tint * point * twinkle * (0.07 + 2.2 * size);
-  }
-
   void main() {
     vec3 dir = normalize(ray);
     float up = max(dir.y, 0.0);
@@ -51,7 +32,6 @@ const fragmentShader = `
     float dust = smoothstep(0.42, 0.72, texture2D(billows, vec2(round_ * 3.0, across * 0.9) + 0.37).g + 0.22 * exp(-across * across * 220.0));
     float band = exp(-across * across * 22.0) * smoothstep(0.15, 0.85, knots) * (1.0 - 0.75 * dust);
     color += mix(vec3(0.05, 0.06, 0.1), vec3(0.1, 0.085, 0.08), knots) * band * 0.55;
-    vec3 light = (stars(dir, 70.0, 0.86) + stars(dir, 130.0, 0.82) * 0.6 + stars(dir, 210.0, 0.7) * (0.1 + 1.4 * band)) * starlight;
 
     // moon, with the NASA map, and its glow
     vec3 right = normalize(cross(moonDirection, vec3(0.0, 1.0, 0.0)));
@@ -60,6 +40,7 @@ const fragmentShader = `
     float facing = max(dot(dir, moonDirection), 0.0);
     vec3 glow = vec3(0.16, 0.18, 0.23) * pow(facing, 420.0) + vec3(0.05, 0.062, 0.09) * pow(facing, 40.0) + vec3(0.018, 0.024, 0.04) * pow(facing, 5.0);
     color += glow;
+    vec3 light = vec3(0.0);
     if (facing > 0.9 && r < 1.03) {
       vec3 n = vec3(m, sqrt(max(1.0 - r * r, 0.0)));
       vec2 uv = vec2(0.5 + atan(n.x, n.z) / 6.28318, 0.5 + asin(clamp(n.y, -1.0, 1.0)) / 3.14159);
@@ -81,6 +62,8 @@ const fragmentShader = `
   }
 `;
 
+const DOME = 120;
+
 /** The night over the woods: stars, the moon and slow, heavy clouds. */
 export function createForestSky() {
   const haze = new THREE.Color(0x2a352c);
@@ -89,17 +72,21 @@ export function createForestSky() {
   // turned down while the lake draws its reflection: stars on ripples turn to white
   // scratches, and the moon's path is worked out by the water itself
   const starlight = { value: 1 };
+  const moonDirection = new THREE.Vector3(-1, 0.55, -0.22).normalize();
   const material = new THREE.ShaderMaterial({
-    uniforms: { windTime, starlight, billows: { value: cloudPicture() }, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: new THREE.Vector3(-1, 0.55, -0.22).normalize() } },
+    uniforms: { windTime, starlight, billows: { value: cloudPicture() }, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: moonDirection } },
     vertexShader,
     fragmentShader,
     side: THREE.BackSide,
     depthWrite: false,
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(DOME, 48, 24), material);
   // after everything solid: the sky is then worked out only where it shows
   mesh.renderOrder = 10;
   mesh.frustumCulled = false;
   mesh.userData.isDynamic = true;
+  const pole = new THREE.Vector3(0.45, 0.35, 0.82).normalize();
+  const stars = createStars({ count: 11000, crowded: 0.45, pole, moonDirection, clock: windTime, starlight, cover: 0.7, horizon: 0.24, dome: DOME });
+  mesh.add(stars);
   return { mesh, haze, starlight };
 }

@@ -48,6 +48,8 @@ export interface Interactable {
   readonly seat?: Seat;
   /** Spots to look at, for things wider than one spot; position is used when absent. */
   points?(): THREE.Vector3[];
+  /** Where she must stand to do it: she walks there first. Null when she is well where she is. */
+  standAt?(): THREE.Vector3 | null;
   /** Label of the action; null when there is nothing to do. */
   prompt(): string | null;
   use(): void;

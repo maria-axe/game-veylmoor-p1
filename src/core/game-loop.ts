@@ -54,9 +54,9 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     camera.getWorldDirection(view).setY(0).normalize();
     // seated, the other seats are out of the question, but what is at hand is not
     const items = level.interactables.filter((item) => !item.isVehicle && !(carol.isSitting && item.seat));
-    target = pickTarget(items, carol.position, view, target, sees);
+    target = carol.isBusy ? undefined : pickTarget(items, carol.position, view, target, sees);
     // the car has its own key: in her seat it is the way out, on foot the way in
-    const car = carol.door ?? (carol.isSitting ? undefined : level.interactables.find((item) => item.isVehicle && item.prompt() !== null && carol.position.distanceTo(item.position) < CAR_REACH));
+    const car = carol.door ?? (carol.isSitting || carol.isBusy ? undefined : level.interactables.find((item) => item.isVehicle && item.prompt() !== null && carol.position.distanceTo(item.position) < CAR_REACH));
     let isPressed = input.takeInteract();
     // on touch there is one button: it takes the car when there is nothing else at hand
     if (car && (input.takeVehicle() || (isPressed && !target && !(carol.isSitting && !carol.door)))) {
@@ -67,8 +67,14 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     if (isPressed) {
       if (target?.seat) carol.sit(target.seat);
       else if (target) {
-        if (!carol.isSitting) carol.faceTowards(target.position);
-        target.use();
+        const thing = target;
+        const spot = carol.isSitting ? null : thing.standAt?.();
+        const act = () => {
+          if (!carol.isSitting) carol.faceTowards(thing.position);
+          thing.use();
+        };
+        if (spot) carol.walkTo(spot, act);
+        else act();
       } else if (carol.isSitting) carol.stand();
     }
     // read after using it, so the text changes at once

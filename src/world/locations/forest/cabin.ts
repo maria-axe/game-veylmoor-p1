@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { say } from '../../../audio/voice';
+import { dropLog } from '../../../audio/fire-sounds';
 import { playCarDoor, sideOf } from '../../../audio/street-sounds';
 import type { Interactable } from '../../../core/interaction';
 import { saveCheckpoint } from '../../../core/save';
@@ -13,6 +14,7 @@ import { furnish } from './cabin-furniture';
 import { growWoods } from './cabin-woods';
 import { createLogLook, Woodpile } from './firewood';
 import { Hearth } from './hearth';
+import type { Luggage } from '../../props/luggage';
 import { dusty } from './dust';
 import { createBark, createBushes, createSand, createWeeds } from './track';
 
@@ -49,7 +51,7 @@ export const inClearing = (x: number, at: number) => x > FRONT - 18 && x < FRONT
  * The end of the road: a cabin without a light in it, that can be walked into. She has to
  * fetch firewood and light the hearth herself; what happens after that is not written yet.
  */
-export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: number, isTaken: (x: number, at: number) => boolean) {
+export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: number, luggage: Luggage, isTaken: (x: number, at: number) => boolean) {
   const { random } = builder;
   // everything is built as on flat ground and lifted to the top of the hill
   const z = forestZ + CABIN_AT;
@@ -513,8 +515,19 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     },
   };
 
+  // her suitcases go against the wall by the hearth, clear of the way to the stair
+  const corner: Interactable = {
+    position: new THREE.Vector3(BACK + 1.4, lift + 0.9, z - HALF + 0.75),
+    prompt: () => (isInside && !isUp && luggage.isCarrying ? 'Deixar a mala' : null),
+    use: () => {
+      const { brought } = luggage;
+      luggage.leave(indoors, new THREE.Vector3(BACK + 1.1 + brought * 0.66, 0.06, z - HALF + 0.42 + brought * 0.05), Math.PI / 2 + 0.05 - brought * 0.12);
+      dropLog(0.35);
+    },
+  };
+
   return {
-    interactables: [door, pile, hearth, gramophone, gramophone.others] as Interactable[],
+    interactables: [door, corner, pile, hearth, gramophone, gramophone.others] as Interactable[],
     /** How far she is with the fire. */
     get firewood() {
       return { ...hearth.state, hasEntered };

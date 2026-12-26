@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { cloudPicture, cloudsPars } from './clouds';
+import { createStars } from './stars';
 
 const vertexShader = /* glsl */ `
   varying vec3 vWorld;
@@ -70,20 +71,9 @@ const fragmentShader = /* glsl */ `
     // only over open sky: clear of the towers in the photo
     float open = smoothstep(0.06, 0.2, ray.y + drop) * (1.0 - smoothstep(0.05, 0.16, dot(color, vec3(0.2126, 0.7152, 0.0722))));
 
-    // stars, one in some of the little cubes round the dome, a pixel wide: the city drowns most
-    vec3 p = ray * 85.0;
-    vec3 cube = floor(p);
-    float chance = hash(cube.xy + cube.z * 17.3);
-    vec3 spot = vec3(hash(cube.xy + 3.1 - cube.z), hash(cube.yz + 7.7 + cube.x), hash(cube.zx + 9.2 - cube.y)) * 0.5 + 0.25;
-    float size = pow(hash(cube.yz + cube.x * 5.5), 8.0);
-    float away = length(fract(p) - spot) / (max(length(fwidth(ray)) * 85.0, 0.004) * (0.62 + 0.5 * size));
-    float twinkle = 0.75 + 0.25 * sin(time * (1.0 + 3.0 * hash(cube.zx + 1.3)) + chance * 40.0);
-    float star = step(0.8, chance) * exp(-away * away * 1.6) * twinkle * (0.1 + 1.5 * size);
-
     // broken clouds drifting slowly, lit from below by the city and from above by the moon
     vec2 sheet = clouds(ray, moonDirection, time, 0.6);
     float facing = max(dot(ray, moonDirection), 0.0);
-    color += vec3(0.8, 0.85, 1.0) * star * open * exp(-sheet.x * 6.0);
     vec3 cloud = mix(vec3(0.085, 0.062, 0.066), vec3(0.03, 0.031, 0.046), smoothstep(0.05, 0.55, ray.y));
     cloud += vec3(0.1, 0.115, 0.15) * sheet.y * (0.25 + 1.6 * pow(facing, 24.0));
     color = mix(color, cloud, smoothstep(0.0, 0.8, sheet.x) * open * 0.85);
@@ -113,6 +103,11 @@ const fragmentShader = /* glsl */ `
     gl_FragColor.rgb += dither(gl_FragCoord.xy);
   }
 `;
+
+/** The few stars that the lights of the city do not drown, over a dome drawn with this sky. */
+export function createCityStars({ uniforms }: THREE.ShaderMaterial, radius?: number) {
+  return createStars({ count: 1500, moonDirection: uniforms.moonDirection.value, clock: uniforms.time as { value: number }, cover: 0.6, horizon: 0.42, radius });
+}
 
 const textures = new Map<string, THREE.Texture>();
 

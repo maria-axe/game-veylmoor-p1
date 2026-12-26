@@ -79,7 +79,7 @@ export class Forest extends Location {
     dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7));
     this.water = buildLake(builder, this.group, this.z, this.sky.haze, this.sky.starlight);
     this.station = this.buildStation();
-    this.cabin = buildCabin(builder, this.group, this.z, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
+    this.cabin = buildCabin(builder, this.group, this.z, car.trunk.luggage, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
     this.interactables.push(...this.cabin.interactables);
     this.group.add(this.sky.mesh);
   }
@@ -96,6 +96,12 @@ export class Forest extends Location {
     return 0.45 * THREE.MathUtils.smoothstep(-viewer.x, -FRONT - 60, -FRONT - 12);
   }
 
+  /** What there is for her in the back of the car. */
+  get things() {
+    const { hasFlashlight, luggage } = this.car.trunk;
+    return { isFlashlightLeft: hasFlashlight, suitcases: luggage.state };
+  }
+
   isAtCabin(viewer: THREE.Vector3) {
     return this.isAt(viewer) && this.cabin.isAt(viewer);
   }
@@ -110,6 +116,8 @@ export class Forest extends Location {
       this.station.settle();
       return this.car.moveTo(-850, this.z - 9, -Math.PI / 2, 0);
     }
+    // while developing, ?start=cabin&parked skips the drive to the door
+    if (import.meta.env.DEV && new URLSearchParams(location.search).has('parked')) return this.car.moveTo(-1464, -1440, -Math.PI / 2, 0);
     this.car.moveTo(ROAD_END + 12, this.z, -Math.PI / 2, 0);
   }
 
@@ -166,6 +174,8 @@ export class Forest extends Location {
     this.sky.mesh.position.set(viewer.x, 0, viewer.z);
     this.station.update(dt, viewer);
     this.cabin.update(dt, viewer);
+    this.car.trunk.isOffered = this.isAtCabin(this.car.position as THREE.Vector3);
+    this.car.trunk.isTimeForLuggage = this.cabin.firewood.isLit;
     // back by the car, what has just happened sinks in
     if (this.hasTalked && !this.hasCommented && Math.hypot(viewer.x - this.car.position.x, viewer.z - this.car.position.z) < 5) {
       this.hasCommented = true;

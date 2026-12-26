@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { CEILING, HALF } from '../building/garage/size';
-import { createCitySky } from '../../shared/city-sky';
+import { createCitySky, createCityStars } from '../../shared/city-sky';
 import { Location } from '../../shared/location';
 import { createPhotoMaterial } from '../../shared/materials';
 import { mergeNearby } from '../../shared/merge-static';
@@ -58,6 +58,7 @@ export class Street extends Location {
     sky.depthWrite = false;
     sky.defines = { DOME: '' };
     sky.uniforms.hazy.value = 1;
+    builder.scene.add(createCityStars(sky));
     this.buildGround();
     const facades = new Facades(builder, z);
     this.buildOwnBuilding(facades);

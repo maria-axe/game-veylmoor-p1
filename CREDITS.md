@@ -7,7 +7,7 @@ asset, credited or not, are in the `LICENSES.md` files under `public/`.
 
 | What | Author | Licence | Source | Changes |
 |---|---|---|---|---|
-| Carol's car, "Soft-Top 4x4" | Vinish | CC BY 4.0 | https://vinish.dev/free-3d-models/offroad-4x4s | repainted, chrome parts added, driver's door split off |
+| Carol's car, "Soft-Top 4x4" | Vinish | CC BY 4.0 | https://vinish.dev/free-3d-models/offroad-4x4s | repainted, chrome parts added, driver's door and tailgate split off, trunk cleared |
 | City view (`textures/city.jpg`) | Joe Ravi | CC BY-SA 3.0 | to be confirmed | used as the city seen from the building |
 | Wind in the woods, "20060824.forest03" | dobroide (freesound) | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Dobroide_-_20060824.forest03_(cc-by)_(freesound).wav | birdsong filtered out, looped |
 | Crickets, "Forest ambience" | Gravity Sound | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav | cut and looped |

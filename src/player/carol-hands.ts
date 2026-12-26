@@ -6,12 +6,15 @@ import * as THREE from 'three';
  */
 
 export type Side = 'Left' | 'Right';
+const SIDES: readonly Side[] = ['Left', 'Right'];
 
 /** Where a hand holds a wheel: the middle of the rim there, towards the hub, and away from her. */
 export interface Grip {
   point: THREE.Vector3;
   inward: THREE.Vector3;
   ahead: THREE.Vector3;
+  /** Which way the elbow goes; down and out when not said. */
+  elbow?: THREE.Vector3;
 }
 export type Grips = Record<Side, Grip>;
 
@@ -32,6 +35,8 @@ export class CarolHands {
   private hands = {} as Record<Side, Hand>;
   private meshes: THREE.SkinnedMesh[] = [];
   private isHolding = false;
+  /** How far the fingers of each hand are closed, from 0 to 1. */
+  private closed: Record<Side, number> = { Left: 0, Right: 0 };
   /** The arms as the clips left them, before they were lifted to carry something. */
   private lifted: [THREE.Object3D, THREE.Quaternion][] = [];
 
@@ -43,12 +48,13 @@ export class CarolHands {
 
   private curl(mesh: THREE.SkinnedMesh) {
     const { position, normal, skinIndex, skinWeight } = mesh.geometry.attributes;
-    const moved = new Float32Array(position.count * 3);
-    const turned = new Float32Array(position.count * 3);
+    // a shape for each hand, since only one of them may be holding something
+    const moved = SIDES.map(() => new Float32Array(position.count * 3));
+    const turned = SIDES.map(() => new Float32Array(position.count * 3));
     const names = mesh.skeleton.bones.map((bone) => bone.name);
     // not bindMatrixInverse: three keeps in it the armature's scale of 100
     const back = mesh.bindMatrix.clone().invert().setPosition(0, 0, 0);
-    for (const side of ['Left', 'Right'] as const) {
+    for (const [shape, side] of SIDES.entries()) {
       const index = names.indexOf(`${side}Hand`);
       if (index < 0) continue;
       const bind = mesh.skeleton.boneInverses[index].clone().invert();
@@ -94,14 +100,14 @@ export class CarolHands {
           .addScaledVector(axis, from.dot(axis))
           .addScaledVector(fingers, (ROUND - depth) * Math.sin(angle) + rest * Math.cos(angle))
           .addScaledVector(palm, ROUND - (ROUND - depth) * Math.cos(angle) + rest * Math.sin(angle));
-        bent.sub(p).multiplyScalar(share).applyMatrix4(back).toArray(moved, i * 3);
+        bent.sub(p).multiplyScalar(share).applyMatrix4(back).toArray(moved[shape], i * 3);
         const n = new THREE.Vector3().fromBufferAttribute(normal, i);
         const spun = n.clone().transformDirection(mesh.bindMatrix).applyAxisAngle(axis, angle).transformDirection(back);
-        spun.sub(n).multiplyScalar(share).toArray(turned, i * 3);
+        spun.sub(n).multiplyScalar(share).toArray(turned[shape], i * 3);
       }
     }
-    mesh.geometry.morphAttributes.position = [new THREE.BufferAttribute(moved, 3)];
-    mesh.geometry.morphAttributes.normal = [new THREE.BufferAttribute(turned, 3)];
+    mesh.geometry.morphAttributes.position = moved.map((shape) => new THREE.BufferAttribute(shape, 3));
+    mesh.geometry.morphAttributes.normal = turned.map((shape) => new THREE.BufferAttribute(shape, 3));
     mesh.geometry.morphTargetsRelative = true;
     mesh.updateMorphTargets();
   }
@@ -109,15 +115,28 @@ export class CarolHands {
   /** Bends each arm, elbow down and out, and puts the hand on its grip. Share: how much of the way this frame. */
   hold(grips: Grips, share: number) {
     this.isHolding = true;
-    for (const mesh of this.meshes) mesh.morphTargetInfluences![0] += (1 - mesh.morphTargetInfluences![0]) * share;
-    for (const side of ['Left', 'Right'] as const) this.reach(side, grips[side], share);
+    for (const side of SIDES) {
+      this.close(side, this.closed[side] + (1 - this.closed[side]) * share);
+      this.reach(side, grips[side], share);
+    }
   }
 
-  /** Holds what she carries over whatever her arms are doing; share grows to 1 as she takes hold. */
-  carry(grips: Grips, share: number) {
+  private close(side: Side, share: number) {
+    this.closed[side] = share;
+    for (const mesh of this.meshes) mesh.morphTargetInfluences![SIDES.indexOf(side)] = share;
+  }
+
+  /** Holds what she carries over whatever her arms are doing; the share of each grows to 1 as she takes hold. */
+  carry(grips: Grips, shares: Record<Side, number>) {
     this.isHolding = true;
-    for (const mesh of this.meshes) mesh.morphTargetInfluences![0] = share;
-    for (const side of ['Left', 'Right'] as const) {
+    for (const side of SIDES) {
+      const share = shares[side];
+      this.close(side, share);
+      if (share < 0.01) {
+        const { bone, rest } = this.hands[side];
+        bone.quaternion.copy(rest);
+        continue;
+      }
       for (const part of ['Arm', 'ForeArm']) {
         const bone = this.model.getObjectByName(`${side}${part}`)!;
         this.lifted.push([bone, bone.quaternion.clone()]);
@@ -132,7 +151,7 @@ export class CarolHands {
   }
 
   letGo(dt: number) {
-    for (const mesh of this.meshes) mesh.morphTargetInfluences![0] *= Math.exp(-12 * dt);
+    for (const side of SIDES) this.close(side, this.closed[side] * Math.exp(-12 * dt));
     if (!this.isHolding) return;
     this.isHolding = false;
     // the clips do not move the wrists, so nothing else would turn them back
@@ -156,7 +175,7 @@ export class CarolHands {
     const length = THREE.MathUtils.clamp(line.length(), Math.abs(upper - lower) + 0.01, upper + lower - 0.004);
     line.normalize();
     const bend = Math.acos(THREE.MathUtils.clamp((upper * upper + length * length - lower * lower) / (2 * upper * length), -1, 1));
-    const pole = new THREE.Vector3(out.x * 0.5, -1, out.z * 0.5);
+    const pole = grip.elbow?.clone() ?? new THREE.Vector3(out.x * 0.5, -1, out.z * 0.5);
     pole.addScaledVector(line, -pole.dot(line)).normalize();
     aim(arm, fore, line.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)));
     aim(fore, hand.bone, shoulder.clone().addScaledVector(line, length).sub(at(fore)));
@@ -168,7 +187,7 @@ export class CarolHands {
     const turn = basis(grip.ahead, grip.inward).multiply(basis(hand.fingers, hand.palm).transpose());
     const world = new THREE.Quaternion().setFromRotationMatrix(turn);
     const local = fore.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world);
-    hand.bone.quaternion.copy(hand.rest).slerp(local, this.meshes[0].morphTargetInfluences![0]);
+    hand.bone.quaternion.copy(hand.rest).slerp(local, this.closed[side]);
   }
 }
 

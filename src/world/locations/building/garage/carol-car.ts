@@ -7,7 +7,9 @@ import type { Grip } from '../../../../player/carol-hands';
 import { showSubtitle } from '../../../../ui/hud';
 import type { Builder } from '../../../shared/builder';
 import { AVENUE } from '../../outside/layout';
+import { keepOutOfTrunk, weather } from './car-paint';
 import { Tank } from './fuel';
+import { FLOOR, INSIDE, Trunk } from './trunk';
 import { isFootOnly } from '../../forest/cabin';
 import { groundHeight } from '../../../shared/ground';
 import { CEILING, HALF } from './size';
@@ -38,6 +40,15 @@ const TYRE = 0.42;
 const RIM = 0.195;
 const HOLD = THREE.MathUtils.degToRad(42);
 
+/** What the road and the rain leave their marks on, by the names in the model. */
+const WEATHERED = new Set(['Paint_Sunset', 'Chrome', 'Plastic', 'Canvas_Black', 'Tyre', 'Tyre_Block', 'Sidewall']);
+
+/** How dirty it is to begin with, after the hours that are skipped, and with every metre she drives. */
+const CLEAN = 0.05;
+const HOURS_OF_DIRT = 0.2;
+const DIRT_IN_TOWN = 1 / 4000;
+const DIRT_IN_WOODS = 1 / 1900;
+
 /** Past this the car cannot be in the garage any more. */
 const EAST_WALL = 11;
 
@@ -65,14 +76,15 @@ export class CarolCar {
   isWet: (at: THREE.Vector3) => boolean = () => false;
   private cabinLight;
   private tank = new Tank();
+  readonly trunk: Trunk;
   /** Held still while the story moves her elsewhere. */
   isHeld = false;
   private isOnDarkRoad = false;
   /** Seconds until she says she needs petrol; 0 when she is not about to. */
   private reminder = 0;
   private hasSeenStation = false;
-  /** One lamp for both headlights. Always in the scene, dark while she is away: adding it later would stall. */
-  private beam = new THREE.SpotLight(0xfff0d4, 0, 32, 0.62, 0.55, 1.1);
+  /** One lamp for both headlights, lent to her flashlight while she is out of the car. Always in the scene, dark while she is away: adding it later would stall. */
+  private beam = new THREE.SpotLight(0xfff0d4, 0);
   private collider: RAPIER.Collider;
 
   private place: THREE.Vector3; // the middle of the car, on the floor
@@ -81,6 +93,9 @@ export class CarolCar {
   private speed = 0;
   private steering = 0; // -1 to 1
   private rolled = 0;
+  /** From 0, just washed, to 1: it gathers as she drives. */
+  private readonly dirt = { value: CLEAN };
+  private readonly toCar = { value: new THREE.Matrix4() };
   private hasExplained = false;
 
   private handle = new THREE.Vector3();
@@ -132,7 +147,8 @@ export class CarolCar {
       },
       use: () => this.leave(),
     };
-    this.interactables = [way];
+    this.trunk = new Trunk(builder);
+    this.interactables = [way, this.trunk];
     this.cabinLight = builder.lights.add(0xffe2bc, 1.6, 2.4, [x, 1.75, z - 0.3]);
     this.cabinLight.isOn = false;
     builder.scene.add(this.beam, this.beam.target);
@@ -164,10 +180,16 @@ export class CarolCar {
     this.speed = rolling && Math.max(rolling, this.speed);
     this.steering = 0;
     this.isOnDarkRoad = true;
-    this.beam.distance = 65;
+    // the hours behind the wheel, and as much of this road as she has already done
+    this.dirt.value = Math.max(this.dirt.value, CLEAN + HOURS_OF_DIRT);
+    this.gatherDirt(Math.abs(x));
     // hours have gone by: enough to reach the next station, and not much more
     this.tank.level = 0.55;
     this.follow();
+  }
+
+  private gatherDirt(metres: number) {
+    this.dirt.value = Math.min(1, this.dirt.value + metres * (this.isOnDarkRoad ? DIRT_IN_WOODS : DIRT_IN_TOWN));
   }
 
   /** Puts the car back where a saved game left it, in the city. */
@@ -210,9 +232,10 @@ export class CarolCar {
     this.hinge.rotation.y = THREE.MathUtils.damp(this.hinge.rotation.y, this.isOpen ? OPEN : 0, 7, dt);
     // the lamp inside lights up with the door, and stays while she is in there
     const isIn = viewer.distanceTo(this.seat.position) < 0.8;
-    this.cabinLight.isOn = this.isOpen || isIn;
+    this.cabinLight.isOn = this.isOpen || isIn || this.trunk.isOpen;
+    this.trunk.update(dt);
     // the headlights come on with the door shut behind her
-    this.beam.intensity = isIn && !this.isOpen ? (this.isOnDarkRoad ? 150 : 55) : 0;
+    this.shine(isIn);
     // and so does the engine
     const isRunning = isIn && !this.isOpen;
     const isStarting = isRunning && !this.isRunning;
@@ -224,6 +247,22 @@ export class CarolCar {
     // nobody pumps with the engine going
     if (isRunning) this.tank.isFilling = false;
     hearOwnCar(isRunning, this.speed, this.isWet(this.place));
+  }
+
+  /** The lamp is the car's while she is in it, and the flashlight's when she has it in hand. */
+  private shine(isIn: boolean) {
+    const { beam, trunk } = this;
+    const isFlashlightOn = !isIn && !trunk.hasFlashlight;
+    trunk.flashlight.isOn = isFlashlightOn;
+    if (isFlashlightOn) return trunk.flashlight.light(beam);
+    beam.color.set(0xfff0d4);
+    beam.distance = this.isOnDarkRoad ? 65 : 32;
+    beam.angle = 0.62;
+    beam.penumbra = 0.55;
+    beam.decay = 1.1;
+    beam.intensity = isIn && !this.isOpen ? (this.isOnDarkRoad ? 150 : 55) : 0;
+    this.model!.localToWorld(beam.position.set(0, 1.05, 2.5));
+    this.model!.localToWorld(beam.target.position.set(0, 0.35, 11));
   }
 
   /** What she says to show the way. */
@@ -264,8 +303,13 @@ export class CarolCar {
       const material = (node as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
       if (!material?.isMeshStandardMaterial) return;
       material.envMap = this.builder.scene.environment;
-      material.envMapIntensity = material.metalness > 0.9 ? 1 : 0.35;
+      material.envMapIntensity = material.metalness > 0.9 ? 0.6 : 0.35;
+      if (material.name === 'Chrome') material.color.setScalar(0.42);
+      if (WEATHERED.has(material.name)) weather(material, this.dirt);
     });
+    for (const { node, steers } of this.tyres) if (!steers) keepOutOfTrunk(node, this.toCar, FLOOR - 0.03, INSIDE);
+    // after the shine is put on the car, which is not for the things in it
+    this.trunk.arrive(model);
     this.follow();
   }
 
@@ -278,6 +322,7 @@ export class CarolCar {
   private board() {
     if (this.speed !== 0 || this.isBlocked()) return;
     this.isLeaving = false;
+    this.trunk.setOpen(false);
     this.setDoor(true);
     // long enough to get in
     this.shutting = 1;
@@ -299,7 +344,7 @@ export class CarolCar {
     this.setDoor(false);
     if (this.isLeaving || this.hasExplained) return;
     this.hasExplained = true;
-    const keys = matchMedia('(pointer: coarse)').matches ? 'Arraste para dirigir · botão Frear' : 'W/S: acelerar e ré · A/D: virar · Espaço: frear · F: sair';
+    const keys = matchMedia('(pointer: coarse)').matches ? 'Analógico esquerdo: dirigir · botão Frear' : 'W/S: acelerar e ré · A/D: virar · Espaço: frear · F: sair';
     showSubtitle(keys, 6);
   }
 
@@ -397,6 +442,7 @@ export class CarolCar {
         this.place.copy(move.place);
         this.heading = move.heading;
         this.rolled += (this.speed * dt) / TYRE;
+        this.gatherDirt(Math.abs(this.speed) * dt);
         this.tank.burn(Math.abs(this.speed) * dt);
       }
     }
@@ -426,6 +472,7 @@ export class CarolCar {
     const wheel = this.wheel!;
     wheel.quaternion.copy(this.wheelRest).multiply(turn.setFromAxisAngle(new THREE.Vector3(0, 0, 1), this.steering * WHEEL_TURN));
     model.updateMatrixWorld(true);
+    this.toCar.value.copy(model.matrixWorld).invert();
 
     const at = (point: THREE.Vector3, lx: number, ly: number, lz: number) => model.localToWorld(point.set(lx, ly, lz));
     // both just outside the car's solid box, or it would hide them
@@ -435,8 +482,7 @@ export class CarolCar {
     at(this.exit, 1.75, 0.75 - this.offset.y, 0.1);
     at(this.seat.position, 0.42, 0.91, -0.14);
     at(this.center, 0, 1.3, 0);
-    at(this.beam.position, 0, 1.05, 2.5);
-    at(this.beam.target.position, 0, 0.35, 11);
+    this.trunk.follow(model, this.heading);
     this.seat.turn = this.heading;
     this.cabinLight.position.copy(at(new THREE.Vector3(), 0, 1.75, -0.3));
     this.collider.setTranslation({ x: this.place.x, y: 1.05 + this.place.y, z: this.place.z });

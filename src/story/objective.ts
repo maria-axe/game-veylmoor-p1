@@ -21,13 +21,21 @@ export interface Progress {
   hasTalked: boolean;
   /** The hearth of the cabin: logs in her arms, logs in it, and how many it takes. */
   firewood: { carried: number; laid: number; needed: number; isLit: boolean; hasEntered: boolean };
+  /** In the back of the car: her flashlight, and the suitcases she fetches once the fire burns. */
+  things: { isFlashlightLeft: boolean; suitcases: { brought: number; isCarrying: boolean; needed: number } };
 }
 
-function aboutFire({ carried, laid, needed, isLit, hasEntered }: Progress['firewood']) {
-  // what comes after the fire is not written yet
-  if (isLit) return '';
+function aboutSuitcases({ brought, isCarrying, needed }: Progress['things']['suitcases']) {
+  if (isCarrying) return 'Leve a mala para dentro, perto da lareira';
+  // what comes after is not written yet
+  return brought < needed ? `Pegue as suas malas no porta-malas (${brought} de ${needed})` : '';
+}
+
+function aboutCabin({ firewood: { carried, laid, needed, isLit, hasEntered }, things }: Progress) {
+  if (isLit) return aboutSuitcases(things.suitcases);
   if (laid >= needed) return 'Acenda a lareira';
   if (carried + laid >= needed) return 'Leve a lenha para a lareira';
+  if (things.isFlashlightLeft && !hasEntered && !carried && !laid) return 'Pegue a lanterna no porta-malas do carro';
   if (!hasEntered && !carried && !laid) return 'Vá até a cabana';
   return `Pegue lenha na pilha ao lado da cabana (${carried + laid} de ${needed})`;
 }
@@ -42,7 +50,7 @@ export function objective(progress: Progress) {
       if (progress.isByCabin) return 'Estacione ao lado da cabana e desça';
       return progress.isUpTheHill ? 'Siga a trilha contornando o lago' : 'Vire à esquerda e suba a estrada de terra';
     }
-    return aboutFire(progress.firewood);
+    return aboutCabin(progress);
   }
   if (progress.isOnForestRoad) {
     if (progress.isFilling) return 'Espere o tanque encher';

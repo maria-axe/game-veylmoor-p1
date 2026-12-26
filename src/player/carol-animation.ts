@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import { aim, CarolHands, type Grips } from './carol-hands';
+import { aim, CarolHands, type Grips, type Side } from './carol-hands';
 
 export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge' | 'drive';
 
@@ -238,11 +238,11 @@ export class CarolAnimation {
     }
   }
 
-  /** grips: where each hand holds a wheel, or a load when carrying (from 0 to 1) is given. */
-  update(dt: number, grips?: Grips, carrying?: number) {
+  /** grips: where each hand holds a wheel, or what she carries when carrying (from 0 to 1 for each) is given. */
+  update(dt: number, grips?: Grips, carrying?: Record<Side, number>) {
     this.hands.lower();
     this.mixer.update(dt);
-    if (grips && carrying !== undefined) this.hands.carry(grips, carrying);
+    if (grips && carrying) this.hands.carry(grips, carrying);
     else if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));
     else this.hands.letGo(dt);
   }

@@ -6,6 +6,7 @@ import { unlockSoundEffects } from './audio/sound-effects';
 import { unlockStreetSounds } from './audio/street-sounds';
 import { unlockAudio } from './audio/voice';
 import { createRenderer, createScene } from './core/create-renderer';
+import { createFrameLimit, TOUCH_FPS } from './core/frame-limit';
 import { loadGame } from './core/game-loading';
 import { clearSave, loadCheckpoint, type Checkpoint } from './core/save';
 import { createGameFrame } from './core/game-loop';
@@ -97,7 +98,10 @@ Promise.all([level.ready, carol.ready])
 const adaptResolution = createAdaptiveResolution(renderer);
 const timer = new THREE.Timer();
 const performanceMeter = createPerformanceMeter(renderer);
-renderer.setAnimationLoop(() => {
+// phones only: a computer draws as fast as its screen
+const isDue = isTouchDevice() ? createFrameLimit(TOUCH_FPS) : () => true;
+renderer.setAnimationLoop((now) => {
+  if (!isDue(now)) return;
   timer.update();
   performanceMeter.update();
   const dt = Math.min(timer.getDelta(), 0.05);

@@ -161,6 +161,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         hasTalked: forest.hasTalked,
         ...state,
         firewood: forest.firewood,
+        things: forest.things,
         isAtCabin: forest.isAtCabin(viewer),
         isByCabin: forest.isByCabin(viewer),
         isUpTheHill: viewer.x < HILL.top,

@@ -10,17 +10,20 @@ menus and action prompts.
     src/
       main.ts                  only wires the parts together
       core/                    knows nothing about the apartment
-        create-renderer.ts, game-loading.ts, game-loop.ts, interaction.ts, settings.ts
+        create-renderer.ts, game-loading.ts, game-loop.ts, interaction.ts, settings.ts,
+        adaptive-resolution.ts, frame-limit.ts
       input/input.ts
       player/
         carol.ts               movement and collision
         carol-animation.ts, follow-camera.ts
+        burden.ts, carrying.ts what she holds (arms, left hand, right hand) and how she holds it
       world/
         create-world.ts        assembles every place and connects them
         shared/                builder, location, light-pool, materials, assets, art, random,
-                               room-visibility, merge-static, prepare-graphics
+                               room-visibility, merge-static, prepare-graphics, stars
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
-                               sign, picture-frame, ceiling-lamp, pleated-curtain, window-sky
+                               sign, picture-frame, ceiling-lamp, pleated-curtain, window-sky,
+                               flashlight, luggage
         locations/             one folder per place
           apartment/
             bedroom/           bedroom, bedroom-door, bedroom-window, computer-desk, wallpaper,
@@ -33,7 +36,7 @@ menus and action prompts.
             corridor/          corridor, apartment-door, front-door
             elevator/          elevator, elevator-cabin
             rooftop/           rooftop, rooftop-materials, pool, seating, flowers, night-sky
-            garage/            garage
+            garage/            garage, carol-car, car-paint, trunk
           road/, forest/, cabin/   created when we build them
       audio/                   rain, sound-effects, voice
       ui/                      hud, loading-screen, floor-panel, performance-meter
