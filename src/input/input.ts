@@ -1,5 +1,6 @@
 import { hold } from '../core/hold';
 import { settings } from '../core/settings';
+import { Stick } from './stick';
 
 /** Keyboard, mouse and touch turned into the same actions. */
 export class Input {
@@ -11,10 +12,11 @@ export class Input {
   private vehiclePressed = false;
   private viewPressed = false;
   private brakeHeld = false;
-  private moveTouch: { id: number; x: number; y: number; dx: number; dy: number } | null = null;
+  private stick: Stick;
   private lookTouch: { id: number; x: number; y: number } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement, jumpButton: HTMLButtonElement, viewButton: HTMLButtonElement) {
+  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement, jumpButton: HTMLButtonElement, viewButton: HTMLButtonElement, stick: HTMLElement) {
+    this.stick = new Stick(stick);
     viewButton.addEventListener('pointerdown', () => (this.viewPressed = true));
     jumpButton.addEventListener('pointerdown', () => {
       this.jumpPressed = true;
@@ -47,16 +49,11 @@ export class Input {
 
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
+      this.lookTouch ??= { id: e.pointerId, x: e.clientX, y: e.clientY };
       canvas.setPointerCapture(e.pointerId);
-      const touch = { id: e.pointerId, x: e.clientX, y: e.clientY };
-      if (e.clientX < innerWidth / 2) this.moveTouch ??= { ...touch, dx: 0, dy: 0 };
-      else this.lookTouch ??= touch;
     });
     canvas.addEventListener('pointermove', (e) => {
-      if (this.moveTouch?.id === e.pointerId) {
-        this.moveTouch.dx = e.clientX - this.moveTouch.x;
-        this.moveTouch.dy = e.clientY - this.moveTouch.y;
-      } else if (this.lookTouch?.id === e.pointerId) {
+      if (this.lookTouch?.id === e.pointerId) {
         this.lookX += (e.clientX - this.lookTouch.x) * 2;
         this.lookY += (e.clientY - this.lookTouch.y) * 2;
         this.lookTouch.x = e.clientX;
@@ -64,7 +61,6 @@ export class Input {
       }
     });
     const end = (e: PointerEvent) => {
-      if (this.moveTouch?.id === e.pointerId) this.moveTouch = null;
       if (this.lookTouch?.id === e.pointerId) this.lookTouch = null;
     };
     canvas.addEventListener('pointerup', end);
@@ -77,17 +73,14 @@ export class Input {
     const held = (...codes: string[]) => Number(codes.some((code) => this.keys.has(code)));
     let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     let y = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
-    if (this.moveTouch) {
-      x = this.moveTouch.dx / 60;
-      y = -this.moveTouch.dy / 60;
-    }
+    if (this.stick.isHeld) ({ x, y } = this.stick.move());
     const length = Math.max(1, Math.hypot(x, y));
     return { x: x / length, y: y / length };
   }
 
-  /** Shift on the keyboard; on touch, drag the finger far. */
+  /** Shift on the keyboard; on touch, push the stick past its ring. */
   running() {
-    if (this.moveTouch) return Math.hypot(this.moveTouch.dx, this.moveTouch.dy) > 110;
+    if (this.stick.isHeld) return this.stick.isRunning;
     return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
   }
 

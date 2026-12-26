@@ -6,6 +6,8 @@ import { addFloor, HILL } from '../../shared/ground';
 import { createPhotoMaterial } from '../../shared/materials';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 import { CABIN_AT, FRONT } from './cabin';
+import { isTouchDevice } from '../../../core/settings';
+import { spareReflection } from '../../shared/reflection';
 import { createSand, createWeeds } from './track';
 import { windTime } from '../../shared/sway';
 
@@ -288,11 +290,12 @@ function createStones(random: () => number) {
 
 /** The sheet of water, a mirror of the night. */
 function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, shore: THREE.Texture, starlight: { value: number }) {
+  const isTouch = isTouchDevice();
   // drawn flat in its own plane, about the middle of the lake, then laid down
   const outline = WATER.map(([x, at]) => new THREE.Vector2(x - LAKE.x, LAKE.at - at));
   const water = new Reflector(new THREE.ShapeGeometry(new THREE.Shape(outline)), {
-    textureWidth: 960,
-    textureHeight: 540,
+    textureWidth: isTouch ? 480 : 960,
+    textureHeight: isTouch ? 270 : 540,
     multisample: 0,
     clipBias: 0.02,
     shader,
@@ -307,16 +310,11 @@ function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, shore
   material.needsUpdate = true;
   water.rotation.x = -Math.PI / 2;
   water.position.set(LAKE.x, HILL.height + 0.06, z + LAKE.at);
-  // drawn again every other frame: the picture stays true to where things are in between
-  const reflect = water.onBeforeRender;
-  let skip = false;
-  water.onBeforeRender = (...args) => {
-    skip = !skip;
-    if (!skip) return;
-    starlight.value = 0.1;
-    reflect.apply(water, args);
-    starlight.value = 1;
-  };
+  spareReflection(water, {
+    every: isTouch ? 3 : 2,
+    before: () => (starlight.value = 0.1),
+    after: () => (starlight.value = 1),
+  });
   return water;
 }
 

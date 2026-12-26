@@ -36,7 +36,12 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
   return (out: boolean) => {
     if (out === isOut) return;
     isOut = out;
-    if (!out) return void left.splice(0).forEach((object) => object.layers.set(0));
+    if (!out) {
+      return void left.splice(0).forEach((object) => {
+        object.layers.set(0);
+        object.matrixAutoUpdate = true;
+      });
+    }
     const box = new THREE.Box3();
     const collect = (object: THREE.Object3D) => {
       if (skip.includes(object)) return;
@@ -45,6 +50,8 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
       const still = (object as THREE.Mesh).isMesh && !(object as THREE.SkinnedMesh).isSkinnedMesh;
       if (still && isBehind(box.setFromObject(object))) {
         object.layers.set(1);
+        // nothing moves there meanwhile: thousands of places need not be worked out every frame
+        object.matrixAutoUpdate = false;
         left.push(object);
       }
       object.children.forEach(collect);

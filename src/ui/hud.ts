@@ -2,6 +2,8 @@ import { settings } from '../core/settings';
 
 const subtitle = document.querySelector<HTMLDivElement>('#subtitle')!;
 export const jumpButton = document.querySelector<HTMLButtonElement>('#jump')!;
+/** Where the thumb walks and drives, on touch. */
+export const stick = document.querySelector<HTMLDivElement>('#stick')!;
 export const interactButton = document.querySelector<HTMLButtonElement>('#interact')!;
 
 export const viewButton = document.querySelector<HTMLButtonElement>('#view')!;

@@ -94,6 +94,10 @@ menus and action prompts.
 ## Road, forest and cabin
 Outdoor places will be loaded only when the story gets there, so they do not slow down the apartment.
 
+## Reflections and far places
+`spareReflection` (`shared/reflection.ts`) is used by every mirror and by the lake: it draws only what shows. What `leftOut`
+in `create-world.ts` leaves out of the drawing also stops having its place worked out each frame.
+
 ## Checking a change
 `npm run build`, then a walkthrough that walks, opens doors, turns lights on and changes floors.
 

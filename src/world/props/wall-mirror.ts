@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import { isTouchDevice } from '../../core/settings';
+import { spareReflection } from '../shared/reflection';
 import type { Builder, Vec3 } from '../shared/builder';
 
 interface MirrorOptions {
@@ -10,20 +11,6 @@ interface MirrorOptions {
   color: number;
   /** Reflection resolution on computer and on touch devices. */
   resolution: { desktop: [number, number]; touch: [number, number] };
-}
-
-/** The reflection is redrawn every other frame: it costs a second drawing of the house. */
-function reflectEveryOtherFrame(glass: Reflector) {
-  const reflect = glass.onBeforeRender;
-  let last = 0;
-  let skip = false;
-  glass.onBeforeRender = (...args) => {
-    const now = performance.now();
-    // never skip the first frame after being out of sight: it would show an old picture
-    skip = now - last < 100 && !skip;
-    last = now;
-    if (!skip) reflect.apply(glass, args);
-  };
 }
 
 /** A real mirror. It draws the house a second time, so hide it when it cannot be seen. */
@@ -36,7 +23,7 @@ export class WallMirror {
     this.glass.position.set(...position);
     this.glass.rotation.y = turn;
     this.glass.userData.isDynamic = true;
-    reflectEveryOtherFrame(this.glass);
+    spareReflection(this.glass);
     builder.scene.add(this.glass);
     builder.mirrors.push(this.glass);
   }
