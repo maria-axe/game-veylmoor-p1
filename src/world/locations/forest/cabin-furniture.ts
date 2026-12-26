@@ -9,14 +9,17 @@ interface House {
   back: number;
   half: number;
   z: number;
+  /** How high the group stands. */
+  lift: number;
   solid: (size: Vec3, position: Vec3, isWall?: boolean) => unknown;
 }
 
 /**
  * The things in and about the cabin, all of them old. They go in its group, so they stand on
- * top of the hill. Returns those indoors, which need not be drawn while the door is shut.
+ * top of the hill. Returns those indoors, which need not be drawn while the door is shut,
+ * and the gramophone.
  */
-export function furnish(builder: Builder, group: THREE.Group, { front, back, half, z, solid }: House) {
+export function furnish(builder: Builder, group: THREE.Group, { front, back, half, z, lift, solid }: House) {
   const indoors = new THREE.Group();
   group.add(indoors);
   const worn = new Map<string, THREE.Material>();
@@ -50,7 +53,11 @@ export function furnish(builder: Builder, group: THREE.Group, { front, back, hal
         const size = bounds.getSize(new THREE.Vector3());
         object.traverse((node) => {
           node.castShadow = false;
-          if (node instanceof THREE.Mesh) node.material = age(node.material as THREE.Material, tone);
+          if (!(node instanceof THREE.Mesh)) return;
+          const material = node.material as THREE.Material;
+          // the candles and oil lamps come lit; nobody has lit these for years
+          if (material.name.endsWith('_flame')) node.visible = false;
+          else node.material = age(material, tone);
         });
         then?.(object, bounds.max.y);
         (isOutside ? group : indoors).add(object);
@@ -147,7 +154,7 @@ export function furnish(builder: Builder, group: THREE.Group, { front, back, hal
   put('wicker_basket_01', front + 0.6, -1.5, { ...outside, y: 0.09, blocks: false });
   put('pot_enamel_01', front + 1.6, 4, { ...outside, y: 0.09, blocks: false });
 
-  leaveAntiques(builder, indoors, group, { front, back, half, z, solid });
+  const gramophone = leaveAntiques(builder, indoors, group, { front, back, half, z, lift, solid });
 
-  return indoors;
+  return { indoors, gramophone };
 }

@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { hearFire } from '../../../audio/fire-sounds';
 import { say } from '../../../audio/voice';
-import { playCarDoor } from '../../../audio/street-sounds';
+import { playCarDoor, sideOf } from '../../../audio/street-sounds';
 import type { Interactable } from '../../../core/interaction';
 import { saveCheckpoint } from '../../../core/save';
 import type { Builder, Vec3 } from '../../shared/builder';
@@ -12,7 +11,8 @@ import { paint } from '../outside/paint';
 import { buildOmens } from './omens';
 import { furnish } from './cabin-furniture';
 import { growWoods } from './cabin-woods';
-import { createFire } from './fire';
+import { createLogLook, Woodpile } from './firewood';
+import { Hearth } from './hearth';
 import { dusty } from './dust';
 import { createBark, createBushes, createSand, createWeeds } from './track';
 
@@ -35,19 +35,19 @@ const WINDOW = 2.7;
 /** Metres covered by one picture of boards and of bricks. */
 const BOARDS = 4.2;
 const BRICKS = 2;
-/** Where the roof starts and where it peaks. */
-const EAVES = 4.5;
+/** Where the roof starts and where it peaks: high enough for her head at the top of the stair, by the wall. */
+const EAVES = 5.1;
 /** The bedroom floor, and the stair up to it along the north wall: its width, and where it runs, from the front. */
 const UPSTAIRS = TALL + 0.08;
 const STAIR = 1.2;
 const [FOOT, HEAD] = [1.1, 4.9];
-const RIDGE = 9.5;
+const RIDGE = 10.1;
 /** What is kept clear of trees: the trail and the clearing about the cabin, as x and at. */
 export const inClearing = (x: number, at: number) => x > FRONT - 18 && x < FRONT + 24 && Math.abs(at - CABIN_AT) < 17;
 
 /**
- * The end of the road: a cabin with one lamp still lit, that can be walked into. What happens
- * there is not written yet.
+ * The end of the road: a cabin without a light in it, that can be walked into. She has to
+ * fetch firewood and light the hearth herself; what happens after that is not written yet.
  */
 export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: number, isTaken: (x: number, at: number) => boolean) {
   const { random } = builder;
@@ -98,7 +98,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   const tile = createMaterial({ color: 0x5d5a52, roughness: 1 });
   const clay = createMaterial({ color: 0x9a5530, roughness: 0.8 });
   const soot = createMaterial({ color: 0x050403, roughness: 1 });
-  const lampGlass = createMaterial({ color: 0x201a10, emissive: 0xffc070, emissiveIntensity: 2 });
+  // lamps long out, their glass sooted
+  const lampGlass = createMaterial({ color: 0x14110c, roughness: 0.35 });
 
   /** Lays a picture over a box at its true size, the grain running the long way. */
   const lay = (mesh: THREE.Mesh, [w, h, d]: Vec3, tile: number) => {
@@ -135,8 +136,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   solid([14, 1.4, 0.4], [FRONT - 9, 0.7, z - 17]);
   solid([0.4, 1.4, 34], [FRONT - 15.5, 0.7, z]);
 
-  // the house on the cover of the game: two floors of dark boards under a steep gable, amber
-  // behind drawn curtains, and a wooden veranda on each floor
+  // the house on the cover of the game: two floors of dark boards under a steep gable and a
+  // wooden veranda on each floor
   box([deep, 0.06, HALF * 2], planking, middle, 0.03, 0);
   box([0.25, TALL, HALF * 2], logs, BACK, TALL / 2, 0);
   block([0.25, TALL, HALF * 2], BACK, 0);
@@ -210,7 +211,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     }
   }
 
-  // windows: amber through curtains not quite drawn, as on the cover; one of them dark
+  // windows: all dark on her arrival; once the fire burns, it shows through the curtains below
   const curtains = paint(128, 96, (draw) => {
     const glow = draw.createRadialGradient(64, 56, 6, 64, 56, 84);
     glow.addColorStop(0, '#d9a04c');
@@ -227,19 +228,20 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       draw.fill();
     }
   });
-  const amber = new THREE.MeshStandardMaterial({ map: curtains, emissive: 0xffffff, emissiveMap: curtains, emissiveIntensity: 0.9, color: 0x222222 });
-  const darkGlass = createMaterial({ color: 0x07090c, roughness: 0.1, metalness: 0.6 });
+  const amber = new THREE.MeshStandardMaterial({ map: curtains, emissive: 0xffffff, emissiveMap: curtains, emissiveIntensity: 0, color: 0x14110e, roughness: 0.4 });
+  const darkGlass = createMaterial({ color: 0x050607, roughness: 0.55, metalness: 0.1 });
   const pane = (material: THREE.Material, x: number, y: number, at: number, turn: number, w = 1.15, h = 0.95) => {
     const frame = builder.group([x, y, z + at], turn, group);
     const glass = builder.mesh(new THREE.PlaneGeometry(w, h), material, [0, 0, 0.01], frame);
     glass.castShadow = false;
+    glass.userData.isDynamic = material === amber;
     for (const [bw, bh, bx, by] of [[w + 0.16, 0.09, 0, h / 2], [w + 0.24, 0.1, 0, -h / 2], [0.09, h, -w / 2, 0], [0.09, h, w / 2, 0], [0.05, h, 0, 0], [w, 0.05, 0, 0.08]]) {
       builder.box([bw, bh, 0.06], wood, [bx, by, 0.04], frame).castShadow = false;
     }
   };
   pane(amber, FRONT + 0.13, 1.7, 2.9, Math.PI / 2, 1.35, 1.15);
   pane(darkGlass, FRONT + 0.13, 1.7, -2.9, Math.PI / 2, 1.35, 1.15);
-  pane(amber, FRONT + 0.13, TALL + 1.45, -2.7, Math.PI / 2);
+  pane(darkGlass, FRONT + 0.13, TALL + 1.45, -2.7, Math.PI / 2);
   pane(darkGlass, FRONT + 0.13, TALL + 1.45, WINDOW, Math.PI / 2);
   pane(darkGlass, FRONT + 0.13, TALL + 1.15, 0, Math.PI / 2, 0.95, 1.95);
   // one of them boarded up, badly
@@ -281,7 +283,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     box([0.2, 0.05, 0.2], wood, FRONT + 0.22, y + 0.13, at);
   }
 
-  // the lamp somebody still leaves on
+  // the lamp by the door
   box([0.14, 0.22, 0.14], lampGlass, FRONT + 0.22, 2.1, -1.3);
 
   // tall bare trunks round about, as on the cover
@@ -313,15 +315,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   // outside: a footing of brick, split firewood stacked by the wall, a stump and its axe
   for (const side of [-1, 1]) box([deep, 0.45, 0.12], bricks, middle, 0.22, side * (HALF + 0.14));
   const cut = createMaterial({ color: 0x8a6a48, roughness: 1 });
-  const log = (x: number, y: number, at: number, length: number, r: number) => {
-    const piece = builder.mesh(new THREE.CylinderGeometry(r, r, length, 8), [bark, cut, cut] as unknown as THREE.Material, [x, y, z + at], group);
-    piece.rotation.z = Math.PI / 2;
-    piece.castShadow = false;
-    piece.userData.isDynamic = true;
-  };
-  for (let row = 0; row < 5; row++) {
-    for (let i = 0; i < 9 - row; i++) log(FRONT - 1.2 + random() * 0.08, 0.1 + row * 0.17, HALF + 0.45 + (i + row / 2) * 0.19, 0.75, 0.095);
-  }
+  const look = createLogLook(random);
+  const pile = new Woodpile(random, group, look, FRONT - 1.2, z + HALF + 1.25, lift);
   solid([0.8, 0.9, 1.8], [FRONT - 1.2, 0.45, z + HALF + 1.25]);
   builder.mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.55, 12), bark, [FRONT + 4.2, 0.27, z + 10], group);
   builder.mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 12), cut, [FRONT + 4.2, 0.56, z + 10], group);
@@ -340,14 +335,15 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   box([0.9, 0.08, 2.5], bricks, BACK + 0.6, 0.08, 0);
   box([0.05, 1.2, 1.5], soot, BACK + 0.16, 0.6, 0);
   solid([0.8, 1.4, 2.4], [BACK + 0.4, 0.7, z]);
-  for (const [at, turn] of [[-0.18, 0.5], [0.2, -0.4]]) box([0.16, 0.16, 0.7], wood, BACK + 0.42, 0.2, at).rotation.y = turn;
+  const hearth = new Hearth(builder, group, pile, look, BACK + 0.45, z, lift);
   for (let x = BACK + 0.9; x < FRONT - 0.3; x += 1.5) {
     const isOverStair = x > FRONT - HEAD && x < FRONT - FOOT;
     box([0.2, 0.22, HALF * 2 - (isOverStair ? STAIR : 0)], wood, x, TALL - 0.11, isOverStair ? STAIR / 2 : 0);
   }
   for (const at of [-HALF + 0.17, HALF - 0.17]) {
     box([deep - 0.3, 0.16, 0.07], wood, middle, 0.14, at);
-    for (const x of [BACK + 0.2, middle, FRONT - 0.2]) box([0.16, TALL, 0.1], wood, x, TALL / 2, at);
+    // none in the way of the stair
+    for (const x of at < 0 ? [BACK + 0.2, FRONT - 0.2] : [BACK + 0.2, middle, FRONT - 0.2]) box([0.16, TALL, 0.1], wood, x, TALL / 2, at);
   }
 
   // the stair, its handrail and the rail round the well upstairs
@@ -366,6 +362,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   for (let at = -HALF + 0.3; at <= rim; at += 0.3) box([0.05, 1, 0.05], wood, FRONT - FOOT, UPSTAIRS + 0.5, at);
   // what keeps her out from under the stair, and from falling down its well
   solid([run, UPSTAIRS + 1, 0.08], [FRONT - (FOOT + HEAD) / 2, (UPSTAIRS + 1) / 2, z + rim + 0.02]);
+  // her shoulder is wider than what stops her: kept off the wall, all the way up
+  solid([deep, TALL + 2.4, 0.08], [middle, (TALL + 2.4) / 2, z - HALF + 0.165]);
   solid([0.1, 2.2, STAIR], [FRONT - HEAD - 0.02, 1.1, z - HALF + STAIR / 2]);
   solid([0.08, 1, STAIR], [FRONT - FOOT + 0.04, UPSTAIRS + 0.55, z - HALF + STAIR / 2]);
   // the walls of the bedroom; on the low side of the roof she stops before her head meets it
@@ -376,7 +374,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   for (const side of [-1, 1]) {
     box([deep - 0.25, 0.05, HALF / Math.cos(slope)], boards, middle, RIDGE - 0.05 - (HALF / 2) * Math.tan(slope), side * (HALF / 2)).rotation.x = side * slope;
   }
-  for (const x of [BACK + 1.2, middle, FRONT - 1.2]) box([0.18, 0.2, 5.4], wood, x, 6.3, 0);
+  for (const x of [BACK + 1.2, middle, FRONT - 1.2]) box([0.18, 0.2, 5.4], wood, x, 6.9, 0);
   box([0.35, 3.4, 1.2], bricks, BACK + 0.25, UPSTAIRS + 1.7, 0);
   solid([0.45, 2, 1.2], [BACK + 0.3, UPSTAIRS + 1, z]);
   for (const at of [-2.7, WINDOW]) pane(darkGlass, FRONT - 0.13, TALL + 1.45, at, -Math.PI / 2);
@@ -387,11 +385,6 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     if (!isWell) return x > FRONT - FOOT && at < rim ? null : lift + UPSTAIRS;
     return lift + THREE.MathUtils.clamp((FRONT - FOOT + 0.3 - x) / (run + 0.25), 0, 1) * UPSTAIRS;
   });
-
-  // the fire in the hearth
-  const flames = createFire(random);
-  flames.position.set(BACK + 0.45, 0.14, z);
-  group.add(flames);
 
   // claw marks by the door
   const claws = paint(64, 128, (draw) => {
@@ -476,12 +469,12 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     [FRONT + 1.4, 0.7, z - 5.9, 1.3],
     [FRONT + 1.4, 0.8, z + 6, 1.4],
     [FRONT - 2, 0.6, z - 6.4, 1.2], [FRONT - 3, 0.6, z + 6.6, 1.2],
-    [FRONT + 3, 9, z + 3.2, 0.8], [FRONT + 3.1, 8.1, z + 2.1, 0.6], [FRONT + 2.8, 9.8, z + 4.4, 1],
+    [FRONT + 3, 9.6, z + 3.2, 0.8], [FRONT + 3.1, 8.7, z + 2.1, 0.6], [FRONT + 2.8, 10.4, z + 4.4, 1],
   ], 0.7));
   // ivy climbing the corners and the chimney
   const ivy: [number, number, number, number][] = [];
   for (let i = 0; i < 26; i++) ivy.push([FRONT + 0.16, 0.2 + random() ** 1.5 * 4.6, z + (i % 2 ? 1 : -1) * (HALF - random() * 0.5), 0.16 + random() * 0.2]);
-  for (let i = 0; i < 16; i++) ivy.push([BACK - 0.4 + random() * 0.4, 1 + random() * 9, z - 1 + random() * 0.3, 0.2 + random() * 0.25]);
+  for (let i = 0; i < 16; i++) ivy.push([BACK - 0.85 + random() * 0.3, 1 + random() * 9, z - 1 + random() * 0.3, 0.2 + random() * 0.25]);
   group.add(createBushes(random, ivy, 0.65));
   const tufts: [number, number, number, number][] = [];
   for (let i = 0; i < 2600; i++) {
@@ -497,22 +490,15 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   for (let i = 0; i < 90; i++) tufts.push([FRONT + 2.35 + random() * 0.25, 0, z + (random() - 0.5) * 9.4, 0.15 + random() * 0.25]);
   group.add(createWeeds(random, tufts));
   group.position.y = lift;
-  const indoors = furnish(builder, group, { front: FRONT, back: BACK, half: HALF, z, solid });
+  const { indoors, gramophone } = furnish(builder, group, { front: FRONT, back: BACK, half: HALF, z, lift, solid });
   growWoods(parent, FRONT, z, random, (x, at) => isTaken(x, at + CABIN_AT));
-
-  const lamp = builder.lights.add(0xffc070, 8, 11, [FRONT + 0.6, 2.1 + lift, z - 1.3]);
-  lamp.fade = 30;
-  builder.lights.add(0x9fb8a0, 14, 18, [BACK - 4, 5 + lift, z + 4]).fade = 8;
-  builder.lights.add(0xffa640, 6, 8, [FRONT + 1.4, TALL + 1.2 + lift, z - 2.6]).fade = 5;
-  const fire = builder.lights.add(0xff7a1e, 12, 10, [BACK + 0.9, 0.9 + lift, z]);
-  builder.lights.add(0xffbe78, 5, 7, [middle + 0.6, 1.5 + lift, z + 2.2]);
-  builder.lights.add(0xffbe78, 7, 8, [BACK + 1.4, UPSTAIRS + 1.5 + lift, z + 1.3]);
 
   let open = false;
   let swing = 0;
   let time = 0;
   let isInside = false;
   let hasArrived = false;
+  let hasEntered = false;
   /** Whether she stands in the doorway, where the door cannot shut. */
   let isInWay = false;
   let isUp = false;
@@ -528,11 +514,19 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   };
 
   return {
-    door,
+    interactables: [door, pile, hearth, gramophone, gramophone.others] as Interactable[],
+    /** How far she is with the fire. */
+    get firewood() {
+      return { ...hearth.state, hasEntered };
+    },
     /** True from the end of the road on. */
     isAt: (viewer: THREE.Vector3) => viewer.x < ROAD_END + 20,
     get isInside() {
       return isInside;
+    },
+    /** True while the gramophone plays. */
+    get isMusicOn() {
+      return gramophone.isPlaying;
     },
     update(dt: number, viewer: THREE.Vector3) {
       time += dt;
@@ -543,12 +537,11 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
         say('roadEnds');
       }
       isInside = viewer.x < FRONT && viewer.x > BACK && Math.abs(viewer.z - z) < HALF;
+      hasEntered ||= isInside;
       isUp = viewer.y > lift + 2;
       isInWay = Math.abs(viewer.x - FRONT) < 0.55 && Math.abs(viewer.z - z) < DOOR + 0.3;
       door.position.x = viewer.x < FRONT ? FRONT - 0.45 : FRONT + 0.45;
       omens.update(dt);
-      // the lamp at the door stutters now and then
-      lamp.intensity = Math.sin(time * 0.6) > 0.93 && Math.sin(time * 37) > 0 ? 1.5 : 7 + Math.sin(time * 13) * 0.5;
       swing = THREE.MathUtils.damp(swing, open ? 1 : 0, 4, dt);
       hinge.rotation.y = swing * SWUNG;
       // solid once it has swung, but never closing on her where she stands
@@ -558,12 +551,20 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       if (!open) isLeafSolid = false;
       else if (swing > 0.9 && isClear) isLeafSolid = true;
       leaf.setEnabled(isLeafSolid);
-      fire.intensity = 10 + Math.sin(time * 11) * 1.8 + Math.sin(time * 27) * 1.2;
       // nothing indoors can be seen with the door shut
-      indoors.visible = flames.visible = isInside || swing > 0.02;
+      indoors.visible = hearth.isVisible = isInside || swing > 0.02;
       // loudest by the hearth, muffled upstairs, and only a little of it out of an open door
       const near = THREE.MathUtils.clamp(1.15 - Math.hypot(viewer.x - BACK, viewer.z - z) / 9, 0.25, 1);
-      hearFire(isInside ? near * (isUp ? 0.45 : 1) : isThere ? swing * Math.max(0, 0.3 - Math.hypot(viewer.x - FRONT, viewer.z - z) / 30) : 0);
+      hearth.isInReach = gramophone.isInReach = isInside && !isUp;
+      hearth.update(dt, isInside ? near * (isUp ? 0.45 : 1) : isThere ? swing * Math.max(0, 0.3 - Math.hypot(viewer.x - FRONT, viewer.z - z) / 30) : 0);
+      if (isThere) {
+        // it fills the house; outside it comes thinly through the boards, and better by the open door
+        const { position } = gramophone;
+        const far = Math.hypot(viewer.x - position.x, viewer.z - position.z);
+        const loud = isInside ? THREE.MathUtils.clamp(1.1 - far / 14, 0.4, 1) * (isUp ? 0.6 : 1) : Math.max(0, 1 - far / 32) * (0.22 + swing * 0.28);
+        gramophone.update(dt, loud, isInside ? (isUp ? 0.25 : 1) : swing * 0.4, sideOf(position));
+      }
+      amber.emissiveIntensity = hearth.heat * (0.4 + Math.sin(time * 11) * 0.05 + Math.sin(time * 27) * 0.03);
     },
   };
 }

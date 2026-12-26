@@ -48,3 +48,38 @@ export function hearFire(loud: number) {
   }
   level.gain.setTargetAtTime(loud * 0.9, context.currentTime, 0.25);
 }
+
+/** A burst of filtered noise, delay seconds from now. */
+function burst(delay: number, seconds: number, loud: number, type: BiquadFilterType, frequency: number, rise = 0.004) {
+  const out = soundOut();
+  if (!out) return;
+  const { context } = out;
+  const sound = context.createBuffer(1, Math.ceil(context.sampleRate * seconds), context.sampleRate);
+  const data = sound.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  const source = context.createBufferSource();
+  source.buffer = sound;
+  const filter = context.createBiquadFilter();
+  filter.type = type;
+  filter.frequency.value = frequency;
+  const gain = context.createGain();
+  const at = context.currentTime + delay;
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(loud, at + rise);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds);
+  source.connect(filter).connect(gain).connect(out.out);
+  source.start(at);
+}
+
+/** Wood against wood: a dull knock and the bark scraping. */
+export function dropLog(loud: number, delay = 0) {
+  burst(delay, 0.13, loud * 0.9, 'lowpass', 320 + Math.random() * 90);
+  burst(delay + 0.01, 0.05, loud * 0.35, 'bandpass', 900 + Math.random() * 400);
+  burst(delay + 0.05, 0.16, loud * 0.12, 'bandpass', 2200, 0.03);
+}
+
+/** The scratch of a match and its head flaring up. */
+export function strikeMatch() {
+  burst(0, 0.32, 0.3, 'bandpass', 3800, 0.12);
+  burst(0.28, 0.9, 0.35, 'bandpass', 1300, 0.05);
+}

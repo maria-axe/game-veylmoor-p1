@@ -53,10 +53,15 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
   };
 }
 
+/** The light there is everywhere, and how much of it is left inside the cabin. */
+const NIGHT = 1.4;
+const PITCH_DARK = 0.3;
+
 /** Assembles every place. Places never build one another: they are connected here. */
 export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const builder = new Builder(scene, world);
-  scene.add(new THREE.HemisphereLight(0x8090bc, 0x2a2018, 1.4));
+  const night = new THREE.HemisphereLight(0x8090bc, 0x2a2018, NIGHT);
+  scene.add(night);
 
   // the apartment is built room by room, so each one can be left out of the drawing
   let bedroom!: Bedroom;
@@ -148,6 +153,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         isAtOldStation: forest.isAtStation(viewer),
         hasTalked: forest.hasTalked,
         ...state,
+        firewood: forest.firewood,
         isAtCabin: forest.isAtCabin(viewer),
         isByCabin: forest.isByCabin(viewer),
         isUpTheHill: viewer.x < HILL.top,
@@ -217,6 +223,8 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         fog.near = THREE.MathUtils.lerp(6, 35, open);
         fog.far = THREE.MathUtils.lerp(75, 300, open);
       }
+      // her eyes take a moment to get used to the dark of the cabin
+      night.intensity = THREE.MathUtils.damp(night.intensity, THREE.MathUtils.lerp(NIGHT, PITCH_DARK, forest.gloom(viewer)), 2.5, dt);
       street.mist(fog.color);
       forest.mist(fog.color);
       return elevator.takeShift();

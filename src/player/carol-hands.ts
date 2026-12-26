@@ -32,6 +32,8 @@ export class CarolHands {
   private hands = {} as Record<Side, Hand>;
   private meshes: THREE.SkinnedMesh[] = [];
   private isHolding = false;
+  /** The arms as the clips left them, before they were lifted to carry something. */
+  private lifted: [THREE.Object3D, THREE.Quaternion][] = [];
 
   /** Call with the model still in its bind pose. */
   constructor(private model: THREE.Object3D) {
@@ -109,6 +111,24 @@ export class CarolHands {
     this.isHolding = true;
     for (const mesh of this.meshes) mesh.morphTargetInfluences![0] += (1 - mesh.morphTargetInfluences![0]) * share;
     for (const side of ['Left', 'Right'] as const) this.reach(side, grips[side], share);
+  }
+
+  /** Holds what she carries over whatever her arms are doing; share grows to 1 as she takes hold. */
+  carry(grips: Grips, share: number) {
+    this.isHolding = true;
+    for (const mesh of this.meshes) mesh.morphTargetInfluences![0] = share;
+    for (const side of ['Left', 'Right'] as const) {
+      for (const part of ['Arm', 'ForeArm']) {
+        const bone = this.model.getObjectByName(`${side}${part}`)!;
+        this.lifted.push([bone, bone.quaternion.clone()]);
+      }
+      this.reach(side, grips[side], share);
+    }
+  }
+
+  /** Gives the arms back to the clips, which do not set again what has not changed. Call before they play. */
+  lower() {
+    for (const [bone, turn] of this.lifted.splice(0)) bone.quaternion.copy(turn);
   }
 
   letGo(dt: number) {

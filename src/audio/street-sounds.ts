@@ -146,6 +146,14 @@ export function listenFrom(camera: THREE.Camera) {
   ear = camera;
 }
 
+/** Which side of the view a sound comes from: -1 is the left, 1 the right. */
+export function sideOf(position: THREE.Vector3) {
+  if (!ear) return 0;
+  const e = ear.matrixWorld.elements;
+  const [x, z] = [position.x - ear.position.x, position.z - ear.position.z];
+  return (x * e[0] + z * e[2]) / Math.max(Math.hypot(x, z), 1);
+}
+
 /** The city around and the cars going by. */
 export function hearStreet(area: Area, cars: readonly PassingCar[]) {
   // twenty times a second is plenty, and far less work than every frame
@@ -153,7 +161,6 @@ export function hearStreet(area: Area, cars: readonly PassingCar[]) {
   streetSet = context.currentTime;
   ease(master.gain, settings.volume, 0.05);
   ease(outdoors.gain, area === 'street' ? 1 : 0, 0.4);
-  const e = ear.matrixWorld.elements;
   // the garage stays silent but for her own car
   const heard = area !== 'street' ? [] : cars
     .map((car) => ({ car, far: car.position.distanceTo(ear!.position) }))
@@ -165,8 +172,7 @@ export function hearStreet(area: Area, cars: readonly PassingCar[]) {
     const loud = (1 - far / 60) ** 1.4;
     const pace = car.speed / 7;
     // to the right or the left of where the camera looks
-    const side = ((car.position.x - ear!.position.x) * e[0] + (car.position.z - ear!.position.z) * e[2]) / Math.max(far, 1);
-    ease(of.pan.pan, Math.max(-1, Math.min(1, side)));
+    ease(of.pan.pan, sideOf(car.position));
     run(of, 0.6 + pace * 0.4, loud * (0.14 + pace * 0.12), loud * pace * 0.1, car.isWet ? loud * pace * 0.03 : 0);
   });
 }

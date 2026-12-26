@@ -4,7 +4,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Input } from '../input/input';
 import type { Seat } from '../core/interaction';
 import { dressCarol } from './carol-outfit';
+import { burden } from './burden';
 import { CarolAnimation } from './carol-animation';
+import type { Grips } from './carol-hands';
 import { FollowCamera } from './follow-camera';
 import { floorHeight, groundHeight } from '../world/shared/ground';
 
@@ -19,6 +21,10 @@ const HALF = 0.5;
 const RADIUS = 0.23; // narrow enough to pass between the furniture
 /** Height of the body centre when she stands on the floor. */
 const REST = HALF + RADIUS + 0.02;
+
+/** Where what she carries lies, from the middle of her body, and how far apart her hands are under it. */
+const LOAD = new THREE.Vector3(0, 0.27, -0.33);
+const GRASP = 0.17;
 
 /** Carol: her body, movement and camera. */
 export class Carol {
@@ -44,15 +50,23 @@ export class Carol {
   /** How far the drawn body still is from the capsule after getting up. */
   private settle = new THREE.Vector3();
 
+  private load: THREE.Object3D | null = null;
+  /** How far her arms are up to hold it, from 0 to 1. */
+  private lift = 0;
+  private grips: Grips = {
+    Left: { point: new THREE.Vector3(), inward: new THREE.Vector3(0, 1, 0), ahead: new THREE.Vector3() },
+    Right: { point: new THREE.Vector3(), inward: new THREE.Vector3(0, 1, 0), ahead: new THREE.Vector3() },
+  };
+
   constructor(scene: THREE.Scene, private world: RAPIER.World) {
     scene.add(this.model);
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0.3, REST, 1.2));
     this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS), this.body);
     this.controller = world.createCharacterController(0.02);
-    this.ready = this.load();
+    this.ready = this.loadModel();
   }
 
-  private async load() {
+  private async loadModel() {
     const gltf = await new GLTFLoader().loadAsync('models/carol/carol.glb');
     const body = gltf.scene;
     body.traverse((node) => {
@@ -89,6 +103,7 @@ export class Carol {
   /** The capsule stays where she stood: only the drawn body goes to the seat. */
   sit(seat: Seat) {
     this.seat = seat;
+    if (this.load) this.load.visible = false; // laid down beside her
     this.lookAt = null;
     this.velocity.set(0, 0, 0);
     this.animation?.setPose(seat.pose);
@@ -108,6 +123,7 @@ export class Carol {
   stand() {
     if (!this.seat) return;
     this.seat = null;
+    if (this.load) this.load.visible = true;
     this.head?.scale.setScalar(1);
     const p = this.body.translation();
     this.settle.set(this.model.position.x - p.x, this.model.position.y - p.y, this.model.position.z - p.z);
@@ -177,7 +193,28 @@ export class Carol {
     const isMoving = Math.hypot(moved.x, moved.z) > 0.25 * dt; // over 25 cm/s
     this.animation?.setPose(this.isAirborne ? 'jump' : !isMoving ? 'idle' : isRunning ? 'run' : 'walk');
     this.animation?.setBackwards(isBacking && !this.isAirborne);
-    this.animation?.update(dt);
+    this.carry(dt);
+  }
+
+  /** Moves her with her arms under what she carries, or by her sides. */
+  private carry(dt: number) {
+    const { load } = burden;
+    if (load !== this.load) {
+      this.load?.removeFromParent();
+      this.load = load;
+      if (load) this.model.add(load);
+    }
+    this.load?.position.copy(LOAD);
+    this.lift = THREE.MathUtils.damp(this.lift, load ? 1 : 0, 9, dt);
+    if (this.lift < 0.01) return this.animation?.update(dt);
+    this.model.updateMatrixWorld();
+    for (const [side, x] of [['Left', -GRASP], ['Right', GRASP]] as const) {
+      const grip = this.grips[side];
+      // her palms up under the two lower logs, the fingers forward
+      this.model.localToWorld(grip.point.set(x, LOAD.y - 0.045, LOAD.z));
+      grip.ahead.set(0, 0, -1).applyQuaternion(this.model.quaternion);
+    }
+    this.animation?.update(dt, this.grips, this.lift);
   }
 
   /** Drives the car she is in, and goes along with it. */
@@ -265,7 +302,7 @@ export class Carol {
     if (length < 1e-5) return;
     const direction = { x: step.x / length, y: 0, z: step.z / length };
     const thin = 0.12;
-    const front = isRunning ? 0.56 : 0.38; // from the centre to where feet and head reach
+    const front = isRunning || burden.load ? 0.56 : 0.38; // from the centre to where feet and head reach
     // three probes side by side: only a wide obstacle head-on counts. A door frame, a
     // chair leg or a wall at an angle are left to the capsule, which slides past.
     const centre = this.body.translation();

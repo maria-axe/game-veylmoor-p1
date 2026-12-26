@@ -238,10 +238,12 @@ export class CarolAnimation {
     }
   }
 
-  /** grips: where each hand holds a wheel. */
-  update(dt: number, grips?: Grips) {
+  /** grips: where each hand holds a wheel, or a load when carrying (from 0 to 1) is given. */
+  update(dt: number, grips?: Grips, carrying?: number) {
+    this.hands.lower();
     this.mixer.update(dt);
-    if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));
+    if (grips && carrying !== undefined) this.hands.carry(grips, carrying);
+    else if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));
     else this.hands.letGo(dt);
   }
 }

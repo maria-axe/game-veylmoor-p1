@@ -98,8 +98,12 @@ for petrol, before the card goes through; the woman is kind and mentions the Las
 ## The cabin and saving (added 2026-12-25)
 
 The road goes on past a crossroads; the dirt road on the left climbs a small hill (`world/shared/ground.ts`,
-`world/locations/forest/track.ts`) to the cabin. The door opens and shuts; inside there is a room with the hearth and, up a stair, the bedroom (`addFloor` in `ground.ts`). The house is meant to look long abandoned: dust, sheets, old things, no modern ones and no bones. The sky over the woods (`forest-sky.ts`) has stars, the moon and slow, heavy clouds. What happens
-there is not written yet: no key, no voice and no ending until it is. Reaching the cabin is saved, and `Continuar` on
+`world/locations/forest/track.ts`) to the cabin. The door opens and shuts; inside there is a room with the hearth and, up a stair, the bedroom (`addFloor` in `ground.ts`). The house is meant to look long abandoned: dust, sheets, old things, no modern ones and no bones. The sky over the woods (`forest-sky.ts`) has stars, the moon and slow, heavy clouds. The house is
+pitch dark when she arrives, with no lamp, candle or window lit. She takes three logs from the pile by its south wall
+(`firewood.ts`), carries them in her arms, lays them in the hearth and lights it herself (`hearth.ts`).
+The gramophone (`gramophone.ts`) can be set going and stopped at any time: four slow old records, slightly warped,
+changed at the ones leaning beside it. While it plays, only it and the fire are heard inside the cabin. What happens
+after that is not written yet: no key, no voice and no ending until it is. Reaching the cabin is saved, and `Continuar` on
 the menu takes it up there.
 
 | File | Speaker | English | Portuguese |

@@ -80,8 +80,20 @@ export class Forest extends Location {
     this.water = buildLake(builder, this.group, this.z, this.sky.haze, this.sky.starlight);
     this.station = this.buildStation();
     this.cabin = buildCabin(builder, this.group, this.z, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
-    this.interactables.push(this.cabin.door);
+    this.interactables.push(...this.cabin.interactables);
     this.group.add(this.sky.mesh);
+  }
+
+  /** How far she is with the fire in the cabin. */
+  get firewood() {
+    return this.cabin.firewood;
+  }
+
+  /** How much of the light of the night is kept from her, from 0 to 1: under the trees by the cabin, and more inside. */
+  gloom(viewer: THREE.Vector3) {
+    if (!this.isAt(viewer)) return 0;
+    if (this.cabin.isInside) return 1;
+    return 0.45 * THREE.MathUtils.smoothstep(-viewer.x, -FRONT - 60, -FRONT - 12);
   }
 
   isAtCabin(viewer: THREE.Vector3) {
@@ -123,8 +135,10 @@ export class Forest extends Location {
 
   override update(dt: number, viewer: THREE.Vector3) {
     this.group.visible = this.isAt(viewer);
-    // the woods: muffled by the car or the cabin walls, silent as the story goes black
-    hearForest(!this.group.visible ? 0 : this.cabin.isInside ? 0.35 : this.car.state(viewer).isInCar ? 0.4 : 1);
+    // the woods: muffled by the car or the cabin walls; indoors, with the gramophone playing, only it and the
+    // fire are heard
+    const { isInside, isMusicOn } = this.cabin;
+    hearForest(!this.group.visible || (isInside && isMusicOn) ? 0 : isInside ? 0.35 : this.car.state(viewer).isInCar ? 0.4 : 1);
     this.timer += dt;
     if (this.stage === 'city') {
       const place = this.car.position;

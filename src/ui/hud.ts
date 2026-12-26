@@ -31,9 +31,9 @@ export function showPrompt(text: string | null, key = 'E') {
 const objective = document.querySelector<HTMLDivElement>('#objective')!;
 const objectiveText = objective.querySelector('span')!;
 
-/** The next thing to do, top left. */
+/** The next thing to do, top left; nothing when there is none. */
 export function showObjective(text: string) {
-  objective.hidden = false;
+  objective.hidden = !text;
   if (objectiveText.textContent !== text) objectiveText.textContent = text;
 }
 

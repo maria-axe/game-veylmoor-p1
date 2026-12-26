@@ -30,3 +30,14 @@ reference.
   https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav
 - `owl.wav`: "Tawny owl calling at night in Tuntorp, Brastad, Sweden", CC BY 4.0
   https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg
+
+`cabin/`, the records on the gramophone, all marked public domain at the source. Cut and levelled with ffmpeg, mono 32 kHz; slowed down in the game:
+
+- `traumerei.mp3`: Schumann, "Träumerei", Pablo Casals, cello. Columbia 5679, dated 1909 by the source
+  https://archive.org/details/1909-traumerei-schumann-pablo-casals-col-5679
+- `moonlight.mp3`: Beethoven, "Moonlight Sonata", first side, Frederic Lamond, piano. HMV D 718, 1922
+  https://archive.org/details/1922-moonlight-sonata-c-sharp-minor-beethoven-frederic-lamond-hmv-d-718-3-sides
+- `nocturne.mp3`: Chopin, Nocturne in E minor, op. 72, Eddie Brown, violin. Columbia A 5810, 1916
+  https://archive.org/details/1916-nocturne-in-e-minor-op-72-chopin-auer-eddie-brown-violin-col-a-5810-48615
+- `valse.mp3`: Sibelius, "Valse triste", Victor Concert Orchestra, 1915. Library of Congress National Jukebox
+  https://archive.org/details/loc-jukebox-12029-valse-triste

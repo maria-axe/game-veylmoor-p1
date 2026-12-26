@@ -19,6 +19,17 @@ export interface Progress {
   isPastTurn: boolean;
   isAtOldStation: boolean;
   hasTalked: boolean;
+  /** The hearth of the cabin: logs in her arms, logs in it, and how many it takes. */
+  firewood: { carried: number; laid: number; needed: number; isLit: boolean; hasEntered: boolean };
+}
+
+function aboutFire({ carried, laid, needed, isLit, hasEntered }: Progress['firewood']) {
+  // what comes after the fire is not written yet
+  if (isLit) return '';
+  if (laid >= needed) return 'Acenda a lareira';
+  if (carried + laid >= needed) return 'Leve a lenha para a lareira';
+  if (!hasEntered && !carried && !laid) return 'Vá até a cabana';
+  return `Pegue lenha na pilha ao lado da cabana (${carried + laid} de ${needed})`;
 }
 
 /** The next thing to do, for whoever missed what Carol said. */
@@ -31,7 +42,7 @@ export function objective(progress: Progress) {
       if (progress.isByCabin) return 'Estacione ao lado da cabana e desça';
       return progress.isUpTheHill ? 'Siga a trilha contornando o lago' : 'Vire à esquerda e suba a estrada de terra';
     }
-    return 'Vá até a cabana';
+    return aboutFire(progress.firewood);
   }
   if (progress.isOnForestRoad) {
     if (progress.isFilling) return 'Espere o tanque encher';
