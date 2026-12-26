@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { windTime } from './sway';
+import { cloudPicture, cloudsPars } from '../../shared/clouds';
+import { windTime } from '../../shared/sway';
 
 const vertexShader = `
   varying vec3 ray;
@@ -16,34 +17,26 @@ const fragmentShader = `
   uniform vec3 haze, moonDirection;
   uniform sampler2D moon;
   varying vec3 ray;
+  ${cloudsPars}
 
   float hash(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
-  float noise(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash(vec3(i, 0.0)), hash(vec3(i + vec2(1, 0), 0.0)), f.x), mix(hash(vec3(i + vec2(0, 1), 0.0)), hash(vec3(i + 1.0, 0.0)), f.x), f.y);
-  }
-  float fbm(vec2 p) {
-    float sum = 0.0, size = 0.5;
-    for (int i = 0; i < 5; i++) {
-      sum += size * noise(p);
-      p = mat2(1.6, 1.2, -1.2, 1.6) * p + 7.3;
-      size *= 0.5;
-    }
-    return sum;
-  }
 
-  /** One field of stars: at most one in each little cube round the dome, about a pixel wide. */
-  float stars(vec3 dir, float fine, float rare) {
+  /** One field of stars: at most one in each little cube round the dome, a pixel wide; few are bright. */
+  vec3 stars(vec3 dir, float fine, float rare) {
     vec3 p = dir * fine;
     vec3 cell = floor(p);
     float chance = hash(cell);
-    if (chance < rare) return 0.0;
+    if (chance < rare) return vec3(0.0);
     vec3 spot = vec3(hash(cell + 3.1), hash(cell + 7.7), hash(cell + 9.2)) * 0.5 + 0.25;
-    float wide = max(length(fwidth(p)), 0.02);
-    float point = 1.0 - smoothstep(0.0, wide * 1.3 + 0.05, length(fract(p) - spot));
-    float twinkle = 0.75 + 0.25 * sin(windTime * (0.8 + 2.0 * hash(cell + 1.3)) + chance * 60.0);
-    return point * twinkle * pow(hash(cell + 5.5), 2.0) * 1.6 + point * 0.12;
+    float size = pow(hash(cell + 5.5), 9.0);
+    float wide = max(length(fwidth(p)), 0.004) * (0.62 + 0.5 * size);
+    float away = length(fract(p) - spot) / wide;
+    float point = exp(-away * away * 1.6);
+    // they tremble more low down, through more air
+    float tremble = mix(0.45, 0.12, smoothstep(0.1, 0.7, dir.y));
+    float twinkle = 1.0 - tremble + tremble * sin(windTime * (1.5 + 4.0 * hash(cell + 1.3)) + chance * 60.0);
+    vec3 tint = mix(vec3(1.0, 0.78, 0.58), vec3(0.66, 0.8, 1.0), smoothstep(0.15, 0.6, hash(cell + 2.2)));
+    return tint * point * twinkle * (0.07 + 2.2 * size);
   }
 
   void main() {
@@ -51,42 +44,40 @@ const fragmentShader = `
     float up = max(dir.y, 0.0);
     vec3 color = mix(vec3(0.03, 0.045, 0.075), vec3(0.004, 0.008, 0.022), smoothstep(0.0, 0.7, up));
 
-    // the milky way: a faint, grainy band across the dome
+    // the milky way: a faint band across the dome, with lanes of dust down its middle
     float across = dot(dir, normalize(vec3(0.45, 0.35, 0.82)));
-    float band = exp(-across * across * 16.0) * fbm(dir.xz * 5.0 + dir.y * 3.0);
-    color += vec3(0.05, 0.055, 0.085) * band;
-    vec3 light = vec3(0.85, 0.9, 1.0) * (stars(dir, 90.0, 0.90) + stars(dir, 190.0, 0.93) * 0.55 + stars(dir, 260.0, 0.9) * band) * starlight;
+    float round_ = atan(dot(dir, vec3(0.0132, -0.9201, 0.3855)), dot(dir, vec3(0.8787, -0.1689, -0.4465))) / 6.28318;
+    float knots = texture2D(billows, vec2(round_ * 2.0, across * 0.5)).r;
+    float dust = smoothstep(0.42, 0.72, texture2D(billows, vec2(round_ * 3.0, across * 0.9) + 0.37).g + 0.22 * exp(-across * across * 220.0));
+    float band = exp(-across * across * 22.0) * smoothstep(0.15, 0.85, knots) * (1.0 - 0.75 * dust);
+    color += mix(vec3(0.05, 0.06, 0.1), vec3(0.1, 0.085, 0.08), knots) * band * 0.55;
+    vec3 light = (stars(dir, 70.0, 0.86) + stars(dir, 130.0, 0.82) * 0.6 + stars(dir, 210.0, 0.7) * (0.1 + 1.4 * band)) * starlight;
 
     // moon, with the NASA map, and its glow
     vec3 right = normalize(cross(moonDirection, vec3(0.0, 1.0, 0.0)));
     vec2 m = vec2(dot(dir, right), dot(dir, cross(right, moonDirection))) / 0.035;
     float r = length(m);
     float facing = max(dot(dir, moonDirection), 0.0);
-    color += vec3(0.1, 0.13, 0.2) * pow(facing, 60.0) + vec3(0.03, 0.04, 0.065) * pow(facing, 6.0);
+    vec3 glow = vec3(0.16, 0.18, 0.23) * pow(facing, 420.0) + vec3(0.05, 0.062, 0.09) * pow(facing, 40.0) + vec3(0.018, 0.024, 0.04) * pow(facing, 5.0);
+    color += glow;
     if (facing > 0.9 && r < 1.03) {
       vec3 n = vec3(m, sqrt(max(1.0 - r * r, 0.0)));
       vec2 uv = vec2(0.5 + atan(n.x, n.z) / 6.28318, 0.5 + asin(clamp(n.y, -1.0, 1.0)) / 3.14159);
-      light = mix(light, texture2D(moon, uv).rgb * (0.4 + 1.1 * n.z), smoothstep(1.03, 0.97, r));
+      light = mix(light, texture2D(moon, uv).rgb * (0.4 + 1.1 * n.z) * mix(0.15, 1.0, starlight), smoothstep(1.03, 0.97, r));
     }
 
-    // two decks of heavy cloud, sliding over each other without hurry
-    vec2 over = dir.xz / (up + 0.18);
-    vec2 wind = vec2(windTime * 0.011, windTime * 0.004);
-    vec2 bend = vec2(fbm(over * 1.1 + wind * 0.7), fbm(over * 1.1 + 4.7 - wind * 0.4));
-    float low = smoothstep(0.4, 0.72, fbm(over * 1.25 + bend * 1.3 + wind));
-    float high = smoothstep(0.45, 0.8, fbm(over * vec2(2.2, 3.4) + bend + wind * 1.8 + 11.0));
-    float cover = clamp(low + high * 0.55, 0.0, 1.0);
-    // the moon catches their thin edges and leaves their bellies dark
-    float edge = cover * (1.0 - low);
-    vec3 cloud = mix(vec3(0.034, 0.042, 0.062), vec3(0.01, 0.013, 0.023), low) + vec3(0.16, 0.19, 0.27) * edge * (0.12 + pow(facing, 8.0));
-    color += light * (1.0 - smoothstep(0.05, 0.75, cover));
-    color = mix(color, cloud, cover * 0.93);
+    // heavy clouds, sliding by without hurry: silver where the moon comes through, dark below
+    vec2 sheet = clouds(dir, moonDirection, windTime, 0.7);
+    vec3 belly = mix(vec3(0.017, 0.022, 0.034), vec3(0.007, 0.009, 0.015), sheet.x);
+    vec3 cloud = belly + vec3(0.075, 0.09, 0.125) * sheet.y * (0.3 + 0.5 * facing * facing + 3.2 * pow(facing, 30.0));
+    color += light * exp(-sheet.x * 6.0);
+    color = mix(color, cloud, smoothstep(0.0, 0.7, sheet.x) * 0.97);
 
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     // down among the trees it is the same mist everything else sinks into
-    gl_FragColor.rgb = mix(linearToOutputTexel(vec4(haze, 1.0)).rgb, gl_FragColor.rgb, smoothstep(0.02, 0.34, dir.y));
+    gl_FragColor.rgb = mix(linearToOutputTexel(vec4(haze, 1.0)).rgb, gl_FragColor.rgb, smoothstep(0.0, 0.26, dir.y)) + dither(gl_FragCoord.xy);
   }
 `;
 
@@ -95,10 +86,11 @@ export function createForestSky() {
   const haze = new THREE.Color(0x2a352c);
   const moon = new THREE.TextureLoader().load('textures/moon.jpg');
   moon.colorSpace = THREE.SRGBColorSpace;
-  // turned down while the lake draws its reflection: stars on ripples turn to white scratches
+  // turned down while the lake draws its reflection: stars on ripples turn to white
+  // scratches, and the moon's path is worked out by the water itself
   const starlight = { value: 1 };
   const material = new THREE.ShaderMaterial({
-    uniforms: { windTime, starlight, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: new THREE.Vector3(-1, 0.55, -0.22).normalize() } },
+    uniforms: { windTime, starlight, billows: { value: cloudPicture() }, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: new THREE.Vector3(-1, 0.55, -0.22).normalize() } },
     vertexShader,
     fragmentShader,
     side: THREE.BackSide,

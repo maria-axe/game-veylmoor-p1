@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { groundHeight } from '../../shared/ground';
 import { createMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
 import { bendLamps } from './avenue-bend';
@@ -31,7 +32,11 @@ function buildLamps(builder: Builder, z: number) {
     builder.walls.add(builder.solid([0.24, 3, 0.24], [x, 1.5, z + at]).handle);
     // she drives past these: each comes up and dies down over a long stretch, never blinking
     builder.lights.add(0xffc58a, 30, 15, [head[0], 4.6, head[2]]).fade = 10;
-    builder.mesh(new THREE.PlaneGeometry(7, 7).rotateX(-Math.PI / 2), pool, [head[0], 0.035, head[2]]).castShadow = false;
+    // it lies on the road as on the pavement, over the edge between them
+    const patch = new THREE.PlaneGeometry(7, 7, 20, 20).rotateX(-Math.PI / 2).translate(head[0], 0, head[2]);
+    const { position } = patch.attributes;
+    for (let i = 0; i < position.count; i++) position.setY(i, 0.035 + groundHeight(position.getX(i), position.getZ(i)));
+    builder.mesh(patch, pool, [0, 0, 0]).castShadow = false;
   };
   const curb = SIDEWALK - 0.4;
   const { half } = BLOCK;
@@ -124,7 +129,7 @@ function buildSmallThings(builder: Builder, z: number) {
   hydrant(-35, OUTER.half - 2);
   for (const [x, at] of [[BLOCK.west - 0.45, 5.6], [SECOND.east + 0.45, -6], [SECOND.west - 0.45, 3], [BLOCK.east + 0.45, -4], [0, -BLOCK.half - 0.45]]) bin(x, at);
   bench(SECOND.east + 0.6, 2, Math.PI / 2);
-  bench(-28, BLOCK.half + 0.6, 0);
+  bench(SECOND.east + 2.4, BLOCK.half + 0.6, 0);
 }
 
 export function furnish(builder: Builder, z: number) {

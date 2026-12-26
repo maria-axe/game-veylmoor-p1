@@ -1,10 +1,10 @@
 /** The plan of the streets, seen from above; z is measured from the middle of the garage. */
 export const SIDEWALK = 4;
-export const ROAD = 14;
+export const ROAD = 18;
 const STREET = ROAD + 2 * SIDEWALK;
 
 /** How wide the road swings round the four far corners, and the buildings inside that bend. */
-export const BEND = 16;
+export const BEND = 18;
 export const CORNER = BEND - STREET / 2;
 export const OUTER_CORNER = BEND + STREET / 2;
 
@@ -19,23 +19,25 @@ export const OUTER = { west: SECOND.west - STREET, east: BLOCK.east + STREET, ha
 export const ROADS_X = [SECOND.west - STREET / 2, BLOCK.west - STREET / 2, BLOCK.east + STREET / 2];
 export const ROADS_Z = [-BLOCK.half - STREET / 2, BLOCK.half + STREET / 2];
 /** From the middle of a road to the middle of each lane. */
-export const LANE = 3.5;
+export const LANE = 4.5;
 
 /**
  * The avenue that leaves the western street westwards, at the middle of the garage along z:
  * half its width with and without the pavements, half the median, and where it ends.
  */
 export const AVENUE = {
-  half: 24,
-  road: 18,
+  half: 27.5,
+  road: 21.5,
   median: 2,
   end: OUTER.west - 420,
   crossings: [OUTER.west - 95, OUTER.west - 205, OUTER.west - 315],
   /** The gap in the north side where the gas station stands, and how far back it goes. */
-  station: { from: OUTER.west - 172, to: OUTER.west - 128, back: 44 },
+  station: { from: OUTER.west - 172, to: OUTER.west - 128, back: 47.5 },
 };
 /** From its middle to the middle of each of the four lanes of one way; past them, cars stand. */
-export const AVENUE_LANES = [3.75, 7.25, 10.75, 14.25];
+export const AVENUE_LANES = [4.3, 8.5, 12.7, 16.9];
+/** Half the width of one of them. */
+export const HALF_LANE = 2.1;
 
 export const DEPTH = 5;
 export const GATE_HALF = 1.9;

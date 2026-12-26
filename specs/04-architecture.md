@@ -67,6 +67,22 @@ menus and action prompts.
 - A place far from the start is built only when Carol goes there.
 - On touch devices, shadows and mirrors are redrawn every other frame.
 
+## Water, skies and buildings (changed 2026-12-26)
+- Windows and shops have no photos behind them: `outside/rooms.ts` follows the ray of the eye into a room worked
+  out for each pane, with its walls, lamp, furniture and curtains. One material for each kind of room.
+- `outside/weathering.ts` stains walls by where they stand, so that the repeating picture does not show.
+- `shared/clouds.ts` holds the clouds of both skies: a picture of noise, lit by the moon.
+- `forest/lake.ts` keeps how far each spot is from the shore, for the bottom, the calm and the mud at the edge.
+
+## Roads, pavements and greenery (changed 2026-12-26)
+- `outside/asphalt.ts` is the only asphalt and road paint, for the streets, the avenue and the forest road. It is laid by
+  place in the world, so pieces meet without a seam.
+- Widths come from `outside/layout.ts`; the forest road's from `EDGE` in `forest/forest.ts`.
+- The pavements stay at zero and the roads lie `DROP` below them (`outside/road-height.ts`). Whatever stands on the road
+  must be placed at `-DROP`; feet, wheels and cameras ask `groundHeight` in `shared/ground.ts`.
+- `outside/greenery/` has the trees, the plants (`Bed` joins a whole bed in one piece) and the planting of the median.
+- `shared/sway.ts` (wind) and `shared/cut-out.ts` (leaf pictures) serve the city and the forest alike.
+
 ## Dependency rules
 - `core` does not import `world`.
 - A location does not build another one: `create-world.ts` puts them together.

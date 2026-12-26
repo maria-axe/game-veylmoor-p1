@@ -10,7 +10,7 @@ import { ElevatorCabin } from './elevator-cabin';
 const FLOOR_NAMES = ['G', '1', '2', '3', '4', '5', '6', '7', 'L'];
 type Area = 'corridor' | 'rooftop' | 'garage';
 /** How far along z each area sits. */
-export const AREA_OFFSETS: Record<Area, number> = { corridor: 0, rooftop: -40, garage: -80 };
+export const AREA_OFFSETS: Record<Area, number> = { corridor: 0, rooftop: -40, garage: -92 };
 export const CABIN_Z = -13.4;
 
 const areaOf = (floor: string): Area => (floor === 'L' ? 'rooftop' : floor === 'G' ? 'garage' : 'corridor');

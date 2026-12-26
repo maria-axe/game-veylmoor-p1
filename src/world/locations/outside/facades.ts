@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
 import { flat, inset, lengthOf, outward, pointAlong, type Line } from './outline';
-import { board, paint } from './paint';
+import { board } from './paint';
+import { createRoomGlass, EATERY, HOME, LOBBY, STORE } from './rooms';
+import { weather } from './weathering';
 
 /** A spot on a facade: where it is and which way it looks. */
 interface Opening {
@@ -10,20 +12,21 @@ interface Opening {
   turn: number;
 }
 
-/** The names over the open shops, in the order of the photos of their insides (textures/interiors). */
-const SHOPS: [string, string, string][] = [
-  ['DINER', '#5a0f12', '#ffd9a0'],
-  ['CAFE', '#2c1a0e', '#ffe6c0'],
-  ['HOTEL MOOR', '#3a0d24', '#ff9ac4'],
-  ['WORKSHOP', '#10233f', '#ffffff'],
-  ['HARDWARE', '#3b2a10', '#ffe6b0'],
-  ['ANTIQUES', '#1f2a1c', '#e8dfb8'],
-  ['PAWN SHOP', '#2a2a2a', '#ffcc33'],
-  ['BOOKS', '#2b1a2e', '#f0dcff'],
-  ['LOUNGE', '#101010', '#ff6a5a'],
-  ['GUEST HOUSE', '#0e3a2a', '#d8ffe8'],
+/** The names over the open shops, their colours, and what sort of room is behind the glass. */
+const SHOPS: [string, string, string, number][] = [
+  ['DINER', '#5a0f12', '#ffd9a0', EATERY],
+  ['CAFE', '#2c1a0e', '#ffe6c0', EATERY],
+  ['HOTEL MOOR', '#3a0d24', '#ff9ac4', LOBBY],
+  ['WORKSHOP', '#10233f', '#ffffff', STORE],
+  ['HARDWARE', '#3b2a10', '#ffe6b0', STORE],
+  ['ANTIQUES', '#1f2a1c', '#e8dfb8', STORE],
+  ['PAWN SHOP', '#2a2a2a', '#ffcc33', STORE],
+  ['BOOKS', '#2b1a2e', '#f0dcff', STORE],
+  ['LOUNGE', '#101010', '#ff6a5a', EATERY],
+  ['GUEST HOUSE', '#0e3a2a', '#d8ffe8', LOBBY],
 ];
-const ROOMS = 6;
+
+const SHOP_SPACING = 2.6;
 
 /** The shapes of window a house may have: the pane, how far apart, and the bars across it. */
 const STYLES = [
@@ -38,37 +41,6 @@ const STYLES = [
 ];
 export const STYLE_COUNT = STYLES.length;
 
-/** Painted render over the bricks, weathered: rain streaks and patches. */
-function plaster(tone: string) {
-  const map = paint(256, 256, (draw) => {
-    draw.fillStyle = tone;
-    draw.fillRect(0, 0, 256, 256);
-    let seed = tone.length + parseInt(tone.slice(1), 16);
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    for (let i = 0; i < 2600; i++) {
-      draw.fillStyle = `rgba(${random() < 0.5 ? '0,0,0' : '255,255,255'},${random() * 0.07})`;
-      const size = 1 + random() ** 3 * 14;
-      draw.fillRect(random() * 256, random() * 256, size, size);
-    }
-    for (let i = 0; i < 40; i++) {
-      draw.fillStyle = `rgba(20,14,8,${random() * 0.12})`;
-      draw.fillRect(random() * 256, random() * 256, 1 + random() * 3, 30 + random() * 120);
-    }
-  });
-  map.wrapS = map.wrapT = THREE.RepeatWrapping;
-  return createMaterial({ map, roughness: 0.92 });
-}
-
-/** A photo of a room, lit from within. */
-function inside(name: string, intensity: number) {
-  const map = new THREE.TextureLoader().load(`textures/interiors/${name}.jpg`);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  // the glass in front of it catches the street a little
-  return createMaterial({ color: 0x0a0c10, roughness: 0.12, metalness: 0.4, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: intensity });
-}
-
-/** Buildings and everything on their walls; the repeated parts are drawn together at the end. */
 /** One flat or solid piece of an opening, sized, placed and tilted against it. */
 interface Part {
   isFlat: boolean;
@@ -78,6 +50,7 @@ interface Part {
   tiltZ: number;
 }
 
+/** Buildings and everything on their walls; the repeated parts are drawn together at the end. */
 export class Facades {
   private walls = [
     createPhotoMaterial('brick', 1, 1, 0xb89080),
@@ -86,11 +59,11 @@ export class Facades {
     createPhotoMaterial('stone', 1, 1, 0xa8a090),
     createPhotoMaterial('whitebrick', 1, 1, 0x8c8680),
     createPhotoMaterial('redbrick', 1, 1, 0xa89088),
-  ];
-  /** Every other house is rendered and painted, so the street is not all brick. */
-  private painted = ['#a8987a', '#7d8a8c', '#9a6650', '#6f7a62', '#b4ab9c', '#8a7288'].map(plaster);
+  ].map((material) => weather(material));
+  /** Every other house is rendered and painted, or of cast panels, so the street is not all brick. */
+  private painted = this.paintedWalls();
   private balconies: Opening[] = [];
-  readonly base = createPhotoMaterial('stone', 1, 1, 0x6a645c);
+  readonly base = createPhotoMaterial('stone', 1, 1, 0x958d80);
   private windows: Opening[][] = STYLES.map(() => []);
   private shops: Opening[] = [];
   private escapes: Opening[] = [];
@@ -99,6 +72,17 @@ export class Facades {
   private piers: (Opening & { size: Vec3 })[] = [];
 
   constructor(private builder: Builder, private z: number) {}
+
+  /** One picture each of render and of concrete, shared by every colour of it. */
+  private paintedWalls() {
+    const render = createPhotoMaterial('plaster', 0.7, 0.7);
+    const panels = createPhotoMaterial('panels', 0.6, 0.6);
+    return ([[render, 0xb3a184], [panels, 0xa9aca6], [render, 0xa8705a], [render, 0x7f8a74], [panels, 0xc4b8a2], [render, 0x8d8f98]] as const).map(([wall, color]) => {
+      const material = wall.clone();
+      material.color.setHex(color);
+      return weather(material);
+    });
+  }
 
   /** The next wall material, so that neighbours never match. */
   wall() {
@@ -169,6 +153,16 @@ export class Facades {
     }
   }
 
+  /** Small stone blocks holding up a cornice. */
+  private brackets(line: Line, y: number) {
+    const count = Math.floor(lengthOf(line) / 0.75);
+    for (let i = 0; i < count; i++) {
+      const { point, out } = pointAlong(line, (i + 0.5) * 0.75);
+      const at = point.clone().addScaledVector(out, 0.1);
+      this.ledges.push({ position: [at.x, y, this.z + at.y], turn: Math.atan2(out.x, out.y), size: [0.16, 0.26, 0.2] });
+    }
+  }
+
   roof(line: Line, y: number, material: THREE.Material) {
     this.builder.mesh(flat(line), material, [0, y, this.z]).castShadow = false;
   }
@@ -179,17 +173,27 @@ export class Facades {
    */
   openings(line: Line, top: number, parts: 'both' | 'windows' | 'shops' = 'both', isClear: (at: THREE.Vector2) => boolean = () => false, style = 0) {
     const length = lengthOf(line);
+    const spot = (along: number) => {
+      const { point, out } = pointAlong(line, along);
+      // a little out, or the middle of a flat pane would sink into a curved wall
+      const at = point.clone().addScaledVector(out, 0.05);
+      return { point, place: (y: number): Opening => ({ position: [at.x, y, this.z + at.y], turn: Math.atan2(out.x, out.y) }) };
+    };
+    if (parts !== 'windows') {
+      // their own distance apart, whatever the windows above: the names over them are wide
+      const count = Math.floor((length + 0.2) / SHOP_SPACING);
+      for (let i = 0; i < count; i++) {
+        const { point, place } = spot((length / count) * (i + 0.5));
+        if (!isClear(point)) this.shops.push(place(1.35));
+      }
+      if (parts === 'shops') return;
+    }
     const count = Math.floor((length + 0.2) / STYLES[style].spacing);
     const step = length / count;
     const escape = this.builder.random() < 0.3 ? Math.floor(this.builder.random() * count) : -1;
     for (let i = 0; i < count; i++) {
-      const { point, out } = pointAlong(line, step * (i + 0.5));
-      // a little out, or the middle of a flat pane would sink into a curved wall
-      const at = point.clone().addScaledVector(out, 0.05);
-      const place = (y: number): Opening => ({ position: [at.x, y, this.z + at.y], turn: Math.atan2(out.x, out.y) });
+      const { point, place } = spot(step * (i + 0.5));
       const bare = isClear(point);
-      if (parts !== 'windows' && !bare) this.shops.push(place(1.35));
-      if (parts === 'shops') continue;
       for (let y = 4.4; y < top - 1; y += 2.9) {
         if (y < 5 && bare) continue;
         this.windows[style].push(place(y));
@@ -218,6 +222,9 @@ export class Facades {
     // a plinth at the foot and a coping along the top
     this.ledge(front, 0.2, 0.4, 0.16);
     this.ledge(front, top, 0.14, 0.34);
+    // stone bands across the taller ones, and brackets under the cornice of every other
+    for (let y = 8.85; y < height - 4; y += 8.7) this.ledge(front, y, 0.16, 0.14);
+    if (this.built % 2) this.brackets(front, height - 0.24);
     // a pier of stone where one house meets the next
     const lean = outward(first, front[1]);
     this.piers.push({ position: [first.x + lean.x * 0.07, top / 2, z + first.y + lean.y * 0.07], turn: Math.atan2(lean.x, lean.y), size: [0.36, top, 0.16] });
@@ -239,12 +246,12 @@ export class Facades {
   private materials() {
     return {
       frame: createMaterial({ color: 0xa8a296, roughness: 0.7 }),
-      dark: createMaterial({ color: 0x0b0f16, roughness: 0.12, metalness: 0.7 }),
+      dark: createRoomGlass(HOME, false),
       iron: createMaterial({ color: 0x1b1d20, roughness: 0.5, metalness: 0.7 }),
-      lit: Array.from({ length: ROOMS }, (_, i) => inside(`room_${i}`, 0.62)),
-      shutter: createMaterial({ color: 0x3a3d40, roughness: 0.5, metalness: 0.5 }),
+      lit: createRoomGlass(HOME, true),
+      shutters: [createPhotoMaterial('shutter', 0.85, 1, 0x8b9094), createPhotoMaterial('rustyshutter', 0.85, 1, 0x8a8078)],
       names: SHOPS.map(([name, ground, ink]) => new THREE.MeshBasicMaterial({ map: board(name, 512, 96, ground, ink), color: 0xbdbdbd })),
-      rooms: SHOPS.map((_, i) => inside(`shop_${i}`, 0.62)),
+      rooms: new Map([STORE, EATERY, LOBBY].map((kind) => [kind, createRoomGlass(kind, true)])),
       cloth: [0x5a1a1a, 0x1c3a2a, 0x1c2a4a].map((color) => createMaterial({ color, roughness: 0.9 })),
     };
   }
@@ -256,7 +263,7 @@ export class Facades {
   finish() {
     const { builder } = this;
     const { random, trim } = builder;
-    const { frame, dark, iron, lit, shutter, names, rooms, cloth } = (this.kit ??= this.materials());
+    const { frame, dark, iron, lit, shutters, names, rooms, cloth } = (this.kit ??= this.materials());
 
     // every part is a unit box or square, stretched into place: all that shares a material is
     // one drawing, whatever its shape
@@ -287,10 +294,11 @@ export class Facades {
 
     STYLES.forEach(({ width, height, upright, cross }, style) => {
       const spots = this.windows[style];
-      const groups: Opening[][] = Array.from({ length: ROOMS + 1 }, () => []);
-      for (const spot of spots) groups[random() < 0.74 ? ROOMS : Math.floor(random() * ROOMS)].push(spot);
+      const [asleep, awake]: Opening[][] = [[], []];
+      for (const spot of spots) (random() < 0.8 ? asleep : awake).push(spot);
       repeat(bar(width + 0.16, height + 0.16, 0.07, 0, 0, 0), style % 2 ? trim : frame, spots);
-      groups.forEach((these, i) => repeat(pane(width, height, 0.04), i === ROOMS ? dark : lit[i], these));
+      repeat(pane(width, height, 0.04), dark, asleep);
+      repeat(pane(width, height, 0.04), lit, awake);
       for (let k = 1; k <= upright; k++) repeat(bar(0.05, height, 0.02, (k / (upright + 1) - 0.5) * width, 0, 0.05), frame, spots);
       for (const y of cross) repeat(bar(width, 0.06, 0.02, 0, y * height * 0.5, 0.05), frame, spots);
       // sill and lintel of stone
@@ -305,15 +313,17 @@ export class Facades {
     const open = this.shops.filter(() => random() < 0.3);
     const shut = this.shops.filter((spot) => !open.includes(spot));
     repeat(bar(1.96, 2.3, 0.06, 0, 0, 0), trim, this.shops);
-    repeat(pane(1.7, 2.05, 0.035), shutter, shut);
-    for (let y = -0.9; y < 1; y += 0.22) repeat(bar(1.7, 0.02, 0.02, 0, y, 0.045), trim, shut);
+    shutters.forEach((material, i) => repeat(pane(1.7, 2.05, 0.035), material, shut.filter((_, j) => (j % 5 === 2 ? 1 : 0) === i)));
+    // the box each rolls up into, and the bar along its foot
+    repeat(bar(1.8, 0.2, 0.16, 0, 1.0, 0.07), iron, shut);
+    repeat(bar(1.7, 0.06, 0.05, 0, -0.98, 0.05), iron, shut);
     repeat(bar(0.06, 2.05, 0.03, 0.3, 0, 0.05), trim, open);
     repeat(bar(1.7, 0.07, 0.03, 0, -0.45, 0.05), trim, open);
     // names over the open ones, and an awning over every other
     names.forEach((material, i) => {
       const these = open.filter((_, j) => j % SHOPS.length === i);
       repeat(pane(2.3, 0.43, 0.1, 1.42), material, these);
-      repeat(pane(1.7, 2.05, 0.035), rooms[i], these);
+      repeat(pane(1.7, 2.05, 0.035), rooms.get(SHOPS[i][3])!, these);
     });
     cloth.forEach((material, i) =>
       repeat(bar(2.1, 0.05, 0.85, 0, 1.08, 0.42, 0.38), material, open.filter((_, j) => j % 6 === i * 2)),

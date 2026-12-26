@@ -1,8 +1,14 @@
 import * as THREE from 'three';
-import { createMaterial } from '../../shared/materials';
+import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import type { Builder, Vec3 } from '../../shared/builder';
 import { AVENUE, AVENUE_LANES, OUTER } from './layout';
+import { createNewsstand } from './newsstand';
 import { board } from './paint';
+import { Bed, type Kind } from './greenery/plants';
+import { DROP } from './road-height';
+
+/** What the troughs hold: something tall at the back, something low in front. */
+const POTS: [Kind, Kind][] = [['shrub', 'ursinia'], ['periwinkle', 'gazania'], ['fern', 'heliophila']];
 
 /** Everything that stands on the pavements of a big city. */
 export function furnishAvenue(builder: Builder, z: number) {
@@ -15,8 +21,9 @@ export function furnishAvenue(builder: Builder, z: number) {
   const orange = createMaterial({ color: 0xd85a10, roughness: 0.6, emissive: 0x401800 });
   const white = createMaterial({ color: 0xd8d6cf, roughness: 0.5 });
   const bag = createMaterial({ color: 0x0c0d10, roughness: 0.3, metalness: 0.2 });
-  const stone = createMaterial({ color: 0x6d6a64, roughness: 0.85 });
-  const shrub = createMaterial({ color: 0x1d3a22, roughness: 1, flatShading: true });
+  const stone = createPhotoMaterial('plaster', 1, 0.5, 0x8a867d);
+  const soil = createMaterial({ color: 0x1c130d, roughness: 1 });
+  let potted = 0;
   const glass = new THREE.MeshStandardMaterial({ color: 0x9fc4d8, roughness: 0.08, metalness: 0.5, transparent: true, opacity: 0.22 });
   const lit = (texture: THREE.Texture, strength = 0.7) =>
     new THREE.MeshStandardMaterial({ map: texture, roughness: 0.5, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: strength });
@@ -58,20 +65,7 @@ export function furnishAvenue(builder: Builder, z: number) {
     face(1.2, 0.3, lit(board('BUS  M15', 256, 64, '#14356e', '#ffffff'), 0.5), 0.9, 2.3, road + 1.68);
     block([3.6, 2.5, 0.2], 0, road + 3.05);
   };
-  const newsstand = (x: number, side: number) => {
-    const { box, face, block } = spot(x, side);
-    box([2.8, 2.4, 1.6], createMaterial({ color: 0x1e3b2c, roughness: 0.6, metalness: 0.4 }), 0, 1.2, half - 1.2);
-    box([3.1, 0.12, 2.1], iron, 0, 2.5, half - 1.35);
-    face(2.3, 0.45, lit(board('NEWS  •  LOTTO', 512, 96, '#f2f2ee', '#111111')), 0, 2.15, half - 2.02);
-    // rows of magazines
-    for (let row = 0; row < 3; row++) {
-      for (let i = 0; i < 8; i++) {
-        const cover = createMaterial({ color: new THREE.Color().setHSL(random(), 0.5, 0.4).getHex(), emissive: 0x141008 });
-        face(0.24, 0.32, cover, -1.02 + i * 0.29, 0.75 + row * 0.42, half - 2.02);
-      }
-    }
-    block([2.8, 2.4, 1.6], 0, half - 1.2);
-  };
+  const newsstand = (x: number, side: number) => createNewsstand(builder, x, z + side * (half - 1.25), side < 0 ? 0 : Math.PI);
   const cart = (x: number, side: number) => {
     const { box, tube, face, block } = spot(x, side);
     box([1.7, 0.8, 0.85], steel, 0, 0.85, road + 2);
@@ -105,11 +99,19 @@ export function furnishAvenue(builder: Builder, z: number) {
   };
   const planter = (x: number, side: number) => {
     const { box, block } = spot(x, side);
-    box([1.6, 0.55, 0.6], stone, 0, 0.28, road + 4.6);
-    for (const dx of [-0.45, 0, 0.45]) {
-      const bush = builder.mesh(new THREE.IcosahedronGeometry(0.3, 1), shrub, [x + dx, 0.72, z + side * (road + 4.6)]);
-      bush.castShadow = false;
+    const at = road + 4.6;
+    // a trough of stone with a lip, and earth in it
+    box([1.7, 0.5, 0.62], stone, 0, 0.27, at);
+    for (const way of [-1, 1]) {
+      box([1.8, 0.09, 0.09], stone, 0, 0.55, at + way * 0.31);
+      box([0.09, 0.09, 0.62], stone, way * 0.855, 0.55, at);
     }
+    box([1.62, 0.04, 0.54], soil, 0, 0.54, at);
+    const [tall, low] = POTS[potted++ % POTS.length];
+    const bed = new Bed(builder);
+    for (let i = 0; i < 4; i++) bed.add(tall, x - 0.55 + i * 0.37, 0.54, z + side * (at + 0.06), 0.85);
+    for (let i = 0; i < 6; i++) bed.add(low, x - 0.68 + i * 0.27, 0.54, z + side * (at - 0.14), 0.55);
+    bed.finish();
     block([1.6, 0.9, 0.6], 0, road + 4.6);
   };
   const hydrant = (x: number, side: number) => {
@@ -121,8 +123,8 @@ export function furnishAvenue(builder: Builder, z: number) {
   const works = (x: number, side: number) => {
     const { box, tube, face, block } = spot(x, side);
     for (let i = 0; i < 5; i++) {
-      tube(0.03, 0.17, 0.7, orange, i * 1.1 - 2.2, 0.35, road - 0.9);
-      tube(0.09, 0.11, 0.14, white, i * 1.1 - 2.2, 0.42, road - 0.9);
+      tube(0.03, 0.17, 0.7, orange, i * 1.1 - 2.2, 0.35 - DROP, road - 0.9);
+      tube(0.09, 0.11, 0.14, white, i * 1.1 - 2.2, 0.42 - DROP, road - 0.9);
     }
     box([3, 0.35, 0.08], orange, 0, 0.9, road + 0.5);
     for (const dx of [-1.4, 1.4]) box([0.08, 1, 0.4], iron, dx, 0.5, road + 0.5);
@@ -148,7 +150,7 @@ export function furnishAvenue(builder: Builder, z: number) {
   const cover = createMaterial({ color: 0x2b2d30, metalness: 0.75, roughness: 0.55 });
   for (let x = OUTER.west - 16; x > end + 14; x -= 23) {
     const at = (random() < 0.5 ? -1 : 1) * AVENUE_LANES[Math.floor(random() * 4)];
-    builder.mesh(new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2), cover, [x, 0.004, z + at]).castShadow = false;
-    for (const side of [-1, 1]) spot(x - 7, side).box([0.9, 0.008, 0.4], iron, 0, 0.002, road - 0.25);
+    builder.mesh(new THREE.CircleGeometry(0.45, 20).rotateX(-Math.PI / 2), cover, [x, 0.004 - DROP, z + at]).castShadow = false;
+    for (const side of [-1, 1]) spot(x - 7, side).box([0.9, 0.008, 0.4], iron, 0, 0.002 - DROP, road - 0.35);
   }
 }

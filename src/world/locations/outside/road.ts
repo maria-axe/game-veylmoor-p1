@@ -35,6 +35,8 @@ export function ribbon(samples: Sample[], from: number, to: number, y: number, z
   for (let start = 0; start < samples.length - 1; start += PIECE) {
     const position: number[] = [];
     const uv: number[] = [];
+    // how far from the middle of the road, for the wheel tracks of the asphalt
+    const across: number[] = [];
     const index: number[] = [];
     for (let i = start; i < Math.min(start + PIECE, samples.length - 1); i++) {
       if (dashed && i % 2) continue;
@@ -43,6 +45,7 @@ export function ribbon(samples: Sample[], from: number, to: number, y: number, z
         position.push(point.x, y + lift(point.x, point.y), z + point.y);
         uv.push(point.x * scale, -(z + point.y) * scale);
       }
+      across.push(from, to, from, to);
       // facing up
       index.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
     }
@@ -50,6 +53,7 @@ export function ribbon(samples: Sample[], from: number, to: number, y: number, z
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geometry.setAttribute('across', new THREE.Float32BufferAttribute(across, 1));
     geometry.setIndex(index);
     geometry.computeVertexNormals();
     if (geometry.getAttribute('normal').getY(0) < 0) {

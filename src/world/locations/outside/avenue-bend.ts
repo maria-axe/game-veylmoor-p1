@@ -1,10 +1,13 @@
 import * as THREE from 'three';
-import { createMaterial, createPhotoMaterial } from '../../shared/materials';
+import { createPhotoMaterial } from '../../shared/materials';
 import type { Builder } from '../../shared/builder';
 import type { Facades } from './facades';
+import { createAsphalt, createRoadPaint } from './asphalt';
+import { sowAlong } from './greenery/median';
 import { curb } from './ground';
-import { AVENUE, AVENUE_LANES, DEPTH } from './layout';
+import { AVENUE, AVENUE_LANES, DEPTH, HALF_LANE } from './layout';
 import { beside, ribbon, samplePath } from './road';
+import { DROP } from './road-height';
 
 /** Where the avenue goes on after its straight part: west, winding. */
 export const BEND_PATH = samplePath(
@@ -28,26 +31,25 @@ type Trees = (trees: [number, number][]) => void;
 export function buildBend(builder: Builder, z: number, facades: Facades, plantTrees: Trees) {
   const { road, half, median } = AVENUE;
   const { random, scene } = builder;
-  const asphalt = createPhotoMaterial('road', 1, 1, 0x5c5f66);
-  asphalt.roughness = 0.75;
+  const asphalt = createAsphalt({ lanes: { first: AVENUE_LANES[0], apart: HALF_LANE * 2, last: AVENUE_LANES[AVENUE_LANES.length - 1] } });
   const paving = createPhotoMaterial('sidewalk', 0.55, 0.55, 0xc4c2bc);
-  const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
-  const white = createMaterial({ color: 0xbfc0ba, roughness: 0.6 });
-  const grass = createMaterial({ color: 0x1f3320, roughness: 1 });
+  const yellow = createRoadPaint(0xc69a1c);
+  const white = createRoadPaint(0xbfc0ba);
+  const grass = createPhotoMaterial('grass', 1, 1, 0x7f9a62);
 
   const [first, last] = [AVENUE.end, BEND_PATH[BEND_PATH.length - 1].x];
-  builder.solid([first - last, 0.2, 160], [(first + last) / 2, -0.11, z]);
-  ribbon(BEND_PATH, -road, road, -0.01, z, asphalt, scene);
+  builder.solid([first - last, 0.2, 160], [(first + last) / 2, -0.15 - DROP, z]);
+  ribbon(BEND_PATH, -road, road, -0.01 - DROP, z, asphalt, scene);
   ribbon(BEND_PATH, -half, -road, 0.025, z, paving, scene, 1);
   ribbon(BEND_PATH, road, half, 0.025, z, paving, scene, 1);
   ribbon(BEND_PATH, -median, median, 0.05, z, grass, scene);
   for (const side of [-1, 1]) {
-    ribbon(BEND_PATH, side * (median + 0.2) - 0.08, side * (median + 0.2) + 0.08, -0.003, z, yellow, scene);
-    const edge = AVENUE_LANES[AVENUE_LANES.length - 1] + 1.75;
-    ribbon(BEND_PATH, side * edge - 0.07, side * edge + 0.07, -0.003, z, white, scene);
+    ribbon(BEND_PATH, side * (median + 0.2) - 0.08, side * (median + 0.2) + 0.08, -0.003 - DROP, z, yellow, scene);
+    const edge = AVENUE_LANES[AVENUE_LANES.length - 1] + HALF_LANE;
+    ribbon(BEND_PATH, side * edge - 0.07, side * edge + 0.07, -0.003 - DROP, z, white, scene);
     for (let i = 1; i < AVENUE_LANES.length; i++) {
       const at = side * ((AVENUE_LANES[i] + AVENUE_LANES[i - 1]) / 2);
-      ribbon(BEND_PATH, at - 0.07, at + 0.07, -0.003, z, white, scene, 0.25, true);
+      ribbon(BEND_PATH, at - 0.07, at + 0.07, -0.003 - DROP, z, white, scene, 0.25, true);
     }
   }
   for (let start = 0; start < BEND_PATH.length - 1; start += 18) {
@@ -62,6 +64,7 @@ export function buildBend(builder: Builder, z: number, facades: Facades, plantTr
   }
   for (let start = 4; start < BEND_PATH.length - 4; start += 16) {
     plantTrees(BEND_PATH.slice(start, start + 16).filter((_, i) => i % 3 === 0).map((sample) => [sample.x, sample.at]));
+    sowAlong(builder, BEND_PATH.slice(start, Math.min(start + 17, BEND_PATH.length - 3)), z, median, start);
   }
 
   // houses shoulder to shoulder round every bend

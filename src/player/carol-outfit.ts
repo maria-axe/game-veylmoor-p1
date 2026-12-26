@@ -479,7 +479,7 @@ function strands(random: () => number, ground?: string) {
 const BACK: [number, number][] = [[1.14, -0.09], [1.2, -0.11], [1.26, -0.117], [1.32, -0.112], [1.38, -0.084], [1.44, -0.07], [1.5, -0.1], [1.56, -0.113]];
 
 /** Loose straight hair, parted on her left, falling down her back and beside her face. */
-function hair(mesh: THREE.SkinnedMesh, model: THREE.Object3D) {
+function hair(mesh: THREE.SkinnedMesh) {
   let seed = 11;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const { bones } = mesh.skeleton;
@@ -973,7 +973,7 @@ export function dressCarol(model: THREE.Object3D) {
   });
   collar(body, sweater.hems);
   cuffs(body, sweater.hems, ribbed());
-  const locks = hair(mesh, model);
+  const locks = hair(mesh);
   parting(body, [mesh.geometry, crown.geometry, locks.geometry]);
   dye(body);
 

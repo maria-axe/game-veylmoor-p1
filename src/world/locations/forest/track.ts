@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../../shared/ground';
 import { createMaterial } from '../../shared/materials';
 import { paint } from '../outside/paint';
-import { sway } from './sway';
+import { sway } from '../../shared/sway';
 import { beside, ribbon, type Sample } from '../outside/road';
 
 type Random = () => number;
@@ -111,7 +111,7 @@ export function crown(random: Random) {
  * so that no join shows.
  */
 function mouth(x: number, z: number, material: THREE.Material, random: Random) {
-  const [from, to, across] = [4.9, 10.6, 48];
+  const [from, to, across] = [6.4, 11.6, 48];
   const position: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
@@ -173,8 +173,8 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
   // grit carried out onto the asphalt by everything that ever turned in here
   const grit = new THREE.InstancedMesh(pebbles.geometry, pebbles.material, 260);
   for (let i = 0; i < grit.count; i++) {
-    const at = 4.9 - random() ** 2 * 2.6;
-    const x = samples[0].x + (random() - 0.5) * 2 * (6 + (at - 2) * 1.1);
+    const at = 6.4 - random() ** 2 * 2.6;
+    const x = samples[0].x + (random() - 0.5) * 2 * (6 + (at - 3.5) * 1.1);
     const size = 0.012 + random() ** 3 * 0.04;
     item.scale.set(size * 1.6, size * 0.6, size * 1.6);
     item.rotation.set(random(), random() * Math.PI, random());

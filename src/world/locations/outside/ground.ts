@@ -6,16 +6,22 @@ import { outward, type Line } from './outline';
 import { paint } from './paint';
 
 let water: Uint8ClampedArray | undefined;
+let picture: THREE.Texture | undefined;
 
-/** True where the road lies under water, u and v counted in copies of the puddle picture. */
-export function isPuddle(u: number, v: number) {
+/** Metres to one copy of the picture of puddles. */
+export const PUDDLE_SPAN = 26;
+
+/** True where the road at a spot of the world lies under water. */
+export function isPuddle(worldX: number, z: number) {
   if (!water) return false;
+  const [u, v] = [worldX / PUDDLE_SPAN, -z / PUDDLE_SPAN];
   const [x, y] = [Math.floor((((u % 1) + 1) % 1) * 512), Math.floor((1 - (((v % 1) + 1) % 1)) * 511)];
-  return water[(y * 512 + x) * 4] < 150;
+  return water[(y * 512 + x) * 4] < 112;
 }
 
-/** How rough the road is from place to place: dark patches are water lying on it. */
-export function puddles(repeatX: number, repeatY: number) {
+/** Where water lies on the roads: the dark patches. One picture for all of them. */
+export function puddlePicture() {
+  if (picture) return picture;
   const texture = paint(512, 512, (draw) => {
     draw.fillStyle = '#b4b4b4';
     draw.fillRect(0, 0, 512, 512);
@@ -38,13 +44,12 @@ export function puddles(repeatX: number, repeatY: number) {
   water = (texture.image as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 512, 512).data;
   texture.colorSpace = THREE.NoColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(repeatX, repeatY);
-  return texture;
+  return (picture = texture);
 }
 
 let stone: THREE.Material | undefined;
 
-/** A kerb of stone blocks along a line, drawn all at once. */
+/** A kerb of stone blocks along a line, from below the road to just over the pavement, drawn all at once. */
 export function curb(builder: Builder, z: number, line: Line) {
   stone ??= createMaterial({ color: 0x8d8a82, roughness: 0.75 });
   const blocks: { at: THREE.Vector2; turn: number; length: number }[] = [];
@@ -62,17 +67,31 @@ export function curb(builder: Builder, z: number, line: Line) {
   const cells = new Map<string, THREE.BufferGeometry[]>();
   const item = new THREE.Object3D();
   for (const { at, turn, length } of blocks) {
-    item.position.set(at.x, 0.025, z + at.y);
+    item.position.set(at.x, -0.075, z + at.y);
     item.rotation.y = turn;
     // a hair apart, for the joints to show
     item.scale.x = Math.max(0.05, length - 0.015);
     item.updateMatrix();
     const key = `${Math.floor(at.x / 64)} ${Math.floor(at.y / 64)}`;
-    cells.set(key, [...(cells.get(key) ?? []), new THREE.BoxGeometry(1, 0.09, 0.24).applyMatrix4(item.matrix)]);
+    cells.set(key, [...(cells.get(key) ?? []), new THREE.BoxGeometry(1, 0.29, 0.24).applyMatrix4(item.matrix)]);
   }
   for (const boxes of cells.values()) {
     const mesh = new THREE.Mesh(mergeGeometries(boxes), stone);
     mesh.receiveShadow = true;
     builder.scene.add(mesh);
   }
+}
+
+/** A sloping piece of ground between two x and two z; height tells how high each corner lies. */
+export function ramp([x0, x1]: [number, number], [z0, z1]: [number, number], height: (x: number, z: number) => number) {
+  const slope = new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+  const { position, uv } = slope.attributes;
+  for (let i = 0; i < position.count; i++) {
+    const [x, z] = [position.getX(i), position.getZ(i)];
+    position.setY(i, height(x, z));
+    // the picture as on level ground, a metre to a metre
+    uv.setXY(i, x, -z);
+  }
+  slope.computeVertexNormals();
+  return slope;
 }

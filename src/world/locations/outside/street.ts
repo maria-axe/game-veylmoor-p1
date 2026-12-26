@@ -2,14 +2,20 @@ import * as THREE from 'three';
 import { CEILING, HALF } from '../building/garage/size';
 import { createCitySky } from '../../shared/city-sky';
 import { Location } from '../../shared/location';
-import { createMaterial, createPhotoMaterial } from '../../shared/materials';
+import { createPhotoMaterial } from '../../shared/materials';
 import { mergeNearby } from '../../shared/merge-static';
 import type { Builder } from '../../shared/builder';
 import { Facades, STYLE_COUNT } from './facades';
+import { roomTime } from './rooms';
 import { skyline } from './skyline';
 import { furnish } from './furniture';
 import { shine } from './paintwork';
-import { curb, isPuddle, puddles } from './ground';
+import { createAsphalt, createRoadPaint } from './asphalt';
+import { BEND_PATH } from './avenue-bend';
+import { curb, isPuddle, ramp } from './ground';
+import { DROP, roadHeight } from './road-height';
+import { setCity } from '../../shared/ground';
+import { windTime } from '../../shared/sway';
 import { hearStreet } from '../../../audio/street-sounds';
 import { AVENUE, BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
 import { buildAvenue } from './avenue';
@@ -42,6 +48,7 @@ export class Street extends Location {
   constructor(builder: Builder, private z: number) {
     super(builder);
     const before = new Set(builder.scene.children);
+    setCity(roadHeight(z, BEND_PATH));
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(120, 48, 24), createCitySky(0.04, new THREE.Vector3(-1, 0.45, 0.6), 1, THREE.BackSide));
     builder.scene.add(this.sky);
     // after everything solid, so that it is worked out only where it shows
@@ -84,6 +91,8 @@ export class Street extends Location {
     hearStreet(viewer.z >= -60 ? 'indoors' : !isNear ? 'garage' : isStreet(viewer, this.z) ? 'street' : 'garage', this.traffic.passing);
     if (this.parts[0].visible !== isNear) for (const part of this.parts) part.visible = isNear;
     if (!isNear) return;
+    roomTime.value += dt;
+    windTime.value += dt;
     this.sky.position.set(viewer.x, 0, viewer.z);
     // past the fog
     for (const { object, x } of this.stretches) object.visible = Math.abs(x - viewer.x) < 230;
@@ -99,13 +108,7 @@ export class Street extends Location {
   /** True where there is water on the road under this spot. The garage floor is dry. */
   isWet(at: THREE.Vector3) {
     if (!isStreet(at, this.z)) return false;
-    const west = OUTER.west - DEPTH;
-    const width = OUTER.east + DEPTH - west;
-    const length = (OUTER.half + DEPTH) * 2;
-    // the picture repeats every 26 metres, counted as the road box lays it out
-    const u = (at.x - west) / 26;
-    const v = (1 - (at.z - this.z + length / 2) / length) * (length / 26);
-    return at.x > west && at.x < west + width && isPuddle(u, v);
+    return isPuddle(at.x, at.z);
   }
 
   private buildGround() {
@@ -113,14 +116,15 @@ export class Street extends Location {
     const west = OUTER.west - DEPTH;
     const width = OUTER.east + DEPTH - west;
     const length = (OUTER.half + DEPTH) * 2;
-    // wet after the rain: a little gloss for the lamps to show in
-    const asphalt = createPhotoMaterial('road', width / 4, length / 4, 0x5c5f66);
-    // rough where it has dried, glossy in the puddles
-    asphalt.roughness = 1;
-    asphalt.roughnessMap = puddles(width / 26, length / 26);
+    const asphalt = createAsphalt();
     // just under the garage floor, so that the two never flicker
-    builder.box([width, 0.2, length], asphalt, [west + width / 2, -0.11, z]).castShadow = false;
-    builder.solid([width, 0.2, length], [west + width / 2, -0.11, z]);
+    builder.box([width, 0.2, length], asphalt, [west + width / 2, -0.11 - DROP, z]).castShadow = false;
+    builder.solid([width, 0.2, length], [west + width / 2, -0.15 - DROP, z]);
+    // out of the garage it slopes down across the pavement, between two curbs
+    const [top, foot] = [BLOCK.west, BLOCK.west - SIDEWALK];
+    const slope = ramp([foot, top + 0.4], [-GATE_HALF, GATE_HALF], (x) => (x < top ? -DROP - 0.008 : -0.004));
+    builder.mesh(slope, asphalt, [0, 0, z]).castShadow = false;
+    for (const side of [-1, 1]) curb(builder, z, [new THREE.Vector2(foot, side * (GATE_HALF + 0.12)), new THREE.Vector2(top, side * (GATE_HALF + 0.12))]);
 
     const paving = createPhotoMaterial('sidewalk', 0.55, 0.55, 0xc4c2bc);
     const pavement = (line: Line, ...holes: Line[]) => (builder.mesh(flat(line, ...holes), paving, [0, 0.025, z]).castShadow = false);
@@ -149,10 +153,10 @@ export class Street extends Location {
     curb(builder, z, closed(outline(SECOND.west - SIDEWALK, SECOND.east + SIDEWALK, -half - SIDEWALK, half + SIDEWALK, [CORNER + SIDEWALK, SIDEWALK, SIDEWALK, CORNER + SIDEWALK])));
     curb(builder, z, inner);
 
-    const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
-    const white = createMaterial({ color: 0xbfc0ba, roughness: 0.6 });
+    const yellow = createRoadPaint(0xc69a1c);
+    const white = createRoadPaint(0xbfc0ba);
     const mark = (w: number, d: number, x: number, at: number, material: THREE.Material) =>
-      (builder.box([w, 0.006, d], material, [x, -0.006, z + at]).castShadow = false);
+      (builder.box([w, 0.006, d], material, [x, -0.006 - DROP, z + at]).castShadow = false);
     // broken lines down the middle: round the whole ring, and along the road across
     const [north, south] = ROADS_Z;
     for (let at = north + ROAD / 2 + 4; at <= south - ROAD / 2 - 4; at += 3.2) mark(0.14, 1.6, ROADS_X[1], at, yellow);
@@ -163,7 +167,7 @@ export class Street extends Location {
       if (Math.abs(point.x - ROADS_X[1]) < ROAD / 2 + 4) continue;
       // no line across the mouth of the avenue
       if (point.x < ROADS_X[0] + 8 && Math.abs(point.y) < AVENUE.road) continue;
-      const dash = builder.box([1.6, 0.006, 0.14], yellow, [point.x, -0.006, z + point.y]);
+      const dash = builder.box([1.6, 0.006, 0.14], yellow, [point.x, -0.006 - DROP, z + point.y]);
       dash.rotation.y = Math.atan2(out.x, out.y);
       dash.castShadow = false;
     }
@@ -216,12 +220,12 @@ export class Street extends Location {
   private parkCars() {
     const { builder, z } = this;
     const park = (name: string, x: number, at: number, turn: number) =>
-      void builder.place(`vehicles/${name}.glb`, { x, z: z + at, turn, scale: 2.35, solid: true }).then((car) => {
+      void builder.place(`vehicles/${name}.glb`, { x, y: -DROP, z: z + at, turn, scale: 2.35, solid: true }).then((car) => {
         shine(car);
         this.parts.push(car);
         this.leaveWhenFar(car);
       });
-    // half on the pavement, clear of the lanes
+    // close to the curb, clear of the lanes
     park('navy-blue-sedan-car', OUTER.west - 24, AVENUE.road - 1.2, Math.PI / 2);
     // left for the night down both sides of the avenue
     const left = ['white-suv', 'burgundy-hatchback-car', 'black-sedan-car', 'navy-blue-sedan-car'];
@@ -231,8 +235,8 @@ export class Street extends Location {
       if (side < 0 && x > AVENUE.station.from - 3 && x < AVENUE.station.to + 3) continue;
       park(left[i % left.length], x, side * (AVENUE.road - 1.2), (side * Math.PI) / 2);
     }
-    park('white-suv', OUTER.east - SIDEWALK, -6, Math.PI);
-    park('burgundy-hatchback-car', 4, -OUTER.half + SIDEWALK, Math.PI / 2);
-    park('black-sedan-car', -36, OUTER.half - SIDEWALK, -Math.PI / 2);
+    park('white-suv', OUTER.east - SIDEWALK - 1.2, -6, Math.PI);
+    park('burgundy-hatchback-car', 4, -OUTER.half + SIDEWALK + 1.2, Math.PI / 2);
+    park('black-sedan-car', -36, OUTER.half - SIDEWALK - 1.2, -Math.PI / 2);
   }
 }

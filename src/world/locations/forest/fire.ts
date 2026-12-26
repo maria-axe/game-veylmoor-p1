@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { createRandom } from '../../shared/random';
 import { paint } from '../outside/paint';
-import { windTime } from './sway';
+import { windTime } from '../../shared/sway';
 
 const NOISE = `
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

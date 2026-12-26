@@ -5,10 +5,18 @@ import type { Facades } from './facades';
 import { buildBend } from './avenue-bend';
 import { furnishAvenue } from './avenue-things';
 import { buildGasStation } from './gas-station';
-import { curb, puddles } from './ground';
-import { AVENUE, AVENUE_LANES, DEPTH, OUTER, OUTER_CORNER, SIDEWALK } from './layout';
+import { createAsphalt, createRoadPaint } from './asphalt';
+import { curb, ramp } from './ground';
+import { AVENUE, AVENUE_LANES, DEPTH, HALF_LANE, OUTER, OUTER_CORNER, SIDEWALK } from './layout';
 import { flat, type Line } from './outline';
-import { board, paint } from './paint';
+import { board } from './paint';
+import { Bed } from './greenery/plants';
+import { sow } from './greenery/median';
+import { DROP, SLOPE } from './road-height';
+import { createTrees } from './greenery/trees';
+
+/** The lanes of either way, for the asphalt to be worn along them. */
+const LANES = { first: AVENUE_LANES[0], apart: HALF_LANE * 2, last: AVENUE_LANES[AVENUE_LANES.length - 1] };
 
 const point = (x: number, at: number) => new THREE.Vector2(x, at);
 
@@ -24,9 +32,10 @@ const bendAt = (radius: number, at: number) => OUTER.west + OUTER_CORNER - Math.
  */
 export function buildAvenue(builder: Builder, z: number, facades: Facades) {
   buildGround(builder, z);
-  buildMedian(builder, z);
+  const plantTrees = createTrees(builder, z);
+  buildMedian(builder, z, plantTrees);
   buildHouses(builder, facades);
-  buildBend(builder, z, facades, leafyTrees(builder, z));
+  buildBend(builder, z, facades, plantTrees);
   buildDetails(builder, z);
   furnishAvenue(builder, z);
   return buildGasStation(builder, z);
@@ -37,19 +46,24 @@ function buildGround(builder: Builder, z: number) {
   // abuts the ground of the streets, never lying over it
   const [from, to] = [end - DEPTH, OUTER.west - DEPTH];
   const [width, length] = [to - from, (half + DEPTH) * 2];
-  const asphalt = createPhotoMaterial('road', width / 4, length / 4, 0x5c5f66);
-  asphalt.roughness = 1;
-  asphalt.roughnessMap = puddles(width / 26, length / 26);
-  builder.box([width, 0.2, length], asphalt, [from + width / 2, -0.11, z]).castShadow = false;
-  builder.solid([width, 0.2, length], [from + width / 2, -0.11, z]);
+  const asphalt = createAsphalt({ lanes: { ...LANES, middle: z } });
+  builder.box([width, 0.2, length], asphalt, [from + width / 2, -0.11 - DROP, z]).castShadow = false;
+  builder.solid([width, 0.2, length], [from + width / 2, -0.15 - DROP, z]);
 
   const paving = createPhotoMaterial('sidewalk', 0.55, 0.55, 0xc4c2bc);
   for (const side of [-1, 1]) {
-    const line: Line = [point(end, side * road), point(OUTER.west, side * road), point(OUTER.west, side * half), point(end, side * half)];
+    const { from: start, to: stop } = AVENUE.station;
+    // lowered all along the front of the gas station, for the cars to go in
+    const way = side < 0 ? [point(start, -road), point(start, -road - SLOPE), point(stop, -road - SLOPE), point(stop, -road)] : [];
+    const line: Line = [point(end, side * road), ...way, point(OUTER.west, side * road), point(OUTER.west, side * half), point(end, side * half)];
     // the shape must go the same way round on both sides
     builder.mesh(flat(side < 0 ? line : line.reverse()), paving, [0, 0.025, z]).castShadow = false;
-    // lowered all along the front of the gas station; it runs on until it meets the street's
-    const { from: start, to: stop } = AVENUE.station;
+    if (way.length) {
+      const slope = ramp([start, stop], [-road - SLOPE, -road], (_, at) => (at > -road - 0.1 ? -DROP - 0.012 : 0.025));
+      builder.mesh(slope, paving, [0, 0, z]).castShadow = false;
+      for (const x of [start - 0.1, stop + 0.1]) curb(builder, z, [point(x, -road), point(x, -road - SLOPE)]);
+    }
+    // the curb runs on until it meets the street's
     const corner = bendAt(OUTER_CORNER - SIDEWALK, road);
     for (const [a, b] of side < 0 ? [[end, start], [stop, corner]] : [[end, corner]]) curb(builder, z, [point(a, side * road), point(b, side * road)]);
   }
@@ -61,12 +75,12 @@ function buildGround(builder: Builder, z: number) {
     builder.mesh(flat(side < 0 ? corner : corner.reverse()), paving, [0, 0.024, z]).castShadow = false;
   }
 
-  const yellow = createMaterial({ color: 0xc69a1c, roughness: 0.6 });
-  const white = createMaterial({ color: 0xbfc0ba, roughness: 0.6 });
+  const yellow = createRoadPaint(0xc69a1c);
+  const white = createRoadPaint(0xbfc0ba);
   const mark = (w: number, d: number, x: number, at: number, material: THREE.Material) =>
-    (builder.box([w, 0.006, d], material, [x, -0.006, z + at]).castShadow = false);
+    (builder.box([w, 0.006, d], material, [x, -0.006 - DROP, z + at]).castShadow = false);
   const between = AVENUE_LANES.slice(1).map((lane, i) => (lane + AVENUE_LANES[i]) / 2);
-  const last = AVENUE_LANES[AVENUE_LANES.length - 1] + 1.75;
+  const last = AVENUE_LANES[AVENUE_LANES.length - 1] + HALF_LANE;
   for (const side of [-1, 1]) {
     for (let from = end; from < OUTER.west - 3; from += PIECE) {
       const long = Math.min(PIECE, OUTER.west - 3 - from);
@@ -78,7 +92,7 @@ function buildGround(builder: Builder, z: number) {
   }
   // slanted lines where the planted strip has not begun yet
   for (let x = OUTER.west - 25; x < OUTER.west - 11; x += 2) {
-    const slant = builder.box([0.18, 0.006, median * 2.6], yellow, [x, -0.005, z]);
+    const slant = builder.box([0.18, 0.006, median * 2.6], yellow, [x, -0.005 - DROP, z]);
     slant.rotation.y = 0.75;
     slant.castShadow = false;
   }
@@ -89,82 +103,26 @@ function buildGround(builder: Builder, z: number) {
 }
 
 /** A strip of earth and grass between the two ways, with its trees. */
-function buildMedian(builder: Builder, z: number) {
+function buildMedian(builder: Builder, z: number, plantTrees: (trees: [number, number][]) => void) {
   const { end, median } = AVENUE;
-  const grass = createMaterial({ color: 0x1f3320, roughness: 1 });
-  const bark = createMaterial({ color: 0x2e2118, roughness: 0.95 });
-  const leaves = new THREE.MeshLambertMaterial({ map: sprig(builder), alphaTest: 0.5, side: THREE.DoubleSide });
+  const grass = createPhotoMaterial('grass', PIECE / 5, 1.6, 0x7f9a62);
   // cut where people cross, and short of the two places where the cars turn round
   const cuts = [end + 26, ...[...AVENUE.crossings].reverse().flatMap((x) => [x - 3, x + 3]), OUTER.west - 26];
   for (let i = 0; i < cuts.length; i += 2) {
     for (let from = cuts[i]; from < cuts[i + 1]; from += PIECE / 2) {
       const to = Math.min(from + PIECE / 2, cuts[i + 1]);
       const length = to - from;
-      builder.box([length, 0.14, median * 2], grass, [from + length / 2, 0.07, z]).castShadow = false;
+      builder.box([length, 0.32, median * 2], grass, [from + length / 2, -0.1, z]).castShadow = false;
       builder.solid([length, 0.5, median * 2], [from + length / 2, 0.25, z]);
       for (const side of [-1, 1]) curb(builder, z, side < 0 ? [point(from, -median), point(to, -median)] : [point(to, median), point(from, median)]);
       const trees: [number, number][] = [];
       for (let x = from + 3; x < to - 1; x += 9) trees.push([x, 0]);
-      if (trees.length) plant(builder, z, trees, bark, leaves);
+      if (trees.length) plantTrees(trees);
+      const bed = new Bed(builder);
+      sow(bed, builder.random, length, median, (along, across) => [from + along, 0.05, z + across], i + Math.round(Math.abs(from) / 35));
+      bed.finish();
     }
   }
-}
-
-/** Plants the same trees as the median's wherever asked. */
-function leafyTrees(builder: Builder, z: number) {
-  const bark = createMaterial({ color: 0x2e2118, roughness: 0.95 });
-  const leaves = new THREE.MeshLambertMaterial({ map: sprig(builder), alphaTest: 0.5, side: THREE.DoubleSide });
-  return (trees: [number, number][]) => plant(builder, z, trees, bark, leaves);
-}
-
-/** A spray of small leaves on nothing: what shows between them is cut away. */
-function sprig(builder: Builder) {
-  return paint(256, 256, (draw) => {
-    for (let i = 0; i < 260; i++) {
-      // thick in the middle, ragged at the edge
-      const [angle, far] = [builder.random() * Math.PI * 2, builder.random() ** 0.7 * 112];
-      draw.save();
-      draw.translate(128 + Math.cos(angle) * far, 128 + Math.sin(angle) * far);
-      draw.rotate(builder.random() * Math.PI * 2);
-      draw.fillStyle = `hsl(${92 + builder.random() * 36}, ${28 + builder.random() * 22}%, ${14 + builder.random() * 20}%)`;
-      draw.beginPath();
-      draw.ellipse(0, 0, 11, 5, 0, 0, Math.PI * 2);
-      draw.fill();
-      draw.restore();
-    }
-  });
-}
-
-/** All the trunks and boughs in one go and all the leaves in another. */
-function plant(builder: Builder, z: number, trees: [number, number][], bark: THREE.Material, leaves: THREE.Material) {
-  const { random } = builder;
-  const boughs = 4;
-  const sprigs = 90;
-  const wood = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.55, 1, 1, 7).translate(0, 0.5, 0), bark, trees.length * (boughs + 1));
-  const crowns = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.85, 0.85), leaves, trees.length * sprigs);
-  const item = new THREE.Object3D();
-  trees.forEach(([x, at], i) => {
-    const limb = (k: number, y: number, thick: number, long: number, lean: number, round: number) => {
-      item.position.set(x, y, z + at);
-      item.rotation.set(0, round, lean, 'YXZ');
-      item.scale.set(thick, long, thick);
-      item.updateMatrix();
-      wood.setMatrixAt(i * (boughs + 1) + k, item.matrix);
-    };
-    limb(0, 0, 0.17, 2.7, 0, 0);
-    for (let k = 1; k <= boughs; k++) limb(k, 2.3, 0.07, 1.3 + random() * 0.5, 0.5 + random() * 0.3, (k / boughs) * Math.PI * 2 + i);
-    for (let k = 0; k < sprigs; k++) {
-      // anywhere inside an egg round the top of the trunk
-      const [turn, rise, far] = [random() * Math.PI * 2, random() * 2 - 1, 0.45 + 0.55 * Math.sqrt(random())];
-      const level = Math.sqrt(1 - rise * rise) * far;
-      item.position.set(x + Math.cos(turn) * level * 1.6, 3.7 + rise * far * 1.3, z + at + Math.sin(turn) * level * 1.6);
-      item.rotation.set(random() * 3, random() * 3, random() * 3);
-      item.scale.setScalar(0.75 + random() * 0.6);
-      item.updateMatrix();
-      crowns.setMatrixAt(i * sprigs + k, item.matrix);
-    }
-  });
-  builder.scene.add(wood, crowns);
 }
 
 /** Taller houses than those of the streets, and one closing the far end. */

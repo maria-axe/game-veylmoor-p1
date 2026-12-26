@@ -7,17 +7,45 @@ import { paint } from './paint';
 /** The face of a tower at night: a grid of windows, a few still lit. */
 function face(seed: number, wall: string, glass: string, lit: string) {
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  return paint(128, 256, (draw) => {
+  return paint(512, 1024, (draw) => {
     // hazy with the city's glow towards the foot
-    const air = draw.createLinearGradient(0, 0, 0, 256);
+    const air = draw.createLinearGradient(0, 0, 0, 1024);
     air.addColorStop(0, wall);
-    air.addColorStop(1, '#4a3846');
+    air.addColorStop(1, '#3a2f38');
     draw.fillStyle = air;
-    draw.fillRect(0, 0, 128, 256);
-    for (let y = 6; y < 250; y += 11) {
-      for (let x = 6; x < 120; x += 13) {
-        draw.fillStyle = random() < 0.16 ? lit : glass;
-        draw.fillRect(x, y, 8, 6);
+    draw.fillRect(0, 0, 512, 1024);
+    // rain stains
+    for (let i = 0; i < 220; i++) {
+      draw.fillStyle = `rgba(0,0,0,${random() * 0.09})`;
+      draw.fillRect(random() * 512, random() * 1024, 2 + random() * 9, 60 + random() * 380);
+    }
+    for (let y = 16; y < 1000; y += 40) {
+      // the edge of each floor
+      draw.fillStyle = 'rgba(255,255,255,0.035)';
+      draw.fillRect(0, y - 9, 512, 3);
+      draw.fillStyle = 'rgba(0,0,0,0.25)';
+      draw.fillRect(0, y - 6, 512, 2);
+      for (let x = 20; x < 490; x += 40) {
+        draw.fillStyle = 'rgba(0,0,0,0.35)';
+        draw.fillRect(x - 2, y - 2, 28, 28);
+        draw.fillStyle = glass;
+        draw.fillRect(x, y, 24, 24);
+        if (random() < 0.13) {
+          // no two alike: how bright, how far the blind is down
+          draw.globalAlpha = 0.25 + random() * 0.6;
+          const blind = random() < 0.6 ? Math.floor(random() * 16) : 0;
+          const light = draw.createLinearGradient(0, y, 0, y + 24);
+          light.addColorStop(0, lit);
+          light.addColorStop(1, wall);
+          draw.fillStyle = light;
+          draw.fillRect(x, y + blind, 24, 24 - blind);
+          draw.globalAlpha *= 0.35;
+          draw.fillStyle = lit;
+          draw.fillRect(x, y, 24, blind);
+          draw.globalAlpha = 1;
+        }
+        draw.fillStyle = wall;
+        draw.fillRect(x + 11, y, 2, 24);
       }
     }
   });

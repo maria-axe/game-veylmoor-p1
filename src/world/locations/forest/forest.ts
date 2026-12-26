@@ -8,17 +8,18 @@ import { fade } from '../../../ui/hud';
 import type { Builder } from '../../shared/builder';
 import { Location } from '../../shared/location';
 import { groundHeight, HILL, setForest } from '../../shared/ground';
-import { createMaterial, createPhotoMaterial } from '../../shared/materials';
+import { createMaterial } from '../../shared/materials';
 import type { CarolCar } from '../building/garage/carol-car';
 import { CITY_END } from '../outside/avenue-bend';
 import { buildCabin, CABIN_AT, FRONT, inClearing, ROAD_END } from './cabin';
 import { ashore, buildLake, isLake, shore } from './lake';
 import { buildOldStation, type OldStation } from './old-station';
 import { createForestSky } from './forest-sky';
-import { sway, windTime } from './sway';
+import { sway, windTime } from '../../shared/sway';
 import { buildTrack } from './track';
 import { createLitter } from './cabin-woods';
 import { dressTrail } from './trail';
+import { createAsphalt, createRoadPaint } from '../outside/asphalt';
 import { board, paint } from '../outside/paint';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 
@@ -26,6 +27,8 @@ import { barrier, beside, ribbon, samplePath } from '../outside/road';
 const AWAY = 1500;
 /** The road through it, as [x, at]: about a minute of driving. */
 const PATH = samplePath([[0, 0], [-80, 0], [-170, -30], [-260, 10], [-350, 45], [-440, 0], [-530, -35], [-620, -10], [-710, 30], [-800, 5], [-880, 0], [-940, 0], [-1000, -12], [-1060, 22], [-1120, 8], [ROAD_END, 0], [-1240, 0], [-1320, -14], [-1420, 4]]);
+/** Half the width of its asphalt. */
+const EDGE = 6.5;
 /** The old gas station, on the north side near the end. */
 const LOT = { from: -874, to: -830, near: -7, far: -30 };
 /** The dirt road off to the left at the crossroads, up to the cabin. */
@@ -39,7 +42,7 @@ const TRACK = samplePath([
   [FRONT + 5, CABIN_AT - 20], [FRONT + 1, CABIN_AT - 9],
 ], 2);
 const onTrack = (x: number, at: number, within = 12) => TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < within);
-const onRoad = (x: number, at: number) => PATH.some((other) => Math.hypot(other.x - x, other.at - at) < 8.4);
+const onRoad = (x: number, at: number) => PATH.some((other) => Math.hypot(other.x - x, other.at - at) < EDGE + 3.4);
 const inLot = (x: number, at: number) => x > LOT.from && x < LOT.to && at < -4 && at > LOT.far;
 
 
@@ -164,10 +167,9 @@ export class Forest extends Location {
     const { builder, group, z } = this;
     const earth = createMaterial({ color: 0x14170f, roughness: 1 });
     const dirt = createMaterial({ color: 0x2a241b, roughness: 1 });
-    const asphalt = createPhotoMaterial('road', 1, 1, 0x4a4d52);
-    asphalt.roughness = 0.85;
-    const yellow = createMaterial({ color: 0xa8861c, roughness: 0.7 });
-    const white = createMaterial({ color: 0x9a9b96, roughness: 0.7 });
+    const asphalt = createAsphalt({ lanes: { first: 3.1, apart: 6.2, last: 3.1 }, wet: 0.8, tint: 0xd2d4d8 });
+    const yellow = createRoadPaint(0xa8861c);
+    const white = createRoadPaint(0x9a9b96);
     const flat = 40 - HILL.foot;
     builder.box([flat, 0.2, 260], earth, [40 - flat / 2, -0.14, z], group).castShadow = false;
     builder.solid([1660, 0.2, 690], [-790, -0.11, z + 215]);
@@ -183,21 +185,21 @@ export class Forest extends Location {
     hill.computeVertexNormals();
     // deep in the woods the ground is fallen leaves, as round the cabin
     builder.mesh(hill, new THREE.MeshStandardMaterial({ map: createLitter(builder.random), roughness: 1 }), [0, 0, 0], group).castShadow = false;
-    ribbon(PATH, -5, 5, -0.01, z, asphalt, group);
-    ribbon(PATH, -7.5, -5, -0.02, z, dirt, group);
-    ribbon(PATH, 5, 7.5, -0.02, z, dirt, group);
+    ribbon(PATH, -EDGE, EDGE, -0.01, z, asphalt, group);
+    ribbon(PATH, -EDGE - 2.5, -EDGE, -0.02, z, dirt, group);
+    ribbon(PATH, EDGE, EDGE + 2.5, -0.02, z, dirt, group);
     ribbon(PATH, -0.07, 0.07, -0.003, z, yellow, group, 0.25, true);
-    for (const side of [-1, 1]) ribbon(PATH, side * 4.6 - 0.06, side * 4.6 + 0.06, -0.003, z, white, group);
-    barrier(builder, PATH, -8, 1.4, z, (point) => inLot(point.x, point.y));
+    for (const side of [-1, 1]) ribbon(PATH, side * (EDGE - 0.4) - 0.06, side * (EDGE - 0.4) + 0.06, -0.003, z, white, group);
+    barrier(builder, PATH, -EDGE - 3, 1.4, z, (point) => inLot(point.x, point.y));
     // open on the left where the dirt road leaves
-    barrier(builder, PATH, 8, 1.4, z, (point) => point.x < -1175.5 && point.x > -1186.5);
+    barrier(builder, PATH, EDGE + 3, 1.4, z, (point) => point.x < -1175.5 && point.x > -1186.5);
     // far on in the fog the asphalt is closed
-    builder.walls.delete(builder.solid([0.4, 1.4, 18], [-1418, 0.7, z + 4]).handle);
+    builder.walls.delete(builder.solid([0.4, 1.4, 21], [-1418, 0.7, z + 4]).handle);
     this.buildCrossroads();
-    builder.solid([1, 1.4, 18], [3, 0.7, z]);
+    builder.solid([1, 1.4, 21], [3, 0.7, z]);
     // little reflectors on posts show the way through the fog
     const posts = [
-      ...PATH.filter((_, i) => i % 5 === 0).flatMap((sample) => [-6.4, 6.4].map((offset) => beside(sample, offset))),
+      ...PATH.filter((_, i) => i % 5 === 0).flatMap((sample) => [-EDGE - 1.4, EDGE + 1.4].map((offset) => beside(sample, offset))),
     ];
     const stake = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.8, 0.09), createMaterial({ color: 0x6b6b66 }), posts.length);
     const eye = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.12, 0.11), createMaterial({ color: 0x331a05, emissive: 0xff8a1a, emissiveIntensity: 1.6 }), posts.length);
@@ -216,14 +218,14 @@ export class Forest extends Location {
   private buildCrossroads() {
     const { builder, group, z } = this;
     buildTrack(group, TRACK, z, builder.random, (x, at) => at > 14 && !inClearing(x, at) && !onRoad(x, at) && !isLake(x, at, 5) && !onTrack(x, at, 7), inClearing);
-    for (const offset of [-5, 5]) barrier(builder, TRACK, offset, 1.4, z, (point) => point.y < 8 || inClearing(point.x, point.y), (x, at) => groundHeight(x, z + at));
+    for (const offset of [-5, 5]) barrier(builder, TRACK, offset, 1.4, z, (point) => point.y < EDGE + 3 || inClearing(point.x, point.y), (x, at) => groundHeight(x, z + at));
     const pole = createMaterial({ color: 0x1d160f, roughness: 1 });
-    builder.box([0.12, 2.9, 0.12], pole, [ROAD_END - 6.3, 1.45, z + 11], group);
-    builder.box([0.22, 0.3, 0.22], createMaterial({ color: 0x201a10, emissive: 0xffb060, emissiveIntensity: 2.2 }), [ROAD_END - 6.3, 3, z + 11], group);
-    builder.lights.add(0xffb060, 14, 16, [ROAD_END - 4.8, 2.9, z + 9.8]).fade = 10;
+    builder.box([0.12, 2.9, 0.12], pole, [ROAD_END - 6.3, 1.45, z + 12.2], group);
+    builder.box([0.22, 0.3, 0.22], createMaterial({ color: 0x201a10, emissive: 0xffb060, emissiveIntensity: 2.2 }), [ROAD_END - 6.3, 3, z + 12.2], group);
+    builder.lights.add(0xffb060, 14, 16, [ROAD_END - 4.8, 2.9, z + 11]).fade = 10;
     // the sign at the mouth of the dirt road, turned to whoever comes along the asphalt
-    const sign = builder.group([ROAD_END - 5.9, 0, z + 9.3], Math.PI / 2 - 0.25, group);
-    builder.walls.delete(builder.solid([0.3, 1.4, 2.4], [ROAD_END - 5.9, 0.7, z + 9.3]).handle);
+    const sign = builder.group([ROAD_END - 5.9, 0, z + 10.6], Math.PI / 2 - 0.25, group);
+    builder.walls.delete(builder.solid([0.3, 1.4, 2.4], [ROAD_END - 5.9, 0.7, z + 10.6]).handle);
     for (const side of [-1.05, 1.05]) builder.box([0.14, 2.3, 0.14], pole, [side, 1.15, -0.12], sign);
     builder.box([2.5, 0.95, 0.08], pole, [0, 1.85, 0], sign);
     const words = board('VEYLMOOR CABIN\n\u2190  PRIVATE ROAD', 512, 192, '#5a3d22', '#f1e3c2');
@@ -245,7 +247,7 @@ export class Forest extends Location {
         for (const side of [-1, 1]) {
           for (let k = 0; k < 8; k++) {
             const isBrush = k > 5;
-            const offset = side * (isBrush ? 8.6 + random() * 5 : 10 + random() ** 1.3 * 34);
+            const offset = side * (isBrush ? EDGE + 3.6 + random() * 5 : EDGE + 5 + random() ** 1.3 * 34);
             const spot = beside(sample, offset);
             const [x, at] = [spot.x + (random() - 0.5) * 4, spot.y + (random() - 0.5) * 2];
             // never on the road, where it winds back, nor in the station's lot

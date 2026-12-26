@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Builder } from '../../shared/builder';
 import { addFloor, HILL } from '../../shared/ground';
 import { createPhotoMaterial } from '../../shared/materials';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 import { CABIN_AT, FRONT } from './cabin';
 import { createSand, createWeeds } from './track';
-import { windTime } from './sway';
+import { windTime } from '../../shared/sway';
 
 /** The great lake up the hill, as x and at: its middle and how far it reaches each way. */
 const LAKE = { x: -1380, at: 175, rx: 88, rz: 62 };
@@ -53,24 +54,38 @@ export function ashore(along: number, out: number): [number, number] {
   return [spot.x, spot.y];
 }
 
-/** Slopes of crossing waves, seamless, for the ripples: across in red, along in green. */
+/**
+ * Slopes of crossing waves, seamless, for the ripples: across in red, along in green. Short waves
+ * are the steeper, as on real water, and most run with the wind.
+ */
 function createRipples(random: () => number) {
   const size = 256;
-  const waves = Array.from({ length: 48 }, () => {
-    const [kx, ky] = [Math.round((random() - 0.5) * 22), Math.round((random() - 0.3) * 30)];
-    return { kx, ky, height: 1 / (Math.hypot(kx, ky) ** 1.5 + 2), phase: random() * Math.PI * 2 };
+  const waves = Array.from({ length: 90 }, () => {
+    const [turn, count] = [(random() + random() + random() - 1.5) * 1.5, 2 + random() ** 1.6 * 34];
+    const [kx, ky] = [Math.round(Math.sin(turn) * count), Math.round(Math.cos(turn) * count)];
+    const long = Math.hypot(kx, ky) || 1;
+    return { kx, ky, slope: 1 / long ** 0.55 / long, phase: random() * Math.PI * 2 };
   });
-  const data = new Uint8Array(size * size * 4);
+  const slopes = new Float32Array(size * size * 2);
+  let total = 0;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       let [dx, dy] = [0, 0];
-      for (const { kx, ky, height, phase } of waves) {
-        const slope = Math.cos(((kx * x + ky * y) / size) * Math.PI * 2 + phase) * height;
-        dx += slope * kx;
-        dy += slope * ky;
+      for (const { kx, ky, slope, phase } of waves) {
+        const lean = Math.cos(((kx * x + ky * y) / size) * Math.PI * 2 + phase) * slope;
+        dx += lean * kx;
+        dy += lean * ky;
       }
-      data.set([128 + Math.max(-127, Math.min(127, dx * 52)), 128 + Math.max(-127, Math.min(127, dy * 52)), 255, 255], (y * size + x) * 4);
+      slopes.set([dx, dy], (y * size + x) * 2);
+      total += dx * dx + dy * dy;
     }
+  }
+  // so that the usual slope is a quarter of the range, whatever the waves came to
+  const scale = 32 / Math.sqrt(total / slopes.length);
+  const data = new Uint8Array(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    const [dx, dy] = [slopes[i * 2], slopes[i * 2 + 1]].map((lean) => Math.round(THREE.MathUtils.clamp(127.5 + lean * scale, 0, 255)));
+    data.set([dx, dy, 255, 255], i * 4);
   }
   const texture = new THREE.DataTexture(data, size, size);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
@@ -78,13 +93,45 @@ function createRipples(random: () => number) {
   // far off the ripples average out to still water instead of glittering
   texture.minFilter = THREE.LinearMipmapLinearFilter;
   texture.generateMipmaps = true;
-  texture.anisotropy = 4;
+  texture.anisotropy = 8;
   texture.needsUpdate = true;
   return texture;
 }
 
-// The water gives back what stands round it: the scene seen from below, drawn small, bent by
-// slow ripples and mixed with the black of the deep.
+/** The part of the lake whose shore can be walked up to: from x and at, and how far each way. */
+const SHALLOWS = { x: -1500, at: 80, wide: 270, long: 260 };
+/** As far from the shore, either way, as anything of it could ever show, in metres. */
+const REACH = 16;
+
+/** How many metres each spot is out from the nearest shore; below nothing on land. */
+function createShallows() {
+  const [columns, rows] = [180, 174];
+  const near = COAST.filter(({ x, at }) => x < SHALLOWS.x + SHALLOWS.wide + REACH && at < SHALLOWS.at + SHALLOWS.long + REACH);
+  const data = new Uint16Array(columns * rows);
+  for (let row = 0; row < rows; row++) {
+    for (let column = 0; column < columns; column++) {
+      const x = SHALLOWS.x + ((column + 0.5) / columns) * SHALLOWS.wide;
+      const at = SHALLOWS.at + ((row + 0.5) / rows) * SHALLOWS.long;
+      let least = REACH;
+      for (let i = 1; i < near.length; i++) {
+        const [a, b] = [near[i - 1], near[i]];
+        const [dx, dz] = [b.x - a.x, b.at - a.at];
+        const share = THREE.MathUtils.clamp(((x - a.x) * dx + (at - a.at) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+        least = Math.min(least, Math.hypot(a.x + dx * share - x, a.at + dz * share - at));
+      }
+      data[row * columns + column] = THREE.DataUtils.toHalfFloat(isLake(x, at) ? least : -least);
+    }
+  }
+  const texture = new THREE.DataTexture(data, columns, rows, THREE.RedFormat, THREE.HalfFloatType);
+  texture.unpackAlignment = 2;
+  texture.magFilter = texture.minFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// The water gives back what stands round it: the scene seen from below, drawn small, bent by the
+// waves. Looked straight down into, it is dark and lets the bottom show by the shore; looked
+// across, it is all mirror.
 const shader = {
   uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
   vertexShader: /* glsl */ `
@@ -106,41 +153,80 @@ const shader = {
     uniform sampler2D tDiffuse;
     uniform float windTime;
     uniform vec3 haze;
+    uniform vec4 shallows; // where the picture of the shore lies: from x and z, and how far
+    uniform sampler2D ripples, shore;
     varying vec4 vMirror;
     varying vec3 vWorld;
 
-    uniform sampler2D ripples;
+    const vec3 MOON = vec3(-0.8603, 0.4732, -0.1893);
+
+    vec2 lean(vec2 p) { return texture2D(ripples, p).rg * 8.0 - 4.0; }
 
     void main() {
       vec2 p = vWorld.xz;
       float away = distance(vWorld, cameraPosition);
-      // three sheets of waves crossing: a long slow swell, ripples and the finest shiver
-      vec2 slope = texture2D(ripples, p / 37.0 + windTime * vec2(0.010, 0.004)).rg
-        + texture2D(ripples, p.yx / 11.0 - windTime * vec2(0.016, 0.023)).rg * 0.7
-        + texture2D(ripples, p / 3.7 + windTime * vec2(-0.028, 0.045)).rg * 0.35
-        - 1.025;
-      // patches the wind touches and patches lying like glass
-      float wind = 0.35 + 0.65 * smoothstep(0.38, 0.62, texture2D(ripples, p / 173.0 + windTime * 0.002).r);
+      vec3 view = (cameraPosition - vWorld) / away;
+
+      vec2 onShore = (p - shallows.xy) / shallows.zw;
+      vec2 inside = step(vec2(0.0), onShore) * step(onShore, vec2(1.0));
+      float out_ = mix(${REACH.toFixed(1)}, max(texture2D(shore, onShore).r, 0.0), inside.x * inside.y);
+
+      // four sheets of waves at odd angles to one another, from a slow swell to the finest shiver
+      vec2 turned = vec2(p.x * 0.83 - p.y * 0.56, p.x * 0.56 + p.y * 0.83);
+      vec2 crossed = vec2(p.x * 0.36 + p.y * 0.93, p.y * 0.36 - p.x * 0.93);
+      vec2 slope = lean(p / 61.0 + windTime * vec2(0.004, 0.013)) * 0.005
+        + lean(turned / 23.0 + windTime * vec2(-0.006, 0.027)) * 0.007
+        + lean(crossed / 7.3 + windTime * vec2(0.012, 0.055)) * 0.010
+        + lean(turned.yx / 2.1 - windTime * vec2(0.05, 0.09)) * 0.012;
+      // patches the wind touches and patches lying like glass, and calm in the shelter of the shore
+      float wind = 0.25 + 0.9 * smoothstep(-0.5, 0.7, lean(p / 310.0 + windTime * 0.0012).x + lean(crossed / 137.0).y * 0.5);
+      wind *= mix(0.35, 1.0, smoothstep(0.0, 9.0, out_));
       slope *= wind;
-      vec2 uv = vMirror.xy / vMirror.w + slope * vec2(0.022, 0.06) / (1.0 + away * 0.012);
-      // lights on water are drawn out downwards
-      float smear = 0.0015 + length(slope) * 0.004;
-      vec3 mirrored = texture2D(tDiffuse, uv).rgb * 0.4
-        + texture2D(tDiffuse, uv + vec2(0.0, smear)).rgb * 0.3
-        + texture2D(tDiffuse, uv - vec2(0.0, smear)).rgb * 0.3;
-      vec3 view = normalize(cameraPosition - vWorld);
-      vec3 normal = normalize(vec3(-slope.x * 0.22, 1.0, -slope.y * 0.22));
-      // the lower she looks, the more it gives back: the two faces of a wave differ
-      float fresnel = 0.32 + 0.6 * pow(1.0 - max(dot(view, normal), 0.0), 4.0);
-      vec3 color = mix(vec3(0.002, 0.007, 0.01), mirrored, fresnel);
-      // the sheen of the sky on the faces turned towards her
-      color += vec3(0.006, 0.011, 0.018) * clamp(dot(slope, normalize(view.xz + 0.0001)) * 2.0 + 0.3, 0.0, 1.4) / (1.0 + away * 0.02);
-      // the moon broken into a path across the waves
-      float glint = max(dot(reflect(-view, normal), normalize(vec3(-1.0, 0.55, -0.22))), 0.0);
-      color += vec3(0.16, 0.2, 0.28) * pow(glint, 420.0);
-      // a little of the mist lying on the water
-      color = mix(color, haze * 0.8, smoothstep(90.0, 380.0, away) * 0.4);
-      gl_FragColor = vec4(color, 1.0);
+
+      vec3 normal = normalize(vec3(-slope.x, 1.0, -slope.y));
+      // the lower she looks, the more it gives back; more than real water does from above, for the
+      // night to show in it
+      float facing = max(dot(view, normal), 0.0);
+      float fresnel = 0.2 + 0.75 * pow(1.0 - facing, 3.5);
+
+      // what stands across the water, drawn out downwards by the waves
+      vec2 side = normalize(vec2(view.z, -view.x) + 0.00001);
+      vec2 bend = vec2(dot(slope, side), dot(slope, normalize(view.xz + 0.00001)));
+      vec2 uv = vMirror.xy / vMirror.w + bend * vec2(0.55, 1.6) * (0.25 + 0.75 / (1.0 + away * 0.05));
+      float smear = (0.0015 + 0.007 * wind) / (1.0 + away * 0.02);
+      vec3 mirrored = texture2D(tDiffuse, uv).rgb * 0.34
+        + (texture2D(tDiffuse, uv + vec2(0.0, smear)).rgb + texture2D(tDiffuse, uv - vec2(0.0, smear)).rgb) * 0.22
+        + (texture2D(tDiffuse, uv + vec2(0.0, smear * 2.2)).rgb + texture2D(tDiffuse, uv - vec2(0.0, smear * 2.2)).rgb) * 0.11;
+
+      // down through it: black peaty water, a little moonlight in it, and mud and stones at the edge
+      float depth = out_ * 0.16 / max(view.y, 0.25);
+      float grain = 0.6 + 0.4 * lean((p + slope * out_ * 0.6) / 1.7).x * 0.5 + 0.12 * lean(turned / 5.1).y;
+      vec3 bottom = vec3(0.034, 0.03, 0.022) * max(grain, 0.15);
+      vec3 deep = vec3(0.0035, 0.0085, 0.0095) * (1.0 + 6.0 * max(dot(slope, view.xz), 0.0));
+      vec3 under = mix(deep, bottom, exp(-depth * vec3(2.6, 2.0, 2.3)));
+      vec3 color = mix(under, mirrored, fresnel);
+
+      // the moon: every wave that happens to lean the right way gives a flash of it. Far off the
+      // waves are too small to see one by one and their flashes run together into a path
+      vec3 halfway = normalize(view + MOON);
+      vec2 wanted = -halfway.xz / max(halfway.y, 0.05);
+      float rough = 0.00035 + 0.0016 * wind * wind * smoothstep(8.0, 160.0, away);
+      // and it is drawn out towards her
+      vec2 off = wanted - slope * 2.6;
+      vec2 ahead = normalize(view.xz + 0.00001);
+      off -= ahead * dot(off, ahead) * 0.72;
+      float flash = exp(-dot(off, off) / (2.0 * rough)) / (rough * 900.0);
+      float moonFresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, halfway), 0.0), 5.0);
+      color += vec3(0.8, 0.9, 1.1) * min(flash * moonFresnel * 1.1, 0.35);
+
+      // a thin wet line that comes and goes where it laps at the mud
+      float lap = 0.22 + 0.14 * sin(windTime * 0.9 + lean(p / 19.0).x * 2.5);
+      color += vec3(0.03, 0.035, 0.036) * smoothstep(0.16, 0.0, abs(out_ - lap)) * (0.5 + 0.5 * lean(p / 2.7).y * 0.6);
+
+      // mist lying low on the water in slow banks
+      float bank = 0.55 + 0.45 * smoothstep(-0.8, 0.8, lean(p / 420.0 + windTime * vec2(0.0011, 0.0004)).y);
+      color = mix(color, haze, smoothstep(40.0, 330.0, away) * 0.55 * bank);
+      gl_FragColor = vec4(max(color, 0.0), 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       #include <fog_fragment>
@@ -148,8 +234,60 @@ const shader = {
   `,
 };
 
+const shallowsAt = (z: number) => new THREE.Vector4(SHALLOWS.x, z + SHALLOWS.at, SHALLOWS.wide, SHALLOWS.long);
+
+/** The mud of the shore: black and shining where the water has just been, drying out into the ground. */
+function createMud(sand: THREE.MeshStandardMaterial, shore: THREE.Texture, z: number) {
+  const mud = sand.clone();
+  mud.color.setHex(0x5a5044);
+  mud.transparent = true;
+  mud.depthWrite = false;
+  mud.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, { shore: { value: shore }, shallows: { value: shallowsAt(z) } });
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 mudAt;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nmudAt = (modelMatrix * vec4(transformed, 1.0)).xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 mudAt;\nuniform sampler2D shore;\nuniform vec4 shallows;\nfloat wet;')
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `#include <map_fragment>
+        vec2 onShore = (mudAt - shallows.xy) / shallows.zw;
+        bool isClose = all(greaterThan(onShore, vec2(0.0))) && all(lessThan(onShore, vec2(1.0)));
+        float wave = sin(mudAt.x * 1.7 + sin(mudAt.y * 1.1) * 1.4) * 0.22 + sin(mudAt.y * 2.9 + mudAt.x * 0.8) * 0.13;
+        float back = isClose ? -texture2D(shore, onShore).r + wave : 0.0;
+        wet = 1.0 - smoothstep(0.1, 1.3, back);
+        diffuseColor.rgb *= mix(1.0, 0.32, wet);
+        diffuseColor.a = 1.0 - smoothstep(1.1, 2.3, back + (diffuseColor.r - 0.2) * 1.2);`,
+      )
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.68, wet);');
+  };
+  return mud;
+}
+
+/** A few stones of different shapes, rounded by the water: lumps pushed in and out of a ball. */
+function createStones(random: () => number) {
+  return Array.from({ length: 4 }, () => {
+    const stone = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('uv').deleteAttribute('normal'));
+    const { position } = stone.attributes;
+    const cuts = Array.from({ length: 9 }, () => ({ way: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), at: 0.62 + random() * 0.3 }));
+    const point = new THREE.Vector3();
+    const uv = new Float32Array(position.count * 2);
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i);
+      // worn faces, each a plane the ball is cut back towards
+      for (const { way, at } of cuts) point.addScaledVector(way, -Math.max(0, point.dot(way) - at) * 0.85);
+      position.setXYZ(i, point.x, point.y, point.z);
+      uv.set([point.x * 0.5 + point.y * 0.3, point.z * 0.5 + point.y * 0.4], i * 2);
+    }
+    stone.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    stone.computeVertexNormals();
+    return stone;
+  });
+}
+
 /** The sheet of water, a mirror of the night. */
-function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, starlight: { value: number }) {
+function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, shore: THREE.Texture, starlight: { value: number }) {
   // drawn flat in its own plane, about the middle of the lake, then laid down
   const outline = WATER.map(([x, at]) => new THREE.Vector2(x - LAKE.x, LAKE.at - at));
   const water = new Reflector(new THREE.ShapeGeometry(new THREE.Shape(outline)), {
@@ -160,7 +298,11 @@ function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, starl
     shader,
   });
   const material = water.material as THREE.ShaderMaterial;
-  Object.assign(material.uniforms, THREE.UniformsUtils.clone(THREE.UniformsLib.fog), { windTime, haze: { value: haze }, ripples: { value: ripples } });
+  Object.assign(material.uniforms, THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
+    windTime, haze: { value: haze }, ripples: { value: ripples },
+    shore: { value: shore },
+    shallows: { value: shallowsAt(z) },
+  });
   material.fog = true;
   material.needsUpdate = true;
   water.rotation.x = -Math.PI / 2;
@@ -171,7 +313,7 @@ function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, starl
   water.onBeforeRender = (...args) => {
     skip = !skip;
     if (!skip) return;
-    starlight.value = 0.12;
+    starlight.value = 0.1;
     reflect.apply(water, args);
     starlight.value = 1;
   };
@@ -255,12 +397,11 @@ function buildDeck(builder: Builder, group: THREE.Group, z: number) {
 /** The water, its muddy edge with reeds and stones, and what keeps her and the car out of it. */
 export function buildLake(builder: Builder, group: THREE.Group, z: number, haze: THREE.Color, starlight: { value: number }) {
   const { random } = builder;
-  const water = createWater(z, haze, createRipples(random), starlight);
+  const shore = createShallows();
+  const water = createWater(z, haze, createRipples(random), shore, starlight);
   group.add(water);
 
-  const mud = createSand(random).clone();
-  mud.color.setHex(0x2b2721);
-  ribbon(COAST, -2.6, 0.2, HILL.height + 0.055, z, mud, group);
+  ribbon(COAST, -2.6, 0.2, HILL.height + 0.055, z, createMud(createSand(random), shore, z), group);
 
   // only where feet and eyes come close
   const near = COAST.filter((sample) => sample.x < -1240 && sample.at < 330);
@@ -279,16 +420,21 @@ export function buildLake(builder: Builder, group: THREE.Group, z: number, haze:
     const spot = edge(random() * 2.2 - 0.2);
     if (!atDeck(spot.x, spot.y)) stones.push([spot.x, spot.y, 0.07 + random() ** 3 * 0.5]);
   }
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), new THREE.MeshStandardMaterial({ color: 0x4d5048, roughness: 1, flatShading: true }), stones.length);
+  const rock = createPhotoMaterial('rock', 1, 1, 0x7f8c98);
   const item = new THREE.Object3D();
-  stones.forEach(([x, at, size], i) => {
-    item.position.set(x, HILL.height + size * 0.2, z + at);
-    item.rotation.set(random(), random() * 6, random());
-    item.scale.set(size * (1 + random() * 0.6), size * 0.6, size);
-    item.updateMatrix();
-    rocks.setMatrixAt(i, item.matrix);
+  createStones(random).forEach((shape, kind, { length }) => {
+    const these = stones.filter((_, i) => i % length === kind);
+    const rocks = new THREE.InstancedMesh(shape, rock, these.length);
+    these.forEach(([x, at, size], i) => {
+      item.position.set(x, HILL.height + size * 0.15, z + at);
+      item.rotation.set(random() * 0.6, random() * 6, random() * 0.6);
+      item.scale.set(size * (1 + random() * 0.6), size * 0.7, size);
+      item.updateMatrix();
+      rocks.setMatrixAt(i, item.matrix);
+    });
+    rocks.receiveShadow = true;
+    group.add(rocks);
   });
-  group.add(rocks);
 
   barrier(builder, COAST, -0.6, 1.4, z, (point) => point.x < -1400 && Math.abs(point.y - CABIN_AT) < WALK, () => HILL.height);
   buildDeck(builder, group, z);

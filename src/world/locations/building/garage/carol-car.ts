@@ -409,8 +409,10 @@ export class CarolCar {
     const model = this.model!;
     // up the hill the nose comes up with the ground
     const [dx, dz] = [Math.sin(this.heading) * 1.6, Math.cos(this.heading) * 1.6];
-    const rise = groundHeight(this.place.x + dx, this.place.z + dz) - groundHeight(this.place.x - dx, this.place.z - dz);
-    this.place.y = groundHeight(this.place.x, this.place.z);
+    const [front, rear] = [groundHeight(this.place.x + dx, this.place.z + dz), groundHeight(this.place.x - dx, this.place.z - dz)];
+    const rise = front - rear;
+    // carried by its two axles: up a curb one goes first and then the other
+    this.place.y = (front + rear) / 2;
     model.rotation.set(-Math.atan(rise / 3.2), this.heading, 0, 'YXZ');
     model.position.copy(this.offset).applyAxisAngle(UP, this.heading).add(this.place);
 

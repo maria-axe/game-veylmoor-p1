@@ -7,6 +7,7 @@ import { createShadowMaterial, VEHICLES } from '../building/garage/vehicles';
 import { AVENUE, AVENUE_LANES, OUTER, BEND, CROSSINGS, LANE, ROAD, ROADS_X, ROADS_Z } from './layout';
 import { playHorn } from '../../../audio/street-sounds';
 import { paint } from './paint';
+import { DROP } from './road-height';
 import { shine } from './paintwork';
 import { splitWheels, type Wheels } from './wheels';
 
@@ -107,7 +108,7 @@ interface Route {
 
 /** Round a rectangle through its corners in the order given, each turned on its own radius. */
 function createRoute(corners: [number, number][], radii: number[], z: number): Route {
-  const points = corners.map(([x, at]) => new THREE.Vector3(x, 0, z + at));
+  const points = corners.map(([x, at]) => new THREE.Vector3(x, -DROP, z + at));
   const path = new THREE.CurvePath<THREE.Vector3>();
   const near = (from: THREE.Vector3, to: THREE.Vector3, radius: number) => from.clone().add(to.clone().sub(from).setLength(radius));
   points.forEach((corner, i) => {
@@ -183,7 +184,7 @@ export class Traffic {
     // tight at the crossings, wide round the far bends
     const [turn, bend] = [5.5, BEND - LANE];
     // down the avenue and back, turning round at either end; the inner loop nests in the outer
-    const avenue = AVENUE_LANES.map((lane, i) => {
+    const avenue = AVENUE_LANES.map((lane) => {
       const inside = AVENUE_LANES[AVENUE_LANES.length - 1] - lane;
       const [far, near] = [AVENUE.end + 8 + inside, OUTER.west - 4 - inside];
       // a hair short of the whole width, so that a straight is left between the two quarters
