@@ -2,6 +2,19 @@ import { hold } from '../core/hold';
 import { settings } from '../core/settings';
 import { Stick } from './stick';
 
+/** How fast the right stick, pushed fully, turns the view: as many pixels of the mouse in a second. */
+const TURN = 1000;
+const TILT = 450;
+
+/** What there is to touch on the screen. */
+export interface TouchControls {
+  interact: HTMLElement;
+  jump: HTMLElement;
+  view: HTMLElement;
+  moveStick: HTMLElement;
+  lookStick: HTMLElement;
+}
+
 /** Keyboard, mouse and touch turned into the same actions. */
 export class Input {
   private keys = new Set<string>();
@@ -12,17 +25,19 @@ export class Input {
   private vehiclePressed = false;
   private viewPressed = false;
   private brakeHeld = false;
-  private stick: Stick;
+  private moveStick: Stick;
+  private lookStick: Stick;
   private lookTouch: { id: number; x: number; y: number } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, button: HTMLButtonElement, jumpButton: HTMLButtonElement, viewButton: HTMLButtonElement, stick: HTMLElement) {
-    this.stick = new Stick(stick);
-    viewButton.addEventListener('pointerdown', () => (this.viewPressed = true));
-    jumpButton.addEventListener('pointerdown', () => {
+  constructor(canvas: HTMLCanvasElement, { interact, jump, view, moveStick, lookStick }: TouchControls) {
+    this.moveStick = new Stick(moveStick);
+    this.lookStick = new Stick(lookStick, true);
+    view.addEventListener('pointerdown', () => (this.viewPressed = true));
+    jump.addEventListener('pointerdown', () => {
       this.jumpPressed = true;
       this.brakeHeld = true;
     });
-    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) jumpButton.addEventListener(type, () => (this.brakeHeld = false));
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave']) jump.addEventListener(type, () => (this.brakeHeld = false));
     addEventListener('keydown', (e) => {
       this.keys.add(e.code);
       if (e.code === 'KeyE' && !e.repeat) this.interactPressed = true;
@@ -45,7 +60,7 @@ export class Input {
       const locking: Promise<void> | undefined = canvas.requestPointerLock({ unadjustedMovement: true });
       locking?.catch(() => canvas.requestPointerLock());
     });
-    button.addEventListener('pointerdown', () => (this.interactPressed = true));
+    interact.addEventListener('pointerdown', () => (this.interactPressed = true));
 
     canvas.addEventListener('pointerdown', (e) => {
       if (e.pointerType !== 'touch') return;
@@ -73,14 +88,14 @@ export class Input {
     const held = (...codes: string[]) => Number(codes.some((code) => this.keys.has(code)));
     let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     let y = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
-    if (this.stick.isHeld) ({ x, y } = this.stick.move());
+    if (this.moveStick.isHeld) ({ x, y } = this.moveStick.push());
     const length = Math.max(1, Math.hypot(x, y));
     return { x: x / length, y: y / length };
   }
 
-  /** Shift on the keyboard; on touch, push the stick past its ring. */
+  /** Shift on the keyboard; on touch, push the left stick past its ring. */
   running() {
-    if (this.stick.isHeld) return this.stick.isRunning;
+    if (this.moveStick.isHeld) return this.moveStick.isRunning;
     return this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
   }
 
@@ -102,7 +117,13 @@ export class Input {
     return pressed;
   }
 
-  takeLook() {
+  /** dt: the stick turns the view for as long as it is pushed, the mouse and the finger only as far as they went. */
+  takeLook(dt: number) {
+    const push = this.lookStick.push();
+    // gentle near the middle, to aim; quick at the edge
+    const force = Math.hypot(push.x, push.y) * dt;
+    this.lookX += push.x * force * TURN;
+    this.lookY -= push.y * force * TILT;
     const look = { x: this.lookX * settings.sensitivity, y: this.lookY * settings.sensitivity };
     this.lookX = this.lookY = 0;
     return look;

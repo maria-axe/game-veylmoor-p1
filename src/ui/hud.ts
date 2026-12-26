@@ -1,12 +1,15 @@
 import { settings } from '../core/settings';
 
 const subtitle = document.querySelector<HTMLDivElement>('#subtitle')!;
-export const jumpButton = document.querySelector<HTMLButtonElement>('#jump')!;
-/** Where the thumb walks and drives, on touch. */
-export const stick = document.querySelector<HTMLDivElement>('#stick')!;
+const jumpButton = document.querySelector<HTMLButtonElement>('#jump')!;
+/** On touch: the left thumb walks and drives, the right one looks. */
+const moveStick = document.querySelector<HTMLDivElement>('#move-stick')!;
+const lookStick = document.querySelector<HTMLDivElement>('#look-stick')!;
 export const interactButton = document.querySelector<HTMLButtonElement>('#interact')!;
 
-export const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+/** Everything there is to touch, for the input. */
+export const touchControls = { interact: interactButton, jump: jumpButton, view: viewButton, moveStick, lookStick };
 const viewHint = document.querySelector<HTMLDivElement>('#view-hint')!;
 
 /** In the car: what C would change to, and the button on touch; null hides both. */

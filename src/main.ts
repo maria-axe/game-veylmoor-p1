@@ -11,7 +11,7 @@ import { clearSave, loadCheckpoint, type Checkpoint } from './core/save';
 import { createGameFrame } from './core/game-loop';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
-import { interactButton, jumpButton, showObjective, showPrompt, showViewHint, stick, viewButton } from './ui/hud';
+import { interactButton, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
 import { LoadingScreen } from './ui/loading-screen';
 import { createCover } from './ui/menu/cover';
 import { setupPanels } from './ui/menu/panels';
@@ -28,7 +28,7 @@ const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 50);
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 const level = createWorld(scene, world);
 const carol = new Carol(scene, world);
-const input = new Input(renderer.domElement, interactButton, jumpButton, viewButton, stick);
+const input = new Input(renderer.domElement, touchControls);
 const gameFrame = createGameFrame(renderer, scene, { world, level, carol, input, camera, interactButton, showPrompt, showViewHint });
 
 const rain = createRain();
@@ -79,7 +79,8 @@ async function play(button: HTMLButtonElement, from: Checkpoint | null) {
     isPlaying = true;
     menu.hidden = true;
   });
-  jumpButton.hidden = stick.hidden = !isTouchDevice();
+  const { jump, moveStick, lookStick } = touchControls;
+  jump.hidden = moveStick.hidden = lookStick.hidden = !isTouchDevice();
   rain.stop();
 }
 start.addEventListener('click', () => {

@@ -151,7 +151,7 @@ export class Carol {
 
   update(dt: number, input: Input) {
     this.frame = dt;
-    const look = input.takeLook();
+    const look = input.takeLook(dt);
     this.camera.look(look.x, look.y);
     this.unlooked = look.x || look.y ? 0 : this.unlooked + dt;
     // through her eyes she turns her head, not all the way round

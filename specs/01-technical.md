@@ -14,7 +14,7 @@ See `04-architecture.md`.
 
 ## Controls
 - PC: WASD, mouse and the E key.
-- Phone: virtual stick, drag to look and an interact button.
+- Phone: two sticks as on a game pad (left walks and drives, right looks), drag anywhere else to look, and round buttons for interact and jump over the right stick.
 
 ## Targets
 - 60 FPS on PC and at least 30 FPS on an Android phone (model to be noted).
