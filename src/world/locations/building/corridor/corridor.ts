@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Sign } from '../../../props/sign';
-import type { Builder } from '../../../shared/builder';
+import type { Builder, Vec3 } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
 import { ApartmentDoor } from './apartment-door';
@@ -42,15 +42,20 @@ export class Corridor extends Location {
 
   private buildShell() {
     const { builder } = this;
-    const upper = createMaterial({ color: 0x8c8168, roughness: 0.95 });
-    const lower = createMaterial({ color: 0x2f4238, roughness: 0.8 });
+    const upper = createPhotoMaterial('plaster', 1, 1, 0xb3a688);
+    const lower = createPhotoMaterial('plaster', 1, 1, 0x3f5a4c);
+    /** The plaster keeps its size however long the wall. */
+    const plaster = (size: Vec3, material: THREE.Material, position: Vec3) => {
+      const { uv } = builder.box(size, material, position).geometry.attributes;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * size[0]) / 2, (uv.getY(i) * size[1]) / 2);
+    };
     /** Green dado, rail and light wall along a stretch. */
     const finish = (x0: number, x1: number, z: number) => {
       const size = x1 - x0;
       const x = (x0 + x1) / 2;
-      builder.box([size, 1, 0.02], lower, [x, 0.5, z]);
+      plaster([size, 1, 0.02], lower, [x, 0.5, z]);
       builder.box([size, 0.06, 0.04], builder.trim, [x, 1.03, z]);
-      builder.box([size, 1.64, 0.02], upper, [x, 1.88, z]);
+      plaster([size, 1.64, 0.02], upper, [x, 1.88, z]);
     };
     builder.shell(-8, 10, -14.4, -12.4, createPhotoMaterial('kitchenfloor', 9, 1, 0x9a8f80));
     builder.wall([18.4, 2.7, 0.2], [1, 1.35, -14.5]);
@@ -60,7 +65,7 @@ export class Corridor extends Location {
     builder.wall([4.4, 2.7, 0.2], [7.8, 1.35, -12.3]);
     finish(-8, 2.7, -12.41);
     finish(3.7, 10, -12.41);
-    builder.box([1, 0.5, 0.02], upper, [3.2, 2.45, -12.41]);
+    plaster([1, 0.5, 0.02], upper, [3.2, 2.45, -12.41]);
     builder.wall([0.2, 2.7, 2.2], [-8.1, 1.35, -13.4]);
   }
 

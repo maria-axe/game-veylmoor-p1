@@ -15,7 +15,7 @@ export class FrontDoor implements Interactable {
   private viewer = new THREE.Vector3();
 
   constructor(builder: Builder) {
-    const wood = createPhotoMaterial('floor', 0.5, 1, 0x7a5a44);
+    const wood = createPhotoMaterial('doorwood', 1, 1.6);
     // threshold and frame go through the wall
     builder.threshold([1, 0.2, 0.2], [3.2, -0.1, -12.3], wood);
     for (const x of [2.69, 3.71]) builder.box([0.07, 2.22, 0.28], builder.trim, [x, 1.11, -12.3]);

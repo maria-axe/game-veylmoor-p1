@@ -3,8 +3,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCeilingLamp } from '../../../props/ceiling-lamp';
 import { LightSwitch } from '../../../props/light-switch';
+import { createPaintedCanvas } from '../../../props/painting';
 import { WallMirror } from '../../../props/wall-mirror';
-import { createCarpet, createPainting, createSketch } from '../../../shared/art';
+import { createCarpet, createSketch } from '../../../shared/art';
 import type { Builder } from '../../../shared/builder';
 import { Location } from '../../../shared/location';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
@@ -47,6 +48,11 @@ export class Bedroom extends Location {
     this.interactables.push(createSeat(1.095, 0.43, 1.83, -0.25), createSeat(-2.02, 0.49, 2.32, Math.PI * 0.75), createSeat(-1.2, 0.43, 0.52, Math.PI));
   }
 
+  /** Opens or shuts the door from afar. */
+  setDoor(isOpen: boolean) {
+    if (this.door.isOpenNow !== isOpen) this.door.use();
+  }
+
   get isDoorOpen() {
     return this.door.isOpen;
   }
@@ -83,7 +89,8 @@ export class Bedroom extends Location {
     builder.place('alarm_clock_01', { x: -2.2, z: -0.22, y: 0.62, turn: Math.PI / 2 });
     builder.place('standing_picture_frame_01', { x: -2.42, z: -0.18, y: 0.62, turn: Math.PI / 2 });
     builder.place('hanging_picture_frame_01', { x: -2.58, z: 0.95, y: 1.45, turn: Math.PI / 2 });
-    builder.mesh(new THREE.PlaneGeometry(0.46, 0.7), createMaterial({ map: createPainting(330, 500) }), [-2.562, 1.87, 0.95]).rotation.y = Math.PI / 2;
+    const lake = createPaintedCanvas('lake', 0.46, 0.7);
+    builder.mesh(lake.geometry, lake.material, [-2.562, 1.87, 0.95]).rotation.y = Math.PI / 2;
   }
 
   /** Full bookshelves and the ukulele on the wall. */
@@ -103,7 +110,8 @@ export class Bedroom extends Location {
     builder.place('Ukulele_01', { x: -0.55, z: -2.44, y: 1.15, scale: 1.25 });
     builder.box([0.06, 0.04, 0.09], builder.brass, [-0.55, 1.83, -2.46]);
     builder.place('hanging_picture_frame_02', { x: -0.55, z: -2.48, y: 1.95, scale: 0.7 });
-    builder.mesh(new THREE.PlaneGeometry(0.43, 0.26), createMaterial({ map: createPainting(430, 260) }), [-0.55, 2.125, -2.462]);
+    const island = createPaintedCanvas('island', 0.43, 0.26);
+    builder.mesh(island.geometry, island.material, [-0.55, 2.125, -2.462]);
   }
 
   private buildDeskThings() {

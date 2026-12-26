@@ -8,6 +8,10 @@ copied from `game-veylmoor/game/Assets/Audio/` and renamed.
 | nightmare.wav | Carol | Okay... it was just a nightmare. God, I need a glass of water. | Ah... foi só um pesadelo. Meu Deus, preciso de um copo d'água. |
 | call.wav | Voice | Carol... | Carol... |
 | what_is_going_on.wav | Carol | What... what is going on? | O que está acontecendo? |
+| who_is_it.wav | Carol | (asks who is there, at the cabin) | Quem é?... Quem está aí? |
+| silly.wav | Carol | (tells herself to stop being silly) | Para de ser boba, Carol. É isso que dá ficar assistindo filme de terror antes de dormir. |
+| call_tv.wav | Voice, through the television | Carol... | Carol... |
+| sorry.wav | Her grandmother | Carol... I'm sorry. I'm so sorry. | Carol... me desculpe. Me desculpe... |
 | call_cabin.wav | Voice | Come back to the cabin. | Volte para a cabana... |
 | someone_there.wav | Carol | Hello?... Is someone there? | Tem alguém aí? |
 

@@ -48,29 +48,15 @@ export const createSketch = (index: number) =>
     for (let i = 0; i < index * 5; i++) line(random() * 150, random() * 200, random() * 150, random() * 200);
   });
 
-/** Dark painting for the frames: a forest under the moon. */
-export const createPainting = (width: number, height: number) =>
-  drawTexture(width, height, (ctx) => {
-    const sky = ctx.createLinearGradient(0, 0, 0, height);
-    sky.addColorStop(0, '#22303a');
-    sky.addColorStop(0.65, '#8a7a58');
-    sky.addColorStop(1, '#14100a');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = '#d8cfa8';
-    ctx.beginPath();
-    ctx.arc(width * 0.7, height * 0.22, height * 0.06, 0, Math.PI * 2);
-    ctx.fill();
-    for (let i = 0; i < 70; i++) {
-      const x = random() * width;
-      const base = height * (0.66 + random() * 0.3);
-      const tall = height * (0.15 + random() * 0.35);
-      ctx.fillStyle = `rgba(${10 + random() * 20},${18 + random() * 20},14,0.92)`;
-      ctx.beginPath();
-      ctx.moveTo(x, base - tall);
-      ctx.lineTo(x + tall * 0.2, base);
-      ctx.lineTo(x - tall * 0.2, base);
-      ctx.fill();
+/** Brushed metal: fine scratches all one way, along the height. */
+export const createBrushedSteel = () =>
+  drawTexture(256, 256, (ctx) => {
+    ctx.fillStyle = '#c4c4c4';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 2600; i++) {
+      const light = 150 + random() * 90;
+      ctx.fillStyle = `rgba(${light},${light},${light},0.14)`;
+      ctx.fillRect(random() * 256, random() * 256 - 60, 1, 40 + random() * 160);
     }
   });
 

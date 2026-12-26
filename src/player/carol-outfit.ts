@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { FACE_CUTS, partLips } from './carol-face';
+import { createHairline, edge } from './hairline';
 import { CHAINS, LINKS, moveHair } from './hair-physics';
 
 /*
@@ -42,16 +44,36 @@ interface Body {
   triangles: number[][];
 }
 
+/** For each point, the first one at the same place, give or take half a millimetre. */
+function weldPoints(position: THREE.BufferAttribute) {
+  const near = 0.0005;
+  const cell = 0.004;
+  const cells = new Map<number, number[]>();
+  const place = (x: number, y: number, z: number) => (x + 1024) * 4194304 + (y + 1024) * 2048 + z + 1024;
+  // the cells a point is in or almost in: nearly always the one
+  const around = (v: number) => [...new Set([Math.floor((v - near) / cell), Math.floor((v + near) / cell)])];
+  const [a, b] = [new THREE.Vector3(), new THREE.Vector3()];
+  return Int32Array.from({ length: position.count }, (_, i) => {
+    a.fromBufferAttribute(position, i);
+    for (const x of around(a.x)) {
+      for (const y of around(a.y)) {
+        for (const z of around(a.z)) {
+          const same = cells.get(place(x, y, z))?.find((k) => b.fromBufferAttribute(position, k).distanceToSquared(a) < near * near);
+          if (same !== undefined) return same;
+        }
+      }
+    }
+    const home = place(Math.floor(a.x / cell), Math.floor(a.y / cell), Math.floor(a.z / cell));
+    if (!cells.has(home)) cells.set(home, []);
+    cells.get(home)!.push(i);
+    return i;
+  });
+}
+
 function readBody(mesh: THREE.SkinnedMesh): Body {
   const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
   const names = mesh.skeleton.bones.map((bone) => bone.name);
-  const places = new Map<string, number>();
-  const weld = new Int32Array(position.count);
-  for (let i = 0; i < position.count; i++) {
-    const key = [position.getX(i), position.getY(i), position.getZ(i)].map((v) => Math.round(v * 2000)).join();
-    if (!places.has(key)) places.set(key, i);
-    weld[i] = places.get(key)!;
-  }
+  let weld: Int32Array | undefined;
   const index = mesh.geometry.index!;
   const triangles = Array.from({ length: index.count / 3 }, (_, t) => [0, 1, 2].map((k) => index.getX(t * 3 + k)));
   const share = (i: number, wanted: RegExp) => {
@@ -59,59 +81,72 @@ function readBody(mesh: THREE.SkinnedMesh): Body {
     for (let k = 0; k < 4; k++) if (wanted.test(names[skinIndex.getComponent(i, k)])) sum += skinWeight.getComponent(i, k);
     return sum;
   };
-  return { mesh, share, weld, triangles };
+  return {
+    mesh,
+    share,
+    triangles,
+    // slow to find, and not always needed
+    get weld() {
+      return (weld ??= weldPoints(position as THREE.BufferAttribute));
+    },
+  };
 }
 
 /**
  * Cuts the skin along the line where field turns from negative to positive, adding points there,
- * so that a garment can end in a clean hem instead of following the triangles.
+ * so that a garment can end in a clean hem instead of following the triangles. After the first field
+ * only the place of a point can be told, not its bones.
  */
-function cut(mesh: THREE.SkinnedMesh, field: (body: Body, i: number, at: THREE.Vector3) => number) {
+function cut(mesh: THREE.SkinnedMesh, ...fields: ((body: Body, i: number, at: THREE.Vector3) => number)[]) {
   const body = readBody(mesh);
   const source = mesh.geometry.attributes;
   const names = Object.keys(source);
   const data = names.map((name) => Array.from({ length: source[name].count }, (_, i) => Array.from({ length: source[name].itemSize }, (_, k) => source[name].getComponent(i, k))));
-  const values = data[names.indexOf('position')].map(([x, y, z], i) => field(body, i, new THREE.Vector3(x, y, z)));
-  const made = new Map<string, number>();
-  const between = (a: number, b: number) => {
-    const key = a < b ? `${a},${b}` : `${b},${a}`;
-    const old = made.get(key);
-    if (old !== undefined) return old;
-    const share = values[a] / (values[a] - values[b]);
-    const index = values.length;
-    values.push(0);
-    const bones = new Map<number, number>();
-    for (const [end, part] of [[a, 1 - share], [b, share]] as const) {
-      for (let k = 0; k < 4; k++) {
-        const bone = data[names.indexOf('skinIndex')][end][k];
-        const weight = data[names.indexOf('skinWeight')][end][k] * part;
-        if (weight > 0) bones.set(bone, (bones.get(bone) ?? 0) + weight);
+  let { triangles } = body;
+  for (const field of fields) {
+    const values = data[names.indexOf('position')].map(([x, y, z], i) => field(body, i, new THREE.Vector3(x, y, z)));
+    const made = new Map<string, number>();
+    const between = (a: number, b: number) => {
+      const key = a < b ? `${a},${b}` : `${b},${a}`;
+      const old = made.get(key);
+      if (old !== undefined) return old;
+      const share = values[a] / (values[a] - values[b]);
+      const index = values.length;
+      values.push(0);
+      const bones = new Map<number, number>();
+      for (const [end, part] of [[a, 1 - share], [b, share]] as const) {
+        for (let k = 0; k < 4; k++) {
+          const bone = data[names.indexOf('skinIndex')][end][k];
+          const weight = data[names.indexOf('skinWeight')][end][k] * part;
+          if (weight > 0) bones.set(bone, (bones.get(bone) ?? 0) + weight);
+        }
       }
+      const heavy = [...bones].sort((x, y) => y[1] - x[1]).slice(0, 4);
+      while (heavy.length < 4) heavy.push([0, 0]);
+      const total = heavy.reduce((sum, [, weight]) => sum + weight, 0);
+      names.forEach((name, n) => {
+        if (name === 'skinIndex') data[n].push(heavy.map(([bone]) => bone));
+        else if (name === 'skinWeight') data[n].push(heavy.map(([, weight]) => weight / total));
+        else data[n].push(data[n][a].map((value, k) => value + (data[n][b][k] - value) * share));
+      });
+      made.set(key, index);
+      return index;
+    };
+    const cutUp: number[][] = [];
+    for (const corners of triangles) {
+      const inside = corners.map((i) => values[i] > 0);
+      const count = inside.filter(Boolean).length;
+      if (count === 0 || count === 3) {
+        cutUp.push(corners);
+        continue;
+      }
+      // turn the triangle round until the lone corner comes first
+      const lone = inside.indexOf(count === 1);
+      const [a, b, c] = [0, 1, 2].map((k) => corners[(lone + k) % 3]);
+      const [ab, ac] = [between(a, b), between(a, c)];
+      cutUp.push([a, ab, ac], [ab, b, c], [ab, c, ac]);
     }
-    const heavy = [...bones].sort((x, y) => y[1] - x[1]).slice(0, 4);
-    while (heavy.length < 4) heavy.push([0, 0]);
-    const total = heavy.reduce((sum, [, weight]) => sum + weight, 0);
-    names.forEach((name, n) => {
-      if (name === 'skinIndex') data[n].push(heavy.map(([bone]) => bone));
-      else if (name === 'skinWeight') data[n].push(heavy.map(([, weight]) => weight / total));
-      else data[n].push(data[n][a].map((value, k) => value + (data[n][b][k] - value) * share));
-    });
-    made.set(key, index);
-    return index;
-  };
-  const index: number[] = [];
-  for (const corners of body.triangles) {
-    const inside = corners.map((i) => values[i] > 0);
-    const count = inside.filter(Boolean).length;
-    if (count === 0 || count === 3) {
-      index.push(...corners);
-      continue;
-    }
-    // turn the triangle round until the lone corner comes first
-    const lone = inside.indexOf(count === 1);
-    const [a, b, c] = [0, 1, 2].map((k) => corners[(lone + k) % 3]);
-    const [ab, ac] = [between(a, b), between(a, c)];
-    index.push(a, ab, ac, ab, b, c, ab, c, ac);
+    triangles = cutUp;
   }
   const geometry = new THREE.BufferGeometry();
   names.forEach((name, n) => {
@@ -119,7 +154,7 @@ function cut(mesh: THREE.SkinnedMesh, field: (body: Body, i: number, at: THREE.V
     const array = name === 'skinIndex' ? new Uint16Array(flat) : new Float32Array(flat);
     geometry.setAttribute(name, new THREE.BufferAttribute(array, source[name].itemSize));
   });
-  geometry.setIndex(index);
+  geometry.setIndex(triangles.flat());
   mesh.geometry = geometry;
 }
 
@@ -434,6 +469,19 @@ const PART = 0.034;
 /** The skull under her hair, as the file was made. */
 const SKULL = { centre: new THREE.Vector3(0.004, 1.565, 0), x: 0.09, y: 0.114, z: 0.112 };
 
+/** Her ears lie flat under the hair that falls over them, or their tips would show from the front. */
+function tuckEars(mesh: THREE.SkinnedMesh) {
+  const { position } = mesh.geometry.attributes;
+  const { lerp, smoothstep } = THREE.MathUtils;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i) - SKULL.centre.x, position.getY(i), position.getZ(i)];
+    if (y < 1.465 || y > 1.6 || z > 0.056) continue;
+    const widest = lerp(0.054, 0.08, smoothstep(y, 1.465, 1.575));
+    const over = Math.abs(x) - widest;
+    if (over > 0) position.setX(i, SKULL.centre.x + Math.sign(x) * (widest + over * 0.12));
+  }
+}
+
 /** The model wears a bun: it is pressed flat against the skull, to let the hair down. */
 function undoBun(mesh: THREE.SkinnedMesh) {
   const position = mesh.geometry.attributes.position;
@@ -477,6 +525,15 @@ function strands(random: () => number, ground?: string) {
 
 /** How far back her back reaches at each height, under the hair. */
 const BACK: [number, number][] = [[1.14, -0.09], [1.2, -0.11], [1.26, -0.117], [1.32, -0.112], [1.38, -0.084], [1.44, -0.07], [1.5, -0.1], [1.56, -0.113]];
+
+/** Lit by the way each lock was told to face, whichever side of it is seen. */
+function lockMaterial(random: () => number) {
+  const material = new THREE.MeshLambertMaterial({ map: strands(random), color: HAIR, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide });
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal *= faceDirection;');
+  };
+  return material;
+}
 
 /** Loose straight hair, parted on her left, falling down her back and beside her face. */
 function hair(mesh: THREE.SkinnedMesh) {
@@ -577,10 +634,7 @@ function hair(mesh: THREE.SkinnedMesh) {
   }
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
   // without gloss: seen edge on, it turned the outer locks into a grey veil
-  const material = new THREE.MeshLambertMaterial({ map: strands(random), color: HAIR, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide });
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal *= faceDirection;');
-  };
+  const material = lockMaterial(random);
   const piece = dress(mesh, geometry, material);
   const points = sums.map((sum) => sum.at.divideScalar(sum.count));
   moveHair(piece, material, { points, chest: points.map((p) => 1 - smoothstep(p.y, 1.36, 1.5)) }, head, chest);
@@ -826,7 +880,7 @@ function scalp() {
   const paint = canvas.getContext('2d')!;
   let seed = 31;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  paint.fillStyle = '#c3a598';
+  paint.fillStyle = '#75523f';
   for (let y = 0; y < 512; y += 4) {
     const [left, right] = [6 + random() * 16, 58 - random() * 16];
     paint.fillRect(left, y, right - left, 5);
@@ -872,7 +926,7 @@ function parting(body: Body, under: THREE.BufferGeometry[]) {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     // broad at the forehead, thinning away towards the crown
-    const half = 0.0026 * Math.min(1, t * 2.2 + 0.15);
+    const half = 0.0017 * Math.min(1, t * 2.2 + 0.15);
     const radius = far[i] + 0.0012;
     for (const edge of [-1, 1]) {
       data.position.push(PART + edge * half, SKULL.centre.y + Math.cos(at(t)) * radius, SKULL.centre.z + Math.sin(at(t)) * radius);
@@ -893,10 +947,44 @@ function parting(body: Body, under: THREE.BufferGeometry[]) {
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
   geometry.setIndex(index);
-  dress(body.mesh, geometry, new THREE.MeshLambertMaterial({ map: scalp(), alphaTest: 0.5, side: THREE.DoubleSide }));
+  dress(body.mesh, geometry, new THREE.MeshLambertMaterial({ map: scalp(), color: 0x6e6460, alphaTest: 0.5, side: THREE.DoubleSide }));
 }
 
-/** Returns her hair, for the view through her eyes to leave out. */
+/**
+ * Shades the skin of her head and neck as one soft surface: in the file it breaks where pieces of the
+ * texture meet, and has small dents. Each point takes after its neighbours a few times over.
+ */
+function soften({ mesh, weld, triangles }: Body) {
+  const { position, normal } = mesh.geometry.attributes;
+  const isOurs = (i: number) => position.getY(i) > 1.37;
+  let ways = new Map<number, THREE.Vector3>();
+  const near = new Map<number, Set<number>>();
+  for (let i = 0; i < position.count; i++) {
+    if (!isOurs(i)) continue;
+    const sum = ways.get(weld[i]) ?? new THREE.Vector3();
+    ways.set(weld[i], sum.add(new THREE.Vector3().fromBufferAttribute(normal, i)));
+  }
+  for (const way of ways.values()) way.normalize();
+  for (const corners of triangles) {
+    if (!corners.every(isOurs)) continue;
+    const [a, b, c] = corners.map((i) => weld[i]);
+    for (const [from, to] of [[a, b], [b, c], [c, a], [b, a], [c, b], [a, c]]) {
+      if (!near.has(from)) near.set(from, new Set());
+      near.get(from)!.add(to);
+    }
+  }
+  for (let pass = 0; pass < 12; pass++) {
+    ways = new Map([...ways].map(([i, way]) => {
+      const sum = way.clone();
+      const others = near.get(i);
+      for (const other of others ?? []) sum.addScaledVector(ways.get(other)!, 1 / others!.size);
+      return [i, sum.normalize()];
+    }));
+  }
+  for (let i = 0; i < position.count; i++) if (isOurs(i)) normal.setXYZ(i, ...ways.get(weld[i])!.toArray());
+}
+
+/** Returns her skin, and her hair for the view through her eyes to leave out. */
 export function dressCarol(model: THREE.Object3D) {
   let found: THREE.SkinnedMesh | undefined;
   model.traverse((node) => {
@@ -922,13 +1010,17 @@ export function dressCarol(model: THREE.Object3D) {
     );
   };
   undoBun(mesh);
+  tuckEars(mesh);
   cinch(readBody(mesh));
   // where the hair begins over her forehead: a clean arch, coming down at the temples over
   // the dark hair painted there
-  const hairline: Garment['field'] = (_, i, p) => p.y - (1.612 - 12 * (p.x - 0.004) ** 2);
+  const hairline: Garment['field'] = (_, i, p) => p.y - edge(p.x);
   for (const field of [jeans, top, hairline]) cut(mesh, field);
+  cut(mesh, ...FACE_CUTS.map((height): Garment['field'] => (_, __, p) => height(p)));
+  partLips(mesh);
 
   const body = readBody(mesh);
+  soften(body);
   const hidden = new Set<number[]>();
   const put = (garment: Garment) => {
     const made = wear(body, garment);
@@ -952,6 +1044,11 @@ export function dressCarol(model: THREE.Object3D) {
     smoothing: 5,
     tile: 0.12,
   });
+  // by the cuffs some long triangles of skin run far up the sleeve, and would show through it
+  for (const corners of body.triangles) {
+    const deep = corners.map((i) => clothed(body, i, new THREE.Vector3().fromBufferAttribute(mesh.geometry.attributes.position, i)));
+    if (corners.every((i) => Math.abs(mesh.geometry.attributes.position.getX(i)) > 0.3) && Math.min(...deep) > -1e-5 && Math.max(...deep) > 0.012) hidden.add(corners);
+  }
   shoe(body);
   buckle(body, belt(body, [trousers.geometry, sweater.geometry]));
 
@@ -974,6 +1071,8 @@ export function dressCarol(model: THREE.Object3D) {
   collar(body, sweater.hems);
   cuffs(body, sweater.hems, ribbed());
   const locks = hair(mesh);
+  const bone = (name: string) => mesh.skeleton.bones.findIndex((one) => one.name === name);
+  dress(mesh, createHairline([mesh.geometry, crown.geometry], SKULL.centre, PART, bone('Head'), bone('Spine')), lockMaterial(random));
   parting(body, [mesh.geometry, crown.geometry, locks.geometry]);
   dye(body);
 
@@ -983,12 +1082,13 @@ export function dressCarol(model: THREE.Object3D) {
   const index = body.triangles.filter((corners) => !hidden.has(corners) && !corners.every((i) => height.getY(i) < 0.092) && !corners.every(waist)).flat();
   mesh.geometry.setIndex(index);
 
-  // skin is soft and a little uneven, never glossy
+  // skin is soft and smooth, never glossy
   const skin = mesh.material as THREE.MeshStandardMaterial;
   skin.metalness = 0;
   skin.metalnessMap = null;
-  skin.roughness = 1;
-  skin.normalMap = grain(256, 0.16, 3);
+  skin.roughness = 0.8;
+  skin.roughnessMap = null;
+  skin.normalMap = null;
   skin.envMapIntensity = 0.5;
-  return locks;
+  return { skin: mesh, hair: locks };
 }

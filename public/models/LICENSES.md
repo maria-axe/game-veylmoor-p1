@@ -14,6 +14,8 @@ works with or without it.
 
 The model textures were reduced to 512 px (except the bed and the sofa).
 
+`carol/carol.glb`: see its own LICENSE.txt (Grab3D, CC0). Changed here: the skin of the face evened out in the texture.
+
 `vehicles/*.glb`: cars and motorbike from Mint (https://mint.gg/free-3d-models), published there as
 CC0 1.0. Each file name is the model name on the site.
 
@@ -28,3 +30,6 @@ sandstone_blocks_08, brick_wall_10, brick_wall_09, brick_wall_02, red_bricks_04)
 
 `textures/denim_diff.jpg`, `textures/denim_nor.jpg`: "Denim Fabric" from Poly Haven
 (https://polyhaven.com/a/denim_fabric), CC0.
+
+`hands/left.glb`, `hands/right.glb`: generic hand of `@webxr-input-profiles/assets` 1.0.20, copyright Amazon, MIT
+(`hands/LICENSE.txt`). The claws, skin and arms are added in the game.

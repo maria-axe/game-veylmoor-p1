@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Sign } from '../../../props/sign';
 import type { Builder } from '../../../shared/builder';
-import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
+import { createMaterial, createPhotoMaterial, createSteel } from '../../../shared/materials';
 
 /** One cabin and its sliding doors. There is an identical one in each area. */
 export class ElevatorCabin {
@@ -12,7 +12,7 @@ export class ElevatorCabin {
   private isOpen = false;
 
   constructor(builder: Builder, readonly z: number, floorNames: string[]) {
-    const steel = createMaterial({ color: 0x8d9296, metalness: 0.85, roughness: 0.38 });
+    const steel = createSteel();
     const upper = createMaterial({ color: 0x8c8168, roughness: 0.95 });
     const inside = createMaterial({ color: 0x5c4a38, roughness: 0.55, metalness: 0.2 });
     const lit = createMaterial({ color: 0xffd27a, emissive: 0xffb030, emissiveIntensity: 0.7 });

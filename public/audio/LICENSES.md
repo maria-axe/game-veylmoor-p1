@@ -41,3 +41,16 @@ reference.
   https://archive.org/details/1916-nocturne-in-e-minor-op-72-chopin-auer-eddie-brown-violin-col-a-5810-48615
 - `valse.mp3`: Sibelius, "Valse triste", Victor Concert Orchestra, 1915. Library of Congress National Jukebox
   https://archive.org/details/loc-jukebox-12029-valse-triste
+
+`film/`, the opening film, mono mp3:
+
+- `creak.mp3`: https://opengameart.org/content/creaky-door-hinge-spooky (CC0)
+- `step-0` to `step-3`, `book-fall`, `book-place`, `cloth`: Kenney, "50 RPG sound effects", https://opengameart.org/content/50-rpg-sound-effects (CC0)
+- `gulp.mp3`: "Swallowing gulp.ogg", Wikimedia Commons (public domain)
+- `dread`, `swell`, `grab`, `heart`, `static`, `water`, `burst`: made for the game by script
+- `scream.mp3`: "Female Scream 1" by Nocturnal_Vanguard (AuraVoice), CC0, https://opengameart.org/content/female-scream-1, with a small room and a low blow added
+- `gasp.mp3`: Chatterbox Turbo with the Piper Kristin reference
+
+`nightmare`, `who_is_it`, `silly`: Carol, Chatterbox Turbo (MIT; inaudible watermark) with the Piper Kristin reference.
+`sorry`: her grandmother, the same with the Piper Cori voice as reference (Cori Samuel, LibriVox recordings in the public domain; dataset Hi-Fi TTS, CC BY 4.0, https://www.openslr.org/109/), slowed a little, with a slight echo.
+`call_tv`: `call` as heard through a television.

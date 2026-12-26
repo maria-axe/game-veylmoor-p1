@@ -1,6 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Reflector } from 'three/addons/objects/Reflector.js';
+import type { Stage } from '../film/stage';
 import { objective } from '../story/objective';
 import { APARTMENT_ROOMS, apartmentDoorways } from './locations/apartment/apartment-rooms';
 import { Bathroom } from './locations/apartment/bathroom/bathroom';
@@ -44,7 +45,8 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
     }
     const box = new THREE.Box3();
     const collect = (object: THREE.Object3D) => {
-      if (skip.includes(object)) return;
+      // the things of the film come and go everywhere
+      if (skip.includes(object) || object.userData.isRoaming) return;
       // never Carol, whose skinned shapes are measured where the file left them and not
       // where she stands
       const still = (object as THREE.Mesh).isMesh && !(object as THREE.SkinnedMesh).isSkinnedMesh;
@@ -83,6 +85,8 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     builder.build('living', () => new LivingRoom(builder)),
   ];
 
+  const [living] = apartment.slice(-1) as [LivingRoom];
+
   const corridor = new Corridor(builder);
   const elevator = new Elevator(builder);
   elevator.onFloorChange((floor) => corridor.showFloor(floor));
@@ -102,9 +106,13 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const haze = new THREE.Color(0x141a20);
   // about the cabin the night turns to the pale green mist of the game's cover
   const mist = new THREE.Color(0x2a352c);
+  /** The air of the dream. */
+  const murk = new THREE.Color(0x0b0f13);
   const air = new THREE.Color();
   let dark: THREE.Color | undefined;
   let sky: THREE.Scene['background'] | undefined;
+  /** How dark the film wants it, from 0 to 1. */
+  let gloom = 0;
   locations.push(...far);
   interactables.push(...far.flatMap((location) => location.interactables));
   interactables.push(...street.station.actions(garage.carolCar));
@@ -135,6 +143,14 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   return {
     interactables,
     prepare,
+    /** What the opening film may move about in the world. */
+    stage: {
+      builder,
+      television: living.television,
+      setBedroomDoor: (isOpen: boolean) => bedroom.setDoor(isOpen),
+      dream: (door: number | null) => forest.dream(door),
+      setGloom: (share: number) => void (gloom = share),
+    } satisfies Stage,
     /** Takes a saved game up again; carol is put beside the car, or in it. */
     resume(from: Checkpoint, carol: Carol) {
       const car = garage.carolCar;
@@ -230,9 +246,16 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         const open = THREE.MathUtils.smoothstep(-viewer.x, 1270, 1315);
         fog.near = THREE.MathUtils.lerp(6, 35, open);
         fog.far = THREE.MathUtils.lerp(75, 300, open);
+        if (forest.isDream) {
+          // the dream has no depth to it: beyond the house there is only murk
+          fog.near = 3;
+          fog.far = 44;
+          fog.color.copy(murk);
+          air.copy(murk);
+        }
       }
       // her eyes take a moment to get used to the dark of the cabin
-      night.intensity = THREE.MathUtils.damp(night.intensity, THREE.MathUtils.lerp(NIGHT, PITCH_DARK, forest.gloom(viewer)), 2.5, dt);
+      night.intensity = THREE.MathUtils.damp(night.intensity, THREE.MathUtils.lerp(NIGHT, PITCH_DARK, Math.max(gloom, forest.gloom(viewer))), 2.5, dt);
       street.mist(fog.color);
       forest.mist(fog.color);
       return elevator.takeShift();

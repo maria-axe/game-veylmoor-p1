@@ -84,6 +84,16 @@ export class Forest extends Location {
     this.group.add(this.sky.mesh);
   }
 
+  /** True while the woods are only dreamt of: nothing of the story happens in them. */
+  isDream = false;
+
+  /** The cabin as she dreams of it, its door open so far (0 to 1); null when she wakes. */
+  dream(door: number | null) {
+    this.isDream = this.sky.isGloomy = door !== null;
+    this.cabin.dream = door;
+    return this.cabin.doorstep;
+  }
+
   /** How far she is with the fire in the cabin. */
   get firewood() {
     return this.cabin.firewood;
@@ -146,7 +156,8 @@ export class Forest extends Location {
     // the woods: muffled by the car or the cabin walls; indoors, with the gramophone playing, only it and the
     // fire are heard
     const { isInside, isMusicOn } = this.cabin;
-    hearForest(!this.group.visible || (isInside && isMusicOn) ? 0 : isInside ? 0.35 : this.car.state(viewer).isInCar ? 0.4 : 1);
+    // the film brings the night of the dream itself
+    hearForest(!this.group.visible || this.isDream || (isInside && isMusicOn) ? 0 : isInside ? 0.35 : this.car.state(viewer).isInCar ? 0.4 : 1);
     this.timer += dt;
     if (this.stage === 'city') {
       const place = this.car.position;
@@ -181,7 +192,7 @@ export class Forest extends Location {
       this.hasCommented = true;
       say('weird');
     }
-    if (!this.hasSeenStation && viewer.x < LOT.to + 60) {
+    if (!this.isDream && !this.hasSeenStation && viewer.x < LOT.to + 60) {
       this.hasSeenStation = true;
       say('oldStation');
     }

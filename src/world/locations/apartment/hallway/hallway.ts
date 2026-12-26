@@ -45,9 +45,9 @@ export class Hallway extends Location {
     });
     builder.place('rubber_boots', { x: -0.2, z: -6.6, turn: Math.PI / 2, scale: 0.75, solid: true });
     builder.place('wall_clock', { x: -0.37, z: -5.6, y: 1.75, turn: Math.PI / 2 });
-    createPictureFrame(builder, [-0.385, 1.55, -6.5], Math.PI / 2, 0.4, 0.55);
-    createPictureFrame(builder, [1.785, 1.55, -3.3], -Math.PI / 2, 0.5, 0.36);
-    createPictureFrame(builder, [1.785, 1.6, -6.4], -Math.PI / 2, 0.7, 0.5);
+    createPictureFrame(builder, [-0.385, 1.55, -6.5], Math.PI / 2, 0.4, 0.55, 'lane');
+    createPictureFrame(builder, [1.785, 1.55, -3.3], -Math.PI / 2, 0.5, 0.36, 'island');
+    createPictureFrame(builder, [1.785, 1.6, -6.4], -Math.PI / 2, 0.7, 0.5, 'moongazers');
     builder.place('modern_ceiling_lamp_01', { x: 0.7, z: -5.2, y: 2.05, scale: 0.7 });
   }
 }

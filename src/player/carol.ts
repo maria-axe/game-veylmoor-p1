@@ -1,11 +1,15 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { carolMood, carolVoice } from '../audio/voice';
 import type { Input } from '../input/input';
 import type { Seat } from '../core/interaction';
 import { dressCarol } from './carol-outfit';
 import { burden } from './burden';
-import { CarolAnimation } from './carol-animation';
+import { CarolAnimation, type Pose } from './carol-animation';
+import { CarolFace } from './carol-face';
+import type { Expression } from './expressions';
+import { KNUCKLES, ROUND, type Grip } from './carol-hands';
 import { Carrying } from './carrying';
 import { FollowCamera } from './follow-camera';
 import { floorHeight, groundHeight } from '../world/shared/ground';
@@ -25,6 +29,22 @@ const REST = HALF + RADIUS + 0.02;
 /** She gives up walking to where something is done from after so many seconds, and does it all the same. */
 const PATIENCE = 1.6;
 
+/** How she is in one frame of a film, where nobody plays her. */
+export interface Stance {
+  /** Where her feet are or, seated, her hips on the cushion. */
+  position: THREE.Vector3;
+  heading: number;
+  pose: Pose;
+  isSeated: boolean;
+  /** Metres a second she is walking at. */
+  speed: number;
+  /** What she turns her head to. */
+  gaze: THREE.Vector3 | null;
+  /** What her right hand holds, and how far it has got hold of it. */
+  hand: Grip | null;
+  share: number;
+}
+
 /** Carol: her body, movement and camera. */
 export class Carol {
   readonly model = new THREE.Group();
@@ -34,6 +54,7 @@ export class Carol {
   private collider: RAPIER.Collider;
   private controller: RAPIER.KinematicCharacterController;
   private animation?: CarolAnimation;
+  private face?: CarolFace;
   private fall = 0; // vertical speed
   private velocity = new THREE.Vector3();
   private frame = 1 / 60;
@@ -54,6 +75,8 @@ export class Carol {
   private errand: { to: THREE.Vector3; then: () => void; seconds: number } | null = null;
 
   constructor(scene: THREE.Scene, private world: RAPIER.World) {
+    // she goes everywhere: no part of her may be left out with the place where she was loaded
+    this.model.userData.isRoaming = true;
     scene.add(this.model);
     this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0.3, REST, 1.2));
     this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS), this.body);
@@ -69,8 +92,10 @@ export class Carol {
       node.frustumCulled = false;
     });
     // while she still stands as the file was made
-    this.hair = dressCarol(body);
+    const { skin, hair } = dressCarol(body);
+    this.hair = hair;
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);
+    this.face = new CarolFace(body, skin);
     this.head = body.getObjectByName('Head');
     body.rotation.y = Math.PI; // the file faces +z; the game walks towards -z
     body.position.y = -(HALF + RADIUS);
@@ -156,6 +181,7 @@ export class Carol {
 
   update(dt: number, input: Input) {
     this.frame = dt;
+    this.face?.update(dt, carolVoice(), carolMood());
     const look = input.takeLook(dt);
     this.camera.look(look.x, look.y);
     this.unlooked = look.x || look.y ? 0 : this.unlooked + dt;
@@ -236,14 +262,57 @@ export class Carol {
     this.body.setNextKinematicTranslation(car.exit);
   }
 
+  /** Moves her as the film says, through no walls and under no gravity: the film knows its way. */
+  perform(dt: number, { position, heading, pose, isSeated, speed, gaze, hand, share }: Stance) {
+    this.model.position.copy(position);
+    this.model.position.y = isSeated ? this.seatedHeight(position.y) : position.y + HALF + RADIUS;
+    this.model.rotation.y = heading;
+    this.animation?.setPose(pose);
+    this.animation?.setPace(speed);
+    this.animation?.update(dt, hand ? { Left: hand, Right: hand } : undefined, hand ? { Left: 0, Right: share } : undefined);
+    this.animation?.lookAt(dt, gaze, heading);
+    this.face?.update(dt, carolVoice(), carolMood(), pose === 'lie');
+  }
+
+  /** How frightened she looks and how far she screams, from 0 to 1. */
+  showFear(fear: number, scream = 0, isAtOnce = false) {
+    this.face?.show(fear, scream, isAtOnce);
+  }
+
+  /** What else her face says; null for nothing. */
+  express(expression: Expression | null) {
+    this.face?.express(expression);
+  }
+
+  /** Where her right arm begins. */
+  rightShoulder(into: THREE.Vector3) {
+    this.model.getObjectByName('RightArm')?.getWorldPosition(into);
+    return into;
+  }
+
+  /** Where her right hand really holds something, which may be short of where it was told to go. */
+  rightPalm(into: THREE.Vector3, grip: Grip) {
+    this.model.getObjectByName('RightHand')?.getWorldPosition(into);
+    return into.addScaledVector(grip.ahead, KNUCKLES).addScaledVector(grip.inward, ROUND);
+  }
+
+  /** Gives her back to the player after a film. */
+  release() {
+    this.hideHead(false);
+    this.showFear(0, 0, true);
+    this.face?.update(0);
+    this.animation?.setPace(WALK_SPEED, RUN_SPEED);
+  }
+
+  /** The flesh under the hip joints is 21 cm deep, pressed a little into the cushion; the model hangs below the body centre. */
+  private seatedHeight(cushion: number) {
+    return cushion + 0.19 - (this.animation?.hipHeight ?? 0.9) + HALF + RADIUS;
+  }
+
   /** Eases onto the seat and stays there. */
   private rest(seat: Seat, dt: number, input: Input) {
     if (seat.car) this.ride(seat, seat.car, dt, input);
-    const hips = this.animation?.hipHeight ?? 0.9;
-    const { x, y, z } = seat.position;
-    // the flesh under the hip joints is 21 cm deep, pressed a little into the cushion;
-    // the model hangs below the body centre
-    const at = new THREE.Vector3(x, y + 0.19 - hips + HALF + RADIUS, z);
+    const at = seat.position.clone().setY(this.seatedHeight(seat.position.y));
     this.model.position.lerp(at, 1 - Math.exp(-9 * dt));
     this.turnTowards(seat.turn + Math.PI, dt);
     this.animation?.update(dt, seat.car?.grips);
@@ -252,18 +321,26 @@ export class Carol {
   placeCamera(camera: THREE.PerspectiveCamera, walls: Set<number>) {
     const car = this.seat?.car;
     if (car) {
-      // through her eyes the head itself is not drawn, or her hair would fill the view
-      this.head?.scale.setScalar(this.isFirstPerson ? 0.001 : 1);
-      if (this.hair) this.hair.visible = !this.isFirstPerson;
+      this.hideHead(this.isFirstPerson);
       if (!this.isFirstPerson || !this.head) return this.camera.placeAround(camera, this.world, car.center, walls, car.body, car.confine, this.frame);
-      const ahead = new THREE.Vector3(Math.sin(this.seat!.turn), 0, Math.cos(this.seat!.turn));
-      const eye = this.head.getWorldPosition(new THREE.Vector3()).addScaledVector(ahead, 0.09);
-      eye.y += 0.01;
-      return this.camera.placeInside(camera, eye);
+      return this.camera.placeInside(camera, this.eyes(this.seat!.turn + Math.PI));
     }
     // seated, the drawn body is away from the capsule and lower: look at her head
     const target = this.seat ? this.position.clone().setY(this.position.y + 0.15) : this.position;
     this.camera.place(camera, this.world, target, walls, this.frame);
+  }
+
+  /** Through her eyes the head itself is not drawn, or her hair would fill the view. */
+  hideHead(isHidden: boolean) {
+    this.head?.scale.setScalar(isHidden ? 0.001 : 1);
+    if (this.hair) this.hair.visible = !isHidden;
+  }
+
+  /** Where her eyes are, facing this way. */
+  eyes(heading: number, into = new THREE.Vector3()) {
+    if (!this.head) return into.copy(this.position);
+    this.head.getWorldPosition(into);
+    return into.set(into.x - Math.sin(heading) * 0.09, into.y + 0.01, into.z - Math.cos(heading) * 0.09);
   }
 
   private turnTowards(heading: number, dt: number) {

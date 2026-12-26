@@ -14,7 +14,7 @@ const vertexShader = `
 `;
 
 const fragmentShader = `
-  uniform float windTime, starlight;
+  uniform float windTime, starlight, gloom;
   uniform vec3 haze, moonDirection;
   uniform sampler2D moon;
   varying vec3 ray;
@@ -54,6 +54,9 @@ const fragmentShader = `
     color += light * exp(-sheet.x * 6.0);
     color = mix(color, cloud, smoothstep(0.0, 0.7, sheet.x) * 0.97);
 
+    // in the dream there is no light in it but about the moon
+    color *= mix(1.0, 0.16 + 0.75 * pow(facing, 9.0), gloom);
+
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -72,9 +75,10 @@ export function createForestSky() {
   // turned down while the lake draws its reflection: stars on ripples turn to white
   // scratches, and the moon's path is worked out by the water itself
   const starlight = { value: 1 };
+  const gloom = { value: 0 };
   const moonDirection = new THREE.Vector3(-1, 0.55, -0.22).normalize();
   const material = new THREE.ShaderMaterial({
-    uniforms: { windTime, starlight, billows: { value: cloudPicture() }, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: moonDirection } },
+    uniforms: { windTime, starlight, gloom, billows: { value: cloudPicture() }, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: moonDirection } },
     vertexShader,
     fragmentShader,
     side: THREE.BackSide,
@@ -88,5 +92,14 @@ export function createForestSky() {
   const pole = new THREE.Vector3(0.45, 0.35, 0.82).normalize();
   const stars = createStars({ count: 11000, crowded: 0.45, pole, moonDirection, clock: windTime, starlight, cover: 0.7, horizon: 0.24, dome: DOME });
   mesh.add(stars);
-  return { mesh, haze, starlight };
+  return {
+    mesh,
+    haze,
+    starlight,
+    /** The sky of the dream: black, and without a star. */
+    set isGloomy(isGloomy: boolean) {
+      gloom.value = isGloomy ? 1 : 0;
+      stars.visible = !isGloomy;
+    },
+  };
 }

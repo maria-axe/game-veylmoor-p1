@@ -1,8 +1,12 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { aim, CarolHands, type Grips, type Side } from './carol-hands';
+import { createRiseClip } from './rise';
+import { createFilmClip, type FilmPose } from './film-poses';
+import { Gaze } from './gaze';
+import { tip } from './tip';
 
-export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge' | 'drive';
+export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge' | 'drive' | FilmPose;
 
 /**
  * In the file the skin of the belly and waist hangs partly on the thigh bones, so bending the
@@ -67,14 +71,6 @@ function createIdleClip(model: THREE.Object3D) {
     tracks.push(new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()));
   });
   return new THREE.AnimationClip('idle', 4, tracks);
-}
-
-/** Turns the bone about an axis of the world (the file faces +z, x is to her left). */
-function tip(bone: THREE.Object3D, x: number, y: number, z: number, angle: number) {
-  bone.updateWorldMatrix(true, false);
-  const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(x, y, z), angle);
-  const world = bone.getWorldQuaternion(new THREE.Quaternion()).premultiply(turn);
-  bone.quaternion.copy(bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
 }
 
 const SIT_SECONDS = 12;
@@ -175,6 +171,7 @@ export class CarolAnimation {
   private pose: Pose = 'idle';
   private hands: CarolHands;
   private from: Pose = 'idle';
+  private gaze: Gaze;
   /** How high the hips are above the feet when standing. */
   readonly hipHeight: number;
 
@@ -211,7 +208,13 @@ export class CarolAnimation {
       sit: this.mixer.clipAction(createSitClip(gltf.scene, 'sit')),
       lounge: this.mixer.clipAction(createSitClip(gltf.scene, 'lounge')),
       drive: this.mixer.clipAction(createSitClip(gltf.scene, 'drive')),
+      lie: this.mixer.clipAction(createFilmClip(gltf.scene, 'lie')),
+      wake: this.mixer.clipAction(createFilmClip(gltf.scene, 'wake')),
+      crouch: this.mixer.clipAction(createFilmClip(gltf.scene, 'crouch')),
+      rise: this.mixer.clipAction(createRiseClip(gltf.scene)).setLoop(THREE.LoopOnce, 1),
     };
+    this.actions.rise.clampWhenFinished = true;
+    this.gaze = new Gaze(gltf.scene);
     this.actions.idle.play();
   }
 
@@ -228,7 +231,23 @@ export class CarolAnimation {
     }
     // sitting down and getting up take longer than changing step
     const isSeat = [pose, this.from].some((p) => p === 'sit' || p === 'lounge' || p === 'drive');
-    from.crossFadeTo(to, pose === 'jump' ? 0.1 : isSeat ? 0.55 : 0.25, false);
+    const isSlow = pose === 'crouch' || this.from === 'crouch';
+    // out of a nightmare she sits up with a start
+    const isStart = this.from === 'lie';
+    // the film cuts to her already sitting there
+    if (pose === 'rise') return void from.stop();
+    from.crossFadeTo(to, pose === 'jump' ? 0.1 : isStart ? 0.32 : isSlow ? 0.8 : isSeat ? 0.55 : 0.25, false);
+  }
+
+  /** Walks and runs at another speed, in metres a second, without the feet sliding. */
+  setPace(walking: number, running = walking) {
+    this.actions.walk.timeScale = walking / 1.37;
+    this.actions.run.timeScale = running / 4.34;
+  }
+
+  /** Call after update: turns her head to a spot in the world; null looks ahead again. */
+  lookAt(dt: number, spot: THREE.Vector3 | null, heading: number) {
+    this.gaze.update(dt, spot, heading);
   }
 
   /** Walking and running played in reverse are steps backwards. */
@@ -241,6 +260,7 @@ export class CarolAnimation {
   /** grips: where each hand holds a wheel, or what she carries when carrying (from 0 to 1 for each) is given. */
   update(dt: number, grips?: Grips, carrying?: Record<Side, number>) {
     this.hands.lower();
+    this.gaze.release();
     this.mixer.update(dt);
     if (grips && carrying) this.hands.carry(grips, carrying);
     else if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));

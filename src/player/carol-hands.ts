@@ -15,12 +15,14 @@ export interface Grip {
   ahead: THREE.Vector3;
   /** Which way the elbow goes; down and out when not said. */
   elbow?: THREE.Vector3;
+  /** How far the fingers close on it, 1 when not said: round a wheel. */
+  closed?: number;
 }
 export type Grips = Record<Side, Grip>;
 
 /** From the wrist to the knuckles, and from the palm's middle to the middle of the rim. */
-const KNUCKLES = 0.085;
-const ROUND = 0.029;
+export const KNUCKLES = 0.085;
+export const ROUND = 0.029;
 const MOST = 3.3;
 
 interface Hand {
@@ -117,7 +119,7 @@ export class CarolHands {
     this.isHolding = true;
     for (const side of SIDES) {
       this.close(side, this.closed[side] + (1 - this.closed[side]) * share);
-      this.reach(side, grips[side], share);
+      this.reach(side, grips[side], share, this.closed[side]);
     }
   }
 
@@ -131,7 +133,7 @@ export class CarolHands {
     this.isHolding = true;
     for (const side of SIDES) {
       const share = shares[side];
-      this.close(side, share);
+      this.close(side, share * (grips[side].closed ?? 1));
       if (share < 0.01) {
         const { bone, rest } = this.hands[side];
         bone.quaternion.copy(rest);
@@ -141,7 +143,7 @@ export class CarolHands {
         const bone = this.model.getObjectByName(`${side}${part}`)!;
         this.lifted.push([bone, bone.quaternion.clone()]);
       }
-      this.reach(side, grips[side], share);
+      this.reach(side, grips[side], share, share);
     }
   }
 
@@ -158,7 +160,8 @@ export class CarolHands {
     for (const hand of Object.values(this.hands)) hand.bone.quaternion.copy(hand.rest);
   }
 
-  private reach(side: Side, grip: Grip, share: number) {
+  /** turned: how far the hand itself has turned to it. */
+  private reach(side: Side, grip: Grip, share: number, turned: number) {
     const bone = (part: string) => this.model.getObjectByName(`${side}${part}`)!;
     const [arm, fore] = [bone('Arm'), bone('ForeArm')];
     const hand = this.hands[side];
@@ -187,7 +190,7 @@ export class CarolHands {
     const turn = basis(grip.ahead, grip.inward).multiply(basis(hand.fingers, hand.palm).transpose());
     const world = new THREE.Quaternion().setFromRotationMatrix(turn);
     const local = fore.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world);
-    hand.bone.quaternion.copy(hand.rest).slerp(local, this.closed[side]);
+    hand.bone.quaternion.copy(hand.rest).slerp(local, turned);
   }
 }
 

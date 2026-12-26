@@ -22,7 +22,7 @@ menus and action prompts.
         shared/                builder, location, light-pool, materials, assets, art, random,
                                room-visibility, merge-static, prepare-graphics, stars
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
-                               sign, picture-frame, ceiling-lamp, pleated-curtain, window-sky,
+                               sign, picture-frame, painting, ceiling-lamp, pleated-curtain, window-sky,
                                flashlight, luggage
         locations/             one folder per place
           apartment/
@@ -38,7 +38,10 @@ menus and action prompts.
             rooftop/           rooftop, rooftop-materials, pool, seating, flowers, night-sky
             garage/            garage, carol-car, car-paint, trunk
           road/, forest/, cabin/   created when we build them
-      audio/                   rain, sound-effects, voice
+      film/                    the opening: film, actor, camera, lens, stage, crew, opening
+        scenes/                one file for each scene
+        props/                 claw-hands, bedding, things
+      audio/                   film-sounds, rain, sound-effects, voice
       ui/                      hud, loading-screen, floor-panel, performance-meter
         menu/                  cover, panels, settings-panel
         styles/                base, hud, menu, title, panels, loading (load order matters)
@@ -85,6 +88,10 @@ menus and action prompts.
   must be placed at `-DROP`; feet, wheels and cameras ask `groundHeight` in `shared/ground.ts`.
 - `outside/greenery/` has the trees, the plants (`Bed` joins a whole bed in one piece) and the planting of the median.
 - `shared/sway.ts` (wind) and `shared/cut-out.ts` (leaf pictures) serve the city and the forest alike.
+
+## The film's lens (added 2026-12-26)
+`film/lens.ts` draws to a target marked `isXRRenderTarget`, so three.js uses the same shaders as for the screen and nothing
+is compiled twice. What is see-through writes no depth: give it a depth-only copy, as the glass has, or it blurs.
 
 ## Dependency rules
 - `core` does not import `world`.

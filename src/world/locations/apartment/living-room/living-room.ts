@@ -12,7 +12,7 @@ import { Television } from './television';
 
 /** Sofa, TV, window and the wall with the front door. */
 export class LivingRoom extends Location {
-  private television: Television;
+  readonly television: Television;
 
   constructor(builder: Builder) {
     super(builder);
@@ -77,11 +77,11 @@ export class LivingRoom extends Location {
 
   private buildPictures() {
     const { builder } = this;
-    createPictureFrame(builder, [-1.1, 1.65, -12.185], 0, 0.7, 0.5);
-    createPictureFrame(builder, [2.0, 1.55, -12.185], 0, 0.45, 0.65);
-    createPictureFrame(builder, [-2.985, 1.6, -10.4], Math.PI / 2, 0.9, 0.6);
-    createPictureFrame(builder, [4.5, 1.65, -7.415], Math.PI, 0.6, 0.45);
-    createPictureFrame(builder, [-1.7, 1.55, -7.415], Math.PI, 0.45, 0.6);
+    createPictureFrame(builder, [-1.1, 1.65, -12.185], 0, 0.7, 0.5, 'house');
+    createPictureFrame(builder, [2.0, 1.55, -12.185], 0, 0.45, 0.65, 'lane');
+    createPictureFrame(builder, [-2.985, 1.6, -10.4], Math.PI / 2, 0.9, 0.6, 'abbey');
+    createPictureFrame(builder, [4.5, 1.65, -7.415], Math.PI, 0.6, 0.45, 'moongazers');
+    createPictureFrame(builder, [-1.7, 1.55, -7.415], Math.PI, 0.45, 0.6, 'lake');
   }
 
   /** The same city, seen from the living room. */

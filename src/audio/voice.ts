@@ -1,8 +1,38 @@
 import { settings } from '../core/settings';
+import type { Expression, Mood } from '../player/expressions';
 import lines from '../story/lines.json';
 import { showSubtitle } from '../ui/hud';
 
 export type LineId = keyof typeof lines;
+
+/** How loud each line is over time, for the mouth of who says it: so many values a second, from 0 to 1. */
+const PER_SECOND = 40;
+const loudness = new Map<LineId, Float32Array>();
+
+async function measure(id: LineId) {
+  if (loudness.has(id)) return;
+  loudness.set(id, new Float32Array());
+  const file = await (await fetch(lines[id].audio)).arrayBuffer();
+  const sound = await new OfflineAudioContext(1, 1, 22050).decodeAudioData(file);
+  const samples = sound.getChannelData(0);
+  const size = Math.floor(sound.sampleRate / PER_SECOND);
+  const values = Float32Array.from({ length: Math.ceil(samples.length / size) }, (_, i) => Math.sqrt(samples.subarray(i * size, (i + 1) * size).reduce((sum, v) => sum + v * v, 0) / size));
+  const loudest = Math.max(...values, 1e-4);
+  loudness.set(id, values.map((v) => Math.min(1, Math.max(0, v / loudest - 0.06) * 1.7)));
+}
+
+/** How far Carol's mouth is open, from 0 to 1: only for what she says to somebody, not for what she thinks. */
+export function carolVoice() {
+  const line = speaking && lines[speaking];
+  if (!line || !('isAloud' in line)) return 0;
+  return loudness.get(speaking!)?.[Math.floor(players.get(speaking!)!.currentTime * PER_SECOND)] ?? 0;
+}
+
+/** What her face says with the line she is saying or thinking. */
+export function carolMood(): Expression | null {
+  const line = speaking && lines[speaking];
+  return line && 'mood' in line ? { mood: line.mood as Mood, share: 0.85 } : null;
+}
 
 const players = new Map<LineId, HTMLAudioElement>(
   Object.entries(lines).map(([id, line]) => [id as LineId, new Audio(line.audio)]),
@@ -46,6 +76,7 @@ function next() {
   }
   const line = lines[speaking];
   const player = players.get(speaking)!;
+  if ('isAloud' in line) measure(speaking).catch((error) => console.warn('No movement for this line', error));
   showSubtitle(line.pt, line.seconds);
   player.volume = settings.volume;
   player.currentTime = 0;

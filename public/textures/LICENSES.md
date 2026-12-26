@@ -17,3 +17,21 @@ CC0, from Poly Haven, 1k:
 - `magazines.jpg`: covers made for the game, with made-up names, over the skies alps_field, artist_workshop, autoshop_01,
   autumn_park, canary_wharf, fireplace, golden_gate_hills, kiara_1_dawn, lakeside, moonlit_golf, rooftop_night,
   shanghai_bund, snowy_park_01, spiaggia_di_mondello, sunflowers and venice_sunset, https://polyhaven.com/hdris
+- `doorwood_*`: https://polyhaven.com/a/wood_table_001
+
+`tv-cabin.jpg`: the cabin of the game itself, seen in the film. `tv-grandmother.webp`: her grandmother, two pictures taken of a 3D figure put together from MakeHuman (base mesh, old female targets, `old_lightskinned_female` skin, `long01` hair, eyes), all CC0, http://www.makehumancommunity.org/.
+
+`paintings/`, nineteenth century, public domain, from Wikimedia Commons; edges trimmed and made smaller:
+
+- `abbey.jpg`: Caspar David Friedrich, "Abbey in the Oakwood"
+  https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Abtei_im_Eichwald_-_Google_Art_Project.jpg
+- `island.jpg`: Arnold Böcklin, "Isle of the Dead" (third version)
+  https://commons.wikimedia.org/wiki/File:Arnold_B%C3%B6cklin_-_Die_Toteninsel_III_%28Alte_Nationalgalerie%2C_Berlin%29.jpg
+- `moongazers.jpg`: Caspar David Friedrich, "Two Men Contemplating the Moon"
+  https://commons.wikimedia.org/wiki/File:Caspar_David_Friedrich_-_Zwei_M%C3%A4nner_in_Betrachtung_des_Mondes.jpg
+- `lake.jpg`: John Atkinson Grimshaw, "Moonlight on the Lake, Roundhay Park, Leeds"
+  https://commons.wikimedia.org/wiki/File:John_Atkinson_Grimshaw_-_Moonlight_on_the_Lake%2C_Roundhay_Park%2C_Leeds.jpg
+- `lane.jpg`: John Atkinson Grimshaw, "Silver Moonlight"
+  https://commons.wikimedia.org/wiki/File:John_Atkinson_Grimshaw_%281836-1893%29_-_Silver_Moonlight_-_1983.444_-_Kirklees_Museums_and_Galleries.jpg
+- `house.jpg`: John Atkinson Grimshaw, "Old English House by Moonlight"
+  https://commons.wikimedia.org/wiki/File:John_Atkinson_Grimshaw_-_Old_English_House_by_Moonlight_-_2013.907_-_Museum_of_Fine_Arts.jpg

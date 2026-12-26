@@ -19,7 +19,7 @@ export class BedroomDoor implements Interactable {
     // seen from both sides
     for (const piece of frame) piece.userData.isStructure = true;
     this.door = new SwingDoor(builder, [0, 0, -2.6], { size: [1.2, 2.2, 0.08], position: [0.6, 1.1, -2.6] }, 1.6, 2);
-    const wood = createPhotoMaterial('floor', 0.5, 1, 0x6a5040);
+    const wood = createPhotoMaterial('doorwood', 1, 1.6);
     const { hinge } = this.door;
     builder.box([1.2, 2.18, 0.07], wood, [0.6, 1.09, 0], hinge);
     for (const y of [0.55, 1.55]) builder.box([0.85, 0.75, 0.02], wood, [0.6, y, 0.045], hinge);
@@ -27,6 +27,10 @@ export class BedroomDoor implements Interactable {
     this.leaf = builder.solid([0.08, 2.2, 1.2], [-0.02, 1.1, -3.2]);
     this.leaf.setEnabled(false);
     builder.walls.add(this.leaf.handle);
+  }
+
+  get isOpenNow() {
+    return this.door.isOpen;
   }
 
   /** Still true while the leaf swings shut, so the hallway does not vanish behind it. */

@@ -11,10 +11,11 @@ export interface Level {
   interactables: Interactable[];
   walls: Set<number>;
   update(dt: number, viewer: THREE.Vector3): number;
-  cull(camera: THREE.PerspectiveCamera): void;
 }
 
 interface GameParts {
+  /** Draws the world as the camera sees it. */
+  draw(viewer: THREE.Vector3): void;
   world: RAPIER.World;
   level: Level;
   carol: Carol;
@@ -29,11 +30,8 @@ interface GameParts {
 const CAR_REACH = 1.8;
 
 /** Returns the function that advances and draws one frame of the game. */
-export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scene, { world, level, carol, input, camera, interactButton, showPrompt, showViewHint }: GameParts) {
+export function createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint }: GameParts) {
   const touch = isTouchDevice();
-  // on phones the shadows are redrawn every other frame
-  renderer.shadowMap.autoUpdate = !touch;
-  let frame = 0;
   let target: Interactable | undefined;
   const view = new THREE.Vector3();
   const sees: Sees = (from, to) => {
@@ -93,18 +91,6 @@ export function createGameFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     carol.placeCamera(camera, level.walls);
     listenFrom(camera);
 
-    // rooftop and garage are far along z; from elsewhere they are not even drawn
-    // the garage opens onto the street, which is seen a long way
-    // by the lake it sees to the far end of the mist
-    const far = carol.position.x < -1270 && carol.position.z < -60 ? 480 : carol.position.z < -60 ? 230 : carol.position.z < -40 ? 50 : 22;
-    if (camera.far !== far) {
-      camera.far = far;
-      camera.updateProjectionMatrix();
-    }
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3;
-    level.cull(camera);
-    if (touch) renderer.shadowMap.needsUpdate = frame++ % 2 === 0;
-    renderer.render(scene, camera);
+    draw(carol.position);
   };
 }

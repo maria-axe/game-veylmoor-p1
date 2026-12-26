@@ -24,14 +24,14 @@ const DOOR = 1.2;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 /** The same body as Carol's, in a green top and with black hair. */
 function dressUniform(model: THREE.Object3D) {
-  const hair = dressCarol(model);
+  const { hair } = dressCarol(model);
   model.traverse((node) => {
     if (!(node instanceof THREE.Mesh)) return;
     const material = node.material as THREE.MeshStandardMaterial;
     const worn = material.color.getHex();
     if (worn === 0x5a1620 || worn === 0x4a111a) material.color.set(0x1d5a3c);
   });
-  hair?.traverse((node) => {
+  hair.traverse((node) => {
     if (node instanceof THREE.Mesh) (node.material as THREE.MeshStandardMaterial).color.multiplyScalar(0.3);
   });
 }

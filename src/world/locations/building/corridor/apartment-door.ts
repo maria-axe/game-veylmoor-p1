@@ -19,7 +19,7 @@ export class ApartmentDoor {
   }
 
   static createWood() {
-    return createPhotoMaterial('floor', 0.5, 1, 0x55453a);
+    return createPhotoMaterial('doorwood', 1, 1.6, 0xc8b8a8);
   }
 
   showFloor(floor: number) {

@@ -4,7 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadModel } from './assets';
 import { LightPool } from './light-pool';
-import { createMaterial, createPhotoMaterial } from './materials';
+import { createMaterial, createPhotoMaterial, createSteel } from './materials';
 import { createRandom } from './random';
 
 export type Vec3 = [number, number, number];
@@ -37,7 +37,7 @@ export class Builder {
   readonly random = createRandom(11);
   readonly trim = createMaterial({ color: 0x1f130c, roughness: 0.5 });
   readonly brass = createMaterial({ color: 0xb08d4a, metalness: 0.8, roughness: 0.35 });
-  readonly steel = createMaterial({ color: 0x9aa0a4, metalness: 0.9, roughness: 0.3 });
+  readonly steel = createSteel();
   readonly bookMaterials = BOOK_COLORS.map((color) => createMaterial({ color, roughness: 0.65 }));
 
   constructor(readonly scene: THREE.Scene, readonly world: RAPIER.World) {

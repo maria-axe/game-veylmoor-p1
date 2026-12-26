@@ -501,6 +501,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   let isInside = false;
   let hasArrived = false;
   let hasEntered = false;
+  /** In her dream: how far the door has opened by itself, from 0 to 1; null when awake. */
+  let dream: number | null = null;
   /** Whether she stands in the doorway, where the door cannot shut. */
   let isInWay = false;
   let isUp = false;
@@ -532,6 +534,11 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     get firewood() {
       return { ...hearth.state, hasEntered };
     },
+    /** Where the threshold is. */
+    doorstep: new THREE.Vector3(FRONT, lift, z),
+    set dream(door: number | null) {
+      dream = door;
+    },
     /** True from the end of the road on. */
     isAt: (viewer: THREE.Vector3) => viewer.x < ROAD_END + 20,
     get isInside() {
@@ -544,18 +551,18 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     update(dt: number, viewer: THREE.Vector3) {
       time += dt;
       const isThere = viewer.x < ROAD_END + 20;
-      if (isThere && !hasArrived) {
+      if (isThere && !hasArrived && dream === null) {
         hasArrived = true;
         saveCheckpoint('cabin');
         say('roadEnds');
       }
       isInside = viewer.x < FRONT && viewer.x > BACK && Math.abs(viewer.z - z) < HALF;
-      hasEntered ||= isInside;
+      hasEntered ||= isInside && dream === null;
       isUp = viewer.y > lift + 2;
       isInWay = Math.abs(viewer.x - FRONT) < 0.55 && Math.abs(viewer.z - z) < DOOR + 0.3;
       door.position.x = viewer.x < FRONT ? FRONT - 0.45 : FRONT + 0.45;
       omens.update(dt);
-      swing = THREE.MathUtils.damp(swing, open ? 1 : 0, 4, dt);
+      swing = dream ?? THREE.MathUtils.damp(swing, open ? 1 : 0, 4, dt);
       hinge.rotation.y = swing * SWUNG;
       // solid once it has swung, but never closing on her where she stands
       const [dx, dz] = [viewer.x - FRONT, viewer.z - (z - DOOR)];
@@ -565,7 +572,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       else if (swing > 0.9 && isClear) isLeafSolid = true;
       leaf.setEnabled(isLeafSolid);
       // nothing indoors can be seen with the door shut
-      indoors.visible = hearth.isVisible = isInside || swing > 0.02;
+      indoors.visible = hearth.isVisible = dream === null && (isInside || swing > 0.02);
       // loudest by the hearth, muffled upstairs, and only a little of it out of an open door
       const near = THREE.MathUtils.clamp(1.15 - Math.hypot(viewer.x - BACK, viewer.z - z) / 9, 0.25, 1);
       hearth.isInReach = gramophone.isInReach = isInside && !isUp;
