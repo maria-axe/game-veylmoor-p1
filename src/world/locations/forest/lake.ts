@@ -1,14 +1,17 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Builder } from '../../shared/builder';
 import { addFloor, HILL } from '../../shared/ground';
 import { createPhotoMaterial } from '../../shared/materials';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 import { CABIN_AT, FRONT } from './cabin';
 import { isTouchDevice } from '../../../core/settings';
+import { keepOutOfMirrors } from '../../shared/layers';
 import { spareReflection } from '../../shared/reflection';
-import { createSand, createWeeds } from './track';
+import { thins } from '../../shared/undergrowth';
+import { createWeeds } from './grass';
+import { createStones } from './stones';
+import { createSand } from './track';
 import { windTime } from '../../shared/sway';
 
 /** The great lake up the hill, as x and at: its middle and how far it reaches each way. */
@@ -267,27 +270,6 @@ function createMud(sand: THREE.MeshStandardMaterial, shore: THREE.Texture, z: nu
   return mud;
 }
 
-/** A few stones of different shapes, rounded by the water: lumps pushed in and out of a ball. */
-function createStones(random: () => number) {
-  return Array.from({ length: 4 }, () => {
-    const stone = mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('uv').deleteAttribute('normal'));
-    const { position } = stone.attributes;
-    const cuts = Array.from({ length: 9 }, () => ({ way: new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(), at: 0.62 + random() * 0.3 }));
-    const point = new THREE.Vector3();
-    const uv = new Float32Array(position.count * 2);
-    for (let i = 0; i < position.count; i++) {
-      point.fromBufferAttribute(position, i);
-      // worn faces, each a plane the ball is cut back towards
-      for (const { way, at } of cuts) point.addScaledVector(way, -Math.max(0, point.dot(way) - at) * 0.85);
-      position.setXYZ(i, point.x, point.y, point.z);
-      uv.set([point.x * 0.5 + point.y * 0.3, point.z * 0.5 + point.y * 0.4], i * 2);
-    }
-    stone.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    stone.computeVertexNormals();
-    return stone;
-  });
-}
-
 /** The sheet of water, a mirror of the night. */
 function createWater(z: number, haze: THREE.Color, ripples: THREE.Texture, shore: THREE.Texture, starlight: { value: number }) {
   const isTouch = isTouchDevice();
@@ -420,7 +402,7 @@ export function buildLake(builder: Builder, group: THREE.Group, z: number, haze:
   }
   const rock = createPhotoMaterial('rock', 1, 1, 0x7f8c98);
   const item = new THREE.Object3D();
-  createStones(random).forEach((shape, kind, { length }) => {
+  createStones(random).forEach(({ shape, coarse }, kind, { length }) => {
     const these = stones.filter((_, i) => i % length === kind);
     const rocks = new THREE.InstancedMesh(shape, rock, these.length);
     these.forEach(([x, at, size], i) => {
@@ -431,6 +413,7 @@ export function buildLake(builder: Builder, group: THREE.Group, z: number, haze:
       rocks.setMatrixAt(i, item.matrix);
     });
     rocks.receiveShadow = true;
+    keepOutOfMirrors(thins(rocks, { least: 0.3, gone: 120, coarse }));
     group.add(rocks);
   });
 

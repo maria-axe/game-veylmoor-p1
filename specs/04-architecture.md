@@ -21,7 +21,8 @@ menus and action prompts.
       world/
         create-world.ts        assembles every place and connects them
         shared/                builder, location, light-pool, materials, assets, art, random,
-                               room-visibility, merge-static, prepare-graphics, stars, surfaces
+                               room-visibility, merge-static, prepare-graphics, stars, surfaces,
+                               layers (what mirrors leave out), undergrowth (grass and stones thinned with distance)
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
                                sign, picture-frame, painting, ceiling-lamp, pleated-curtain, window-sky,
                                flashlight, luggage
@@ -83,12 +84,20 @@ menus and action prompts.
 
 ## Roads, pavements and greenery (changed 2026-12-26)
 - `outside/asphalt.ts` is the only asphalt and road paint, for the streets, the avenue and the forest road. It is laid by
-  place in the world, so pieces meet without a seam.
+  place in the world, so pieces meet without a seam. The roads are newly made: no cracks, patches, stains or puddles.
 - Widths come from `outside/layout.ts`; the forest road's from `EDGE` in `forest/forest.ts`.
 - The pavements stay at zero and the roads lie `DROP` below them (`outside/road-height.ts`). Whatever stands on the road
   must be placed at `-DROP`; feet, wheels and cameras ask `groundHeight` in `shared/ground.ts`.
 - `outside/greenery/` has the trees, the plants (`Bed` joins a whole bed in one piece) and the planting of the median.
 - `shared/sway.ts` (wind) and `shared/cut-out.ts` (leaf pictures) serve the city and the forest alike.
+- `shared/sway.ts` has one wind for the whole world, with gusts that travel; each material says how it gives with `kind`.
+- `shared/passage.ts` holds Carol's body and the way she came, for the graphics card: boughs turn aside round the trunk and
+  swing back behind her, grass is trodden down. `sway` applies it by `kind`; nothing is kept per plant.
+  `audio/foliage-sounds.ts` works out the same touch on the processor, for the rustle: change the measures in both.
+- `forest/forest-floor.ts` is the only ground of the woods, laid by place in the world, with what lies on it; put things on
+  the drawn ground with `heightOn`. `forest/grass.ts` and `forest/stones.ts` are the only grass and stones there.
+- `forest/pines.ts` is the only bark, needles and crown of the woods, near and far; `forest/tall-pines.ts` stands the tall
+  ones round the cabin, clear of its roof.
 
 ## The film's lens (added 2026-12-26)
 `film/lens.ts` draws to a target marked `isXRRenderTarget`, so three.js uses the same shaders as for the screen and nothing

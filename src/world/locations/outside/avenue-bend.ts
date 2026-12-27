@@ -31,7 +31,7 @@ type Trees = (trees: [number, number][]) => void;
 export function buildBend(builder: Builder, z: number, facades: Facades, plantTrees: Trees) {
   const { road, half, median } = AVENUE;
   const { random, scene } = builder;
-  const asphalt = createAsphalt({ lanes: { first: AVENUE_LANES[0], apart: HALF_LANE * 2, last: AVENUE_LANES[AVENUE_LANES.length - 1] } });
+  const asphalt = createAsphalt();
   const paving = createPhotoMaterial('sidewalk', 0.55, 0.55, 0xc4c2bc);
   const yellow = createRoadPaint(0xc69a1c);
   const white = createRoadPaint(0xbfc0ba);

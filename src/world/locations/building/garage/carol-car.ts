@@ -72,8 +72,6 @@ export class CarolCar {
   private standing = 0;
   private isLeaving = false;
   private isRunning = false;
-  /** Asks the street whether there is water under a spot; set once the street is built. */
-  isWet: (at: THREE.Vector3) => boolean = () => false;
   private cabinLight;
   private tank = new Tank();
   readonly trunk: Trunk;
@@ -256,7 +254,7 @@ export class CarolCar {
     this.guide(dt, isRunning);
     // nobody pumps with the engine going
     if (isRunning) this.tank.isFilling = false;
-    hearOwnCar(isRunning, this.speed, this.isWet(this.place));
+    hearOwnCar(isRunning, this.speed);
   }
 
   /** The lamp is the car's while she is in it, and the flashlight's when she has it in hand. */

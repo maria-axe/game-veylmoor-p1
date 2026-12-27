@@ -3,49 +3,6 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createMaterial } from '../../shared/materials';
 import type { Builder } from '../../shared/builder';
 import { outward, type Line } from './outline';
-import { paint } from './paint';
-
-let water: Uint8ClampedArray | undefined;
-let picture: THREE.Texture | undefined;
-
-/** Metres to one copy of the picture of puddles. */
-export const PUDDLE_SPAN = 26;
-
-/** True where the road at a spot of the world lies under water. */
-export function isPuddle(worldX: number, z: number) {
-  if (!water) return false;
-  const [u, v] = [worldX / PUDDLE_SPAN, -z / PUDDLE_SPAN];
-  const [x, y] = [Math.floor((((u % 1) + 1) % 1) * 512), Math.floor((1 - (((v % 1) + 1) % 1)) * 511)];
-  return water[(y * 512 + x) * 4] < 112;
-}
-
-/** Where water lies on the roads: the dark patches. One picture for all of them. */
-export function puddlePicture() {
-  if (picture) return picture;
-  const texture = paint(512, 512, (draw) => {
-    draw.fillStyle = '#b4b4b4';
-    draw.fillRect(0, 0, 512, 512);
-    let seed = 77;
-    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    // each a cluster of soft blots, so that no puddle comes out round
-    for (let i = 0; i < 26; i++) {
-      const [cx, cy, size] = [random() * 512, random() * 512, 12 + random() * 30];
-      for (let k = 0; k < 22; k++) {
-        const [x, y] = [cx + (random() - 0.5) * size * 3.4, cy + (random() - 0.5) * size * 1.6];
-        const r = size * (0.2 + random() * 0.5);
-        const water = draw.createRadialGradient(x, y, 0, x, y, r);
-        water.addColorStop(0, 'rgba(62,62,62,0.55)');
-        water.addColorStop(1, 'rgba(80,80,80,0)');
-        draw.fillStyle = water;
-        draw.fillRect(x - r, y - r, r * 2, r * 2);
-      }
-    }
-  });
-  water = (texture.image as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, 512, 512).data;
-  texture.colorSpace = THREE.NoColorSpace;
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  return (picture = texture);
-}
 
 let stone: THREE.Material | undefined;
 

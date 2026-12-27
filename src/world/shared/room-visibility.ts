@@ -46,8 +46,15 @@ function cover(points: THREE.Vector3[], view: THREE.Matrix4, window: Window): Wi
   return part[0] < part[2] && part[1] < part[3] ? part : null;
 }
 
-function corners([x0, x1]: [number, number], [y0, y1]: [number, number], [z0, z1]: [number, number]) {
+export function corners([x0, x1]: [number, number], [y0, y1]: [number, number], [z0, z1]: [number, number]) {
   return [x0, x1].flatMap((x) => [y0, y1].flatMap((y) => [z0, z1].map((z) => new THREE.Vector3(x, y, z))));
+}
+
+/** Whether any of what the points span is on the screen. */
+export function isOnScreen(points: THREE.Vector3[], camera: THREE.PerspectiveCamera) {
+  camera.updateMatrixWorld();
+  const view = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  return cover(points, view, SCREEN) !== null;
 }
 
 /** Turns a view into what is seen of it in a mirror. */

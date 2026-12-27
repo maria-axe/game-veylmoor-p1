@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { settings } from '../core/settings';
+import { isSpeaking } from './voice';
 
 /** Where she is, for whether the street is heard. */
 export type Area = 'street' | 'garage' | 'indoors';
@@ -7,8 +8,6 @@ export type Area = 'street' | 'garage' | 'indoors';
 export interface PassingCar {
   position: THREE.Vector3;
   speed: number;
-  /** Its tyres are in water. */
-  isWet: boolean;
 }
 
 /** How many of the passing cars are heard at once: the closest ones. */
@@ -29,6 +28,12 @@ let outdoors: GainNode;
 let city: GainNode;
 let passing: Voice[] = [];
 let own: Voice;
+/** All of her own car, turned down while somebody speaks. */
+let car: GainNode;
+/** The rush of her tyres on the asphalt: the low drum of the rubber, and the air about them. */
+let tyres: { rubber: Rush; air: Rush };
+/** The last thing before the speakers: nothing comes out louder than it. */
+let ceiling: AudioNode;
 let ear: THREE.Camera | null = null;
 /** When the engine of her car catches, on the clock of the sound. */
 let caught = 0;
@@ -40,9 +45,68 @@ interface Voice {
   engine: AudioBufferSourceNode;
   hum: GainNode;
   road: GainNode;
-  water: GainNode;
   pan: StereoPannerNode;
   tone: BiquadFilterNode;
+}
+
+interface Rush {
+  gain: GainNode;
+  tone: BiquadFilterNode;
+}
+
+/** Bends whatever goes past knee so that it never passes top. */
+function soften(knee: number, top: number) {
+  const shaper = context!.createWaveShaper();
+  const room = top - knee;
+  shaper.curve = Float32Array.from({ length: 2049 }, (_, i) => {
+    const x = i / 1024 - 1;
+    return Math.abs(x) < knee ? x : Math.sign(x) * (knee + room * Math.tanh((Math.abs(x) - knee) / room));
+  });
+  return shaper;
+}
+
+/** Noise with more weight the lower it goes, long enough that its turning over is never noticed. */
+function roar(seconds: number) {
+  const length = Math.floor(context!.sampleRate * seconds);
+  const seam = context!.sampleRate;
+  const raw = new Float32Array(length + seam);
+  let [a, b, c] = [0, 0, 0];
+  for (let i = 0; i < raw.length; i++) {
+    const white = Math.random() * 2 - 1;
+    a = 0.99765 * a + white * 0.099046;
+    b = 0.963 * b + white * 0.2965164;
+    c = 0.57 * c + white * 1.0526913;
+    raw[i] = (a + b + c + white * 0.1848) * 0.12;
+  }
+  const buffer = context!.createBuffer(1, length, context!.sampleRate);
+  const data = buffer.getChannelData(0);
+  data.set(raw.subarray(0, length));
+  // the end fades into the start, so that the loop has no seam
+  for (let i = 0; i < seam; i++) {
+    const share = i / seam;
+    data[i] = raw[i] * Math.sqrt(share) + raw[length + i] * Math.sqrt(1 - share);
+  }
+  return buffer;
+}
+
+/** One band of the rush, silent until the car rolls. */
+function rush(buffer: AudioBuffer, pace: number, low: number, high: number): Rush {
+  const source = context!.createBufferSource();
+  source.buffer = buffer;
+  source.loop = true;
+  source.playbackRate.value = pace;
+  const floor = context!.createBiquadFilter();
+  floor.type = 'highpass';
+  floor.frequency.value = low;
+  const tone = context!.createBiquadFilter();
+  tone.type = 'lowpass';
+  tone.frequency.value = high;
+  tone.Q.value = -3;
+  const gain = context!.createGain();
+  gain.gain.value = 0;
+  source.connect(floor).connect(tone).connect(gain).connect(car);
+  source.start(0, Math.random() * buffer.duration);
+  return { gain, tone };
 }
 
 /** Looping noise through a filter, silent until something raises it. */
@@ -74,7 +138,7 @@ function voice(into: AudioNode): Voice {
   const engine = context!.createBufferSource();
   engine.loop = true;
   engine.connect(tone);
-  return { engine, tone, hum, road: hiss('lowpass', 240, 0.5, pan), water: hiss('bandpass', 650, 0.9, pan), pan };
+  return { engine, tone, hum, road: hiss('lowpass', 450, 0.5, pan), pan };
 }
 
 /** The same way out, for the other places that are heard: null before the first touch. */
@@ -91,7 +155,10 @@ export function unlockStreetSounds() {
   // evens out the peaks when several things are loud at once
   const limit = context.createDynamicsCompressor();
   limit.threshold.value = -10;
-  master.connect(limit).connect(context.destination);
+  // and what the compressor lets through is rounded off short of full scale
+  ceiling = soften(0.7, 0.89);
+  ceiling.connect(context.destination);
+  master.connect(limit).connect(ceiling);
   outdoors = context.createGain();
   outdoors.gain.value = 0;
   outdoors.connect(master);
@@ -100,18 +167,29 @@ export function unlockStreetSounds() {
   city.connect(outdoors);
   hiss('lowpass', 220, 0.5, city).gain.value = 0.22;
   passing = Array.from({ length: VOICES }, () => voice(outdoors));
+  car = context.createGain();
+  car.connect(master);
   // her engine alone has its low notes brought forward
   const body = context.createBiquadFilter();
   body.type = 'lowshelf';
   body.frequency.value = 220;
-  body.gain.value = 12;
-  // nothing sharp out of her car: that is where noise turns into a hiss
+  body.gain.value = 8;
+  const chest = context.createBiquadFilter();
+  chest.type = 'peaking';
+  chest.frequency.value = 180;
+  chest.gain.value = 5;
+  // driven into a soft ceiling: the overtones it grows are heard where deep notes are not
+  const growl = soften(0.3, 0.7);
+  // nothing sharp out of her engine: that is where noise turns into a hiss
   const soft = context.createBiquadFilter();
   soft.type = 'lowpass';
   soft.frequency.value = 1100;
-  body.connect(soft).connect(master);
+  body.connect(chest).connect(growl).connect(soft).connect(car);
   own = voice(body);
   own.tone.frequency.value = 650;
+  const noisy = roar(11);
+  // two paces, so that the two never come round together
+  tyres = { rubber: rush(noisy, 0.89, 70, 300), air: rush(noisy, 1, 350, 900) };
   for (const name of FILES) {
     fetch(`audio/${name}.wav`)
       .then((response) => response.arrayBuffer())
@@ -134,11 +212,10 @@ export function unlockStreetSounds() {
 const ease = (param: AudioParam, value: number, seconds = 0.08) => param.setTargetAtTime(value, context!.currentTime, seconds);
 
 /** pace: how fast the recording turns over, 1 as it was made. */
-function run(of: Voice, pace: number, engine: number, road: number, water: number) {
+function run(of: Voice, pace: number, engine: number, road: number) {
   ease(of.engine.playbackRate, pace);
   ease(of.hum.gain, engine);
   ease(of.road.gain, road);
-  ease(of.water.gain, water);
 }
 
 /** What the camera hears from: call once it is in place. */
@@ -167,18 +244,18 @@ export function hearStreet(area: Area, cars: readonly PassingCar[]) {
     .sort((a, b) => a.far - b.far);
   passing.forEach((of, i) => {
     const near = heard[i];
-    if (!near || near.far > 60) return run(of, 0.6, 0, 0, 0);
+    if (!near || near.far > 60) return run(of, 0.6, 0, 0);
     const { car, far } = near;
     const loud = (1 - far / 60) ** 1.4;
     const pace = car.speed / 7;
     // to the right or the left of where the camera looks
     ease(of.pan.pan, sideOf(car.position));
-    run(of, 0.6 + pace * 0.4, loud * (0.14 + pace * 0.12), loud * pace * 0.1, car.isWet ? loud * pace * 0.03 : 0);
+    run(of, 0.6 + pace * 0.4, loud * (0.14 + pace * 0.2), loud * pace * 0.17);
   });
 }
 
 /** Her own car: speed in metres a second. */
-export function hearOwnCar(isRunning: boolean, speed: number, isWet: boolean) {
+export function hearOwnCar(isRunning: boolean, speed: number) {
   if (!context || context.currentTime - carSet < 0.05) return;
   carSet = context.currentTime;
   const pace = Math.abs(speed);
@@ -191,7 +268,16 @@ export function hearOwnCar(isRunning: boolean, speed: number, isWet: boolean) {
   // as it catches, the engine rises once and settles
   const since = context.currentTime - caught;
   const flare = since > 0 ? Math.min(1, since / 0.22) * Math.exp(-Math.max(0, since - 0.22) / 0.8) : 0;
-  run(own, revs + flare * 0.3, isRunning && since > 0 ? 0.3 + moving * 0.12 + road * 0.12 + flare * 0.3 : 0, moving * 0.04 + road * 0.07, isWet ? road * 0.03 : 0);
+  run(own, revs + flare * 0.3, isRunning && since > 0 ? 0.3 + moving * 0.2 + road * 0.2 + flare * 0.3 : 0, moving * 0.04 + road * 0.1);
+  // the tyres: louder and brighter the faster she goes, and nothing at all standing still
+  const rolling = moving * (0.4 + 0.6 * road);
+  ease(tyres.rubber.gain.gain, rolling * 0.5, 0.15);
+  ease(tyres.rubber.tone.frequency, 220 + road * 280, 0.15);
+  ease(tyres.air.gain.gain, rolling * road ** 0.5 * 0.3, 0.15);
+  ease(tyres.air.tone.frequency, 700 + road * 1300, 0.15);
+  // out of the way of whoever is speaking, and slowly back
+  const isTalk = isSpeaking();
+  ease(car.gain, isTalk ? 0.5 : 1, isTalk ? 0.15 : 0.5);
 }
 
 /** Plays one of the recordings once. */
@@ -245,7 +331,7 @@ export function playIgnition() {
   drive.oversample = '2x';
   const level = context.createGain();
   level.gain.value = settings.volume;
-  drive.connect(level).connect(context.destination);
+  drive.connect(level).connect(ceiling);
   // the top taken off and the bottom raised
   const deep = context.createBiquadFilter();
   deep.type = 'lowshelf';

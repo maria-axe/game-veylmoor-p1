@@ -30,6 +30,8 @@ reference.
   https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav
 - `owl.wav`: "Tawny owl calling at night in Tuntorp, Brastad, Sweden", CC BY 4.0
   https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg
+- `leaves-0.mp3` to `leaves-7.mp3`: eight short takes, the brush of foliage against Carol. "20 rustles (dry leaves)" by qubodup, CC0,
+  https://opengameart.org/content/20-rustles-dry-leaves ; cut, filtered and levelled with ffmpeg to mono 32 kHz
 
 `cabin/`, the records on the gramophone, all marked public domain at the source. Cut and levelled with ffmpeg, mono 32 kHz; slowed down in the game:
 

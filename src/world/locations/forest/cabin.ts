@@ -6,16 +6,21 @@ import { saveCheckpoint } from '../../../core/save';
 import type { Builder, Vec3 } from '../../shared/builder';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import { mergeStatic } from '../../shared/merge-static';
+import { keepOutOfMirrors } from '../../shared/layers';
+import { corners, isOnScreen } from '../../shared/room-visibility';
 import { addFloor, HILL } from '../../shared/ground';
 import { paint } from '../outside/paint';
 import { buildOmens } from './omens';
 import { furnish } from './cabin-furniture';
 import { growWoods } from './cabin-woods';
 import { createLogLook, Woodpile } from './firewood';
+import { createWeeds } from './grass';
 import { Hearth } from './hearth';
 import type { Luggage } from '../../props/luggage';
 import { dusty } from './dust';
-import { createBark, createBushes, createSand, createWeeds } from './track';
+import { barked, createBark } from './pines';
+import { plantTallPines, type TallPine } from './tall-pines';
+import { createBushes, createSand } from './track';
 
 /** Where the road ends in a crossroads, along x. */
 export const ROAD_END = -1180;
@@ -287,9 +292,10 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   // the lamp by the door
   box([0.14, 0.22, 0.14], lampGlass, FRONT + 0.22, 2.1, -1.3);
 
-  // tall bare trunks round about, as on the cover
-  const bark = createBark(random);
+  // tall pines round about, as on the cover
+  const bark = createBark();
   const trunks: [number, number][] = [];
+  const tall: TallPine[] = [];
   for (let tries = 0; tries < 200 && trunks.length < 26; tries++) {
     const [x, at] = [BACK - 9 + random() * 24, (random() < 0.5 ? -1 : 1) * (6.8 + random() * 10)];
     if (x > BACK - 3 && x < FRONT + 3 && Math.abs(at) < HALF + 3) continue;
@@ -299,18 +305,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     trunks.push([x, at]);
     const height = 9 + random() * 5;
     const width = 0.14 + random() * 0.14;
-    const trunk = builder.mesh(new THREE.CylinderGeometry(width * 0.45, width, height, 7), bark, [x, height / 2, z + at], group);
-    trunk.rotation.z = (random() - 0.5) * 0.09;
-    trunk.castShadow = false;
-    solid([width * 2, 2, width * 2], [x, 1, z + at]);
-    for (let i = 0; i < 6; i++) {
-      const length = 0.7 + random() * 1.6;
-      const [turn, tilt, y] = [random() * Math.PI * 2, 0.8 + random() * 0.6, height * (0.35 + random() * 0.55)];
-      const reach = (Math.sin(tilt) * length) / 2;
-      const branch = builder.mesh(new THREE.CylinderGeometry(0.008, 0.04, length, 5), bark, [x + Math.cos(turn) * reach, y + (Math.cos(tilt) * length) / 2, z + at - Math.sin(turn) * reach], group);
-      branch.rotation.set(0, turn, -tilt, 'YZX');
-      branch.castShadow = false;
-    }
+    const lean = (random() - 0.5) * 0.09;
+    tall.push({ x, at, height, width, lean });
   }
 
   // outside: a footing of brick, split firewood stacked by the wall, a stump and its axe
@@ -319,7 +315,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   const look = createLogLook(random);
   const pile = new Woodpile(random, group, look, FRONT - 1.2, z + HALF + 1.25, lift);
   solid([0.8, 0.9, 1.8], [FRONT - 1.2, 0.45, z + HALF + 1.25]);
-  builder.mesh(new THREE.CylinderGeometry(0.3, 0.38, 0.55, 12), bark, [FRONT + 4.2, 0.27, z + 10], group);
+  builder.mesh(barked(new THREE.CylinderGeometry(0.3, 0.38, 0.55, 12), 0.34, 0.55), bark, [FRONT + 4.2, 0.27, z + 10], group);
   builder.mesh(new THREE.CylinderGeometry(0.29, 0.29, 0.03, 12), cut, [FRONT + 4.2, 0.56, z + 10], group);
   box([0.05, 0.7, 0.06], wood, FRONT + 4.2, 0.86, 10.15).rotation.x = 0.5;
   box([0.05, 0.14, 0.3], builder.steel, FRONT + 4.2, 0.62, 9.96).rotation.x = 0.5;
@@ -465,12 +461,14 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   cobweb(BACK + 0.2, TALL - 0.1, HALF - 0.65, 0.95, Math.PI / 2, false);
 
   mergeStatic(group);
-  // bushes half dead at both ends of the porch, a bough over the roof, and grass gone wild
+  // all the roof covers, the chimney and both verandas with it
+  const roofed = new THREE.Box2(new THREE.Vector2(BACK - 0.9, -HALF - 1.5), new THREE.Vector2(FRONT + 2.4, HALF + 1.5));
+  for (const { x, at, width } of plantTallPines(parent, tall, z, lift, roofed)) solid([width * 2, 2, width * 2], [x, 1, z + at]);
+  // bushes half dead at both ends of the porch, and grass gone wild
   group.add(createBushes(random, [
     [FRONT + 1.4, 0.7, z - 5.9, 1.3],
     [FRONT + 1.4, 0.8, z + 6, 1.4],
     [FRONT - 2, 0.6, z - 6.4, 1.2], [FRONT - 3, 0.6, z + 6.6, 1.2],
-    [FRONT + 3, 9.6, z + 3.2, 0.8], [FRONT + 3.1, 8.7, z + 2.1, 0.6], [FRONT + 2.8, 10.4, z + 4.4, 1],
   ], 0.7));
   // ivy climbing the corners and the chimney
   const ivy: [number, number, number, number][] = [];
@@ -493,6 +491,9 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   group.position.y = lift;
   const { indoors, gramophone } = furnish(builder, group, { front: FRONT, back: BACK, half: HALF, z, lift, solid });
   growWoods(parent, FRONT, z, random, (x, at) => isTaken(x, at + CABIN_AT));
+
+  // the only way to see in or out: every window is black
+  const doorway = corners([FRONT - 0.2, FRONT + 0.2], [lift, lift + DOORWAY], [z - DOOR, z + DOOR]);
 
   let open = false;
   let swing = 0;
@@ -520,6 +521,18 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   luggage.isHome = isIndoors;
 
   return {
+    group,
+    /** Which side of its walls shows from where the camera is. Call before drawing. */
+    look(camera: THREE.PerspectiveCamera) {
+      if (dream !== null) return { isInsideSeen: (indoors.visible = hearth.isVisible = false), isOutsideSeen: true };
+      const isThrough = swing > 0.02 && isOnScreen(doorway, camera);
+      const isCameraIn = isIndoors(camera.position);
+      const isInsideSeen = isInside || isCameraIn || isThrough;
+      indoors.visible = hearth.isVisible = isInsideSeen;
+      return { isInsideSeen, isOutsideSeen: !isInside || !isCameraIn || isThrough };
+    },
+    /** Once all of it has arrived. */
+    settle: () => keepOutOfMirrors(indoors),
     interactables: [door, luggage, ...luggage.cases, pile, hearth, gramophone, gramophone.others] as Interactable[],
     /** How far she is with the fire. */
     get firewood() {
@@ -569,8 +582,6 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       if (!open) isLeafSolid = false;
       else if (swing > 0.9 && isClear) isLeafSolid = true;
       leaf.setEnabled(isLeafSolid);
-      // nothing indoors can be seen with the door shut
-      indoors.visible = hearth.isVisible = dream === null && (isInside || swing > 0.02);
       // loudest by the hearth, muffled upstairs, and only a little of it out of an open door
       const near = THREE.MathUtils.clamp(1.15 - Math.hypot(viewer.x - BACK, viewer.z - z) / 9, 0.25, 1);
       hearth.isInReach = gramophone.isInReach = isInside && !isUp;

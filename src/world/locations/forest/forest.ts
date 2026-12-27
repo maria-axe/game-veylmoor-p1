@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { hearFoliage, indexFoliage } from '../../../audio/foliage-sounds';
 import { hearForest } from '../../../audio/forest-sounds';
 import { say } from '../../../audio/voice';
 import { talkAtStation } from '../../../story/conversation';
@@ -7,6 +7,7 @@ import { saveCheckpoint } from '../../../core/save';
 import { fade } from '../../../ui/hud';
 import type { Builder } from '../../shared/builder';
 import { Location } from '../../shared/location';
+import { Undergrowth } from '../../shared/undergrowth';
 import { floorHeight, groundHeight, HILL, setForest } from '../../shared/ground';
 import { Surfaces } from '../../shared/surfaces';
 import { createMaterial } from '../../shared/materials';
@@ -16,12 +17,14 @@ import { buildCabin, CABIN_AT, FRONT, inClearing, ROAD_END } from './cabin';
 import { ashore, buildLake, isLake, shore } from './lake';
 import { buildOldStation, type OldStation } from './old-station';
 import { createForestSky } from './forest-sky';
-import { sway, windTime } from '../../shared/sway';
+import { windTime } from '../../shared/sway';
+import { passage } from '../../shared/passage';
 import { buildTrack } from './track';
-import { createLitter } from './cabin-woods';
+import { createForestFloor, heightOn, mark, withSpill } from './forest-floor';
+import { createFarPine } from './pines';
 import { dressTrail } from './trail';
 import { createAsphalt, createRoadPaint } from '../outside/asphalt';
-import { board, paint } from '../outside/paint';
+import { board } from '../outside/paint';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 
 /** How far north of the city the forest is laid out, well out of its sight. */
@@ -50,6 +53,9 @@ const inLot = (x: number, at: number) => x > LOT.from && x < LOT.to && at < -4 &
 /** The dark road to nowhere: fog, pines on both sides and a lone gas station at the end. */
 export class Forest extends Location {
   private group = new THREE.Group();
+  /** All of it but the cabin and what she leaves about: nothing of it shows from behind a shut door. */
+  private outdoors = new THREE.Group();
+  private undergrowth?: Undergrowth;
   private z: number;
   private stage: 'city' | 'leaving' | 'arriving' | 'road' = 'city';
   private timer = 0;
@@ -68,6 +74,8 @@ export class Forest extends Location {
   private pineShape!: THREE.BufferGeometry;
   private pineLook!: THREE.Material;
   private water!: THREE.Object3D;
+  /** How high the ground of the woods is drawn at a spot of the world. */
+  private surface!: (x: number, z: number) => number;
 
   constructor(builder: Builder, private streetZ: number, private car: CarolCar) {
     super(builder);
@@ -77,7 +85,7 @@ export class Forest extends Location {
     this.buildRoad();
     this.plantTrees();
     this.plantShores();
-    dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7));
+    dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7), this.surface);
     this.water = buildLake(builder, this.group, this.z, this.sky.haze, this.sky.starlight);
     this.station = this.buildStation();
     this.cabin = buildCabin(builder, this.group, this.z, car.trunk.luggage, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
@@ -99,6 +107,18 @@ export class Forest extends Location {
     const { luggage } = this.car.trunk;
     luggage.isInTheWay = (at) => this.cabin.isInTheWay(at) || this.car.isOver(at);
     luggage.settleIn(surfaces, this.group);
+    this.cabin.settle();
+    // while every tuft is still in one piece
+    indexFoliage(this.group);
+    this.undergrowth = new Undergrowth(this.group);
+    // added in one go, before the suitcases can be put down here
+    this.outdoors.add(...this.group.children.filter((child) => child !== this.cabin.group && !child.userData.isRoaming));
+    this.group.add(this.outdoors);
+  }
+
+  /** Leaves out what the walls of the cabin hide. Call once the camera is in place. */
+  cull(camera: THREE.PerspectiveCamera) {
+    if (this.group.visible) this.outdoors.visible = this.cabin.look(camera).isOutsideSeen;
   }
 
   /** True while the woods are only dreamt of: nothing of the story happens in them. */
@@ -199,6 +219,10 @@ export class Forest extends Location {
     // from the asphalt it is lost behind the woods, and need not mirror them
     this.water.visible = viewer.x < HILL.foot || viewer.z > this.z + 30;
     windTime.value += dt;
+    const { isInCar } = this.car.state(viewer);
+    passage.update(dt, viewer, isInCar);
+    hearFoliage(dt, viewer, !isInCar && !isInside);
+    this.undergrowth?.update(viewer);
     this.sky.mesh.position.set(viewer.x, 0, viewer.z);
     this.station.update(dt, viewer);
     this.cabin.update(dt, viewer);
@@ -220,13 +244,12 @@ export class Forest extends Location {
 
   private buildRoad() {
     const { builder, group, z } = this;
-    const earth = createMaterial({ color: 0x14170f, roughness: 1 });
-    const dirt = createMaterial({ color: 0x2a241b, roughness: 1 });
-    const asphalt = createAsphalt({ lanes: { first: 3.1, apart: 6.2, last: 3.1 }, wet: 0.8, tint: 0xd2d4d8 });
+    const ground = createForestFloor();
+    const asphalt = createAsphalt();
     const yellow = createRoadPaint(0xa8861c);
     const white = createRoadPaint(0x9a9b96);
     const flat = 40 - HILL.foot;
-    builder.box([flat, 0.2, 260], earth, [40 - flat / 2, -0.14, z], group).castShadow = false;
+    builder.box([flat, 0.2, 260], ground, [40 - flat / 2, -0.14, z], group).castShadow = false;
     builder.solid([1660, 0.2, 690], [-790, -0.11, z + 215]);
     // the hill: her feet and the wheels follow groundHeight, so it needs no collider
     // far enough west and south to hold the lake and the woods round it
@@ -235,14 +258,24 @@ export class Forest extends Location {
     const points = hill.attributes.position;
     for (let i = 0; i < points.count; i++) {
       points.setY(i, points.getY(i) + groundHeight(points.getX(i), points.getZ(i)));
-      hill.attributes.uv.setXY(i, points.getX(i) * 0.28, -(points.getZ(i) - z) * 0.28);
     }
     hill.computeVertexNormals();
-    // deep in the woods the ground is fallen leaves, as round the cabin
-    builder.mesh(hill, new THREE.MeshStandardMaterial({ map: createLitter(builder.random), roughness: 1 }), [0, 0, 0], group).castShadow = false;
+    // what she sees underfoot: the hill, or round the cabin the finer floor laid over it
+    const onHill = heightOn(hill);
+    this.surface = (x, at) => (x < FRONT + 24 && Math.abs(at - z - CABIN_AT) < 29 ? Math.max(onHill(x, at), groundHeight(x, at) + 0.004) : onHill(x, at));
+    // litter spilt over both edges of the dirt road, as far as the clearing
+    const spill = [-1, 1].map((side) =>
+      TRACK.filter((sample) => sample.at >= 14 && !inClearing(sample.x, sample.at)).map((sample): [THREE.Vector2, THREE.Vector2] => [beside(sample, side * 3.5), beside(sample, side * 4.45)]),
+    );
+    builder.mesh(withSpill(hill, spill, z), ground, [0, 0, 0], group).castShadow = false;
     ribbon(PATH, -EDGE, EDGE, -0.01, z, asphalt, group);
-    ribbon(PATH, -EDGE - 2.5, -EDGE, -0.02, z, dirt, group);
-    ribbon(PATH, EDGE, EDGE + 2.5, -0.02, z, dirt, group);
+    // the verges: worn to earth by the asphalt, the litter creeping back over them
+    for (const [from, to, atRoad] of [[-EDGE - 2.5, -EDGE, 1], [EDGE, EDGE + 2.5, 0]] as const) {
+      const before = group.children.length;
+      ribbon(PATH, from, to, -0.02, z, ground, group);
+      // the points of a ribbon come in pairs: one at from, one at to
+      for (const piece of group.children.slice(before)) mark((piece as THREE.Mesh).geometry, 'bare', (i) => (i % 2 === atRoad ? 1 : 0));
+    }
     ribbon(PATH, -0.07, 0.07, -0.003, z, yellow, group, 0.25, true);
     for (const side of [-1, 1]) ribbon(PATH, side * (EDGE - 0.4) - 0.06, side * (EDGE - 0.4) + 0.06, -0.003, z, white, group);
     barrier(builder, PATH, -EDGE - 3, 1.4, z, (point) => inLot(point.x, point.y));
@@ -291,9 +324,8 @@ export class Forest extends Location {
   private plantTrees() {
     const { group, z } = this;
     const { random } = this.builder;
-    const material = (this.pineLook = sway(new THREE.MeshLambertMaterial({ map: this.pine(), alphaTest: 0.5, side: THREE.DoubleSide }), 0.13, 'position.y / 9.0'));
-    // three boards crossed, standing on the ground
-    const shape = (this.pineShape = mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(4.6, 9).translate(0, 4.5, 0).rotateY((i * Math.PI) / 3))));
+    const { shape, material } = createFarPine();
+    [this.pineShape, this.pineLook] = [shape, material];
     const item = new THREE.Object3D();
     const tint = new THREE.Color();
     for (let start = 0; start < PATH.length - 1; start += 15) {
@@ -381,26 +413,6 @@ export class Forest extends Location {
         ),
       );
     }
-  }
-
-  private pine() {
-    const { random } = this.builder;
-    return paint(256, 512, (draw) => {
-      draw.fillStyle = '#2a1e14';
-      draw.fillRect(121, 60, 14, 452);
-      for (let i = 0; i < 900; i++) {
-        // boughs droop from the trunk, wider the lower they are
-        const y = 14 + (random() ** 0.8) * 450;
-        const reach = 8 + (y / 470) * 112 * (0.55 + random() * 0.45);
-        const side = random() < 0.5 ? -1 : 1;
-        draw.strokeStyle = `hsl(${105 + random() * 45}, ${22 + random() * 20}%, ${11 + random() * 17}%)`;
-        draw.lineWidth = 3 + random() * 6;
-        draw.beginPath();
-        draw.moveTo(128, y - 12);
-        draw.quadraticCurveTo(128 + side * reach * 0.5, y - 8, 128 + side * reach * random(), y + 8 + random() * 14);
-        draw.stroke();
-      }
-    });
   }
 
   /** A shack of a station, alone among the pines, with the man who knows her name. */

@@ -3,8 +3,15 @@ import type { Builder } from '../../shared/builder';
 import { groundHeight } from '../../shared/ground';
 import { createPhotoMaterial } from '../../shared/materials';
 import { board } from '../outside/paint';
+import { keepOutOfMirrors } from '../../shared/layers';
+import { createRandom } from '../../shared/random';
+import { thins } from '../../shared/undergrowth';
 import { beside, ribbon, type Sample } from '../outside/road';
-import { createBark, createSand, createWeeds } from './track';
+import { createWeeds } from './grass';
+import { createDebris, type Fallen } from './forest-floor';
+import { barked, createBark } from './pines';
+import { createForestStones } from './stones';
+import { createSand } from './track';
 
 /** The signs on the way, each at a share of it: words, the board and the ink. */
 const SIGNS: [number, string, string, string][] = [
@@ -20,7 +27,7 @@ const SIGNS: [number, string, string, string][] = [
  * What makes the dirt road a trail through old woods: its signs, the ruts and the grass between
  * them, and stones, stumps and fallen trunks along its sides.
  */
-export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sample[], z: number, isOpen: (x: number, at: number) => boolean) {
+export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sample[], z: number, isOpen: (x: number, at: number) => boolean, surface: (x: number, z: number) => number) {
   const { random } = builder;
   const up = (x: number, at: number) => groundHeight(x, z + at);
   // the trail proper, past its mouth at the road
@@ -89,7 +96,21 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
       }
     }
   });
-  group.add(createWeeds(random, tufts));
+  // twigs, cones and leaves along both sides, off the sand, by numbers of their own
+  const chance = createRandom(149);
+  const bits: Fallen[] = [];
+  for (const sample of trail) {
+    for (const side of [-1, 1]) {
+      const spot = beside(sample, side * (4.75 + chance() ** 1.5 * 2.5));
+      const [x, at] = [spot.x + (chance() - 0.5) * 0.8, spot.y + (chance() - 0.5) * 0.8];
+      // where the way bends, a spot beside one stretch may lie on another
+      if (isOpen(x, at) && trail.every((other) => Math.hypot(other.x - x, other.at - at) > 4.7)) bits.push([x, surface(x, z + at) + 0.006, z + at]);
+    }
+  }
+  group.add(createDebris(bits, 151, true));
+  const grass = createWeeds(random, tufts);
+  keepOutOfMirrors(grass);
+  group.add(grass);
   // and thick grass over the bank between the fence and the water
   const bank: [number, number, number, number][] = [];
   for (const sample of trail) {
@@ -102,17 +123,15 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
   group.add(createWeeds(random, bank));
 
   const item = new THREE.Object3D();
-  const rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ color: 0x55574e, roughness: 1, flatShading: true }), stones.length);
-  stones.forEach(([x, at, size], i) => {
-    item.position.set(x, up(x, at) + size * 0.2, z + at);
-    item.rotation.set(random(), random() * 6, random());
-    item.scale.set(size * (1 + random() * 0.6), size * 0.6, size);
-    item.updateMatrix();
-    rocks.setMatrixAt(i, item.matrix);
+  const { mesh: rocks, coarse } = createForestStones(163, stones.length, (item, i) => {
+    const [x, at, size] = stones[i];
+    item.position.set(x, surface(x, z + at) + size * 0.1, z + at);
+    item.rotation.set((random() - 0.5) * 0.6, random() * 6, (random() - 0.5) * 0.6);
+    item.scale.set(size * (1 + random() * 0.6), size * 0.65, size);
   });
-  const bark = createBark(random);
+  const bark = createBark();
   const cut = new THREE.MeshStandardMaterial({ color: 0x8a6a45, roughness: 1 });
-  const stubs = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.22, 0.32, 0.55, 9), [bark, cut, bark], stumps.length);
+  const stubs = new THREE.InstancedMesh(barked(new THREE.CylinderGeometry(0.22, 0.32, 0.55, 9), 0.27, 0.55), [bark, cut, bark], stumps.length);
   stumps.forEach(([x, at, size], i) => {
     item.position.set(x, up(x, at) + 0.22 * size, z + at);
     item.rotation.set((random() - 0.5) * 0.1, random() * 6, (random() - 0.5) * 0.1);
@@ -120,7 +139,7 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
     item.updateMatrix();
     stubs.setMatrixAt(i, item.matrix);
   });
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.19, 0.26, 3.2, 9).rotateZ(Math.PI / 2), [bark, cut, cut], logs.length);
+  const trunks = new THREE.InstancedMesh(barked(new THREE.CylinderGeometry(0.19, 0.26, 3.2, 9), 0.22, 3.2).rotateZ(Math.PI / 2), [bark, cut, cut], logs.length);
   logs.forEach(([x, at, turn], i) => {
     item.position.set(x, up(x, at) + 0.2, z + at);
     item.rotation.set(0, turn, (random() - 0.5) * 0.14);
@@ -128,5 +147,6 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
     item.updateMatrix();
     trunks.setMatrixAt(i, item.matrix);
   });
+  keepOutOfMirrors(thins(rocks, { least: 0.3, gone: 120, coarse }));
   group.add(rocks, stubs, trunks);
 }

@@ -15,9 +15,6 @@ import { sow } from './greenery/median';
 import { DROP, SLOPE } from './road-height';
 import { createTrees } from './greenery/trees';
 
-/** The lanes of either way, for the asphalt to be worn along them. */
-const LANES = { first: AVENUE_LANES[0], apart: HALF_LANE * 2, last: AVENUE_LANES[AVENUE_LANES.length - 1] };
-
 const point = (x: number, at: number) => new THREE.Vector2(x, at);
 
 /** Long stretches are drawn in pieces of this length, so that the far ones can be left out. */
@@ -46,7 +43,7 @@ function buildGround(builder: Builder, z: number) {
   // abuts the ground of the streets, never lying over it
   const [from, to] = [end - DEPTH, OUTER.west - DEPTH];
   const [width, length] = [to - from, (half + DEPTH) * 2];
-  const asphalt = createAsphalt({ lanes: { ...LANES, middle: z } });
+  const asphalt = createAsphalt();
   builder.box([width, 0.2, length], asphalt, [from + width / 2, -0.11 - DROP, z]).castShadow = false;
   builder.solid([width, 0.2, length], [from + width / 2, -0.15 - DROP, z]);
 

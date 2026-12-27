@@ -28,16 +28,19 @@ const SHOPS: [string, string, string, number][] = [
 
 const SHOP_SPACING = 2.6;
 
-/** The shapes of window a house may have: the pane, how far apart, and the bars across it. */
+/**
+ * The shapes of window a house may have: the opening and how far apart. Their sashes and glazing bars are
+ * drawn by the glass (see rooms.ts), which tells them apart by width.
+ */
 const STYLES = [
   // the old sash window
-  { width: 1.1, height: 1.56, spacing: 2.6, upright: 1, cross: [0] },
+  { width: 1.1, height: 1.56, spacing: 2.6, lintel: 0.2 },
   // narrow and tall, close together
-  { width: 0.72, height: 1.9, spacing: 1.8, upright: 0, cross: [0.45, -0.2] },
+  { width: 0.72, height: 1.9, spacing: 1.8, lintel: 0.2 },
   // broad, for flats
-  { width: 2.1, height: 1.35, spacing: 3.3, upright: 2, cross: [0.42] },
+  { width: 2.1, height: 1.35, spacing: 3.3, lintel: 0.2 },
   // small and square, far apart
-  { width: 0.95, height: 1.0, spacing: 2.9, upright: 1, cross: [0] },
+  { width: 0.95, height: 1.0, spacing: 2.9, lintel: 0.1 },
 ];
 export const STYLE_COUNT = STYLES.length;
 
@@ -67,6 +70,7 @@ export class Facades {
   private windows: Opening[][] = STYLES.map(() => []);
   private shops: Opening[] = [];
   private escapes: Opening[] = [];
+  private pipes: (Opening & { size: Vec3 })[] = [];
   private ledges: (Opening & { size: Vec3 })[] = [];
   private built = 0;
   private piers: (Opening & { size: Vec3 })[] = [];
@@ -163,6 +167,15 @@ export class Facades {
     }
   }
 
+  /** A rainwater pipe down one end of a front, from its head under the coping. */
+  private drainpipe(line: Line, top: number) {
+    const { point, out } = pointAlong(line, lengthOf(line) - 0.12);
+    const turn = Math.atan2(out.x, out.y);
+    const at = point.clone().addScaledVector(out, 0.17);
+    this.pipes.push({ position: [at.x, (top - 0.5) / 2, this.z + at.y], turn, size: [0.09, top - 0.5, 0.09] });
+    this.pipes.push({ position: [at.x, top - 0.45, this.z + at.y], turn, size: [0.22, 0.2, 0.18] });
+  }
+
   roof(line: Line, y: number, material: THREE.Material) {
     this.builder.mesh(flat(line), material, [0, y, this.z]).castShadow = false;
   }
@@ -222,6 +235,9 @@ export class Facades {
     // a plinth at the foot and a coping along the top
     this.ledge(front, 0.2, 0.4, 0.16);
     this.ledge(front, top, 0.14, 0.34);
+    // the cornice steps out in two courses, so that it throws a line of shade
+    this.ledge(front, height - 0.2, 0.18, 0.26);
+    this.drainpipe(front, top);
     // stone bands across the taller ones, and brackets under the cornice of every other
     for (let y = 8.85; y < height - 4; y += 8.7) this.ledge(front, y, 0.16, 0.14);
     if (this.built % 2) this.brackets(front, height - 0.24);
@@ -245,6 +261,7 @@ export class Facades {
 
   private materials() {
     return {
+      // air conditioners
       frame: createMaterial({ color: 0xa8a296, roughness: 0.7 }),
       dark: createRoomGlass(HOME, false),
       iron: createMaterial({ color: 0x1b1d20, roughness: 0.5, metalness: 0.7 }),
@@ -292,18 +309,17 @@ export class Facades {
     const pane = (width: number, height: number, ahead: number, up = 0): Part => ({ isFlat: true, size: [width, height, 1], at: [0, up, ahead], tiltX: 0, tiltZ: 0 });
     const bar = (w: number, h: number, d: number, x: number, y: number, z: number, tiltX = 0, tiltZ = 0): Part => ({ isFlat: false, size: [w, h, d], at: [x, y, z], tiltX, tiltZ });
 
-    STYLES.forEach(({ width, height, upright, cross }, style) => {
+    STYLES.forEach(({ width, height, lintel }, style) => {
       const spots = this.windows[style];
       const [asleep, awake]: Opening[][] = [[], []];
       for (const spot of spots) (random() < 0.8 ? asleep : awake).push(spot);
-      repeat(bar(width + 0.16, height + 0.16, 0.07, 0, 0, 0), style % 2 ? trim : frame, spots);
-      repeat(pane(width, height, 0.04), dark, asleep);
-      repeat(pane(width, height, 0.04), lit, awake);
-      for (let k = 1; k <= upright; k++) repeat(bar(0.05, height, 0.02, (k / (upright + 1) - 0.5) * width, 0, 0.05), frame, spots);
-      for (const y of cross) repeat(bar(width, 0.06, 0.02, 0, y * height * 0.5, 0.05), frame, spots);
-      // sill and lintel of stone
-      repeat(bar(width + 0.36, 0.11, 0.22, 0, -height / 2 - 0.13, 0.05), this.base, spots);
-      repeat(bar(width + 0.36, style === 3 ? 0.1 : 0.2, 0.12, 0, height / 2 + 0.18, 0.02), this.base, spots);
+      // the opening runs from the sill to the lintel
+      repeat(pane(width, height + 0.155, 0.04, 0.0025), dark, asleep);
+      repeat(pane(width, height + 0.155, 0.04, 0.0025), lit, awake);
+      // a surround of stone standing out from the wall, so that the glass lies deep in it
+      for (const side of [-1, 1]) repeat(bar(0.11, height + 0.16, 0.16, side * (width / 2 + 0.055), 0, 0.06), this.base, spots);
+      repeat(bar(width + 0.4, 0.11, 0.26, 0, -height / 2 - 0.13, 0.07), this.base, spots);
+      repeat(bar(width + 0.36, lintel, 0.24, 0, height / 2 + 0.08 + lintel / 2, 0.06), this.base, spots);
     });
     // balconies: a slab, its rail and the bars under it
     repeat(bar(2.6, 0.12, 0.75, 0, -0.85, 0.38), this.base, this.balconies);
@@ -317,8 +333,9 @@ export class Facades {
     // the box each rolls up into, and the bar along its foot
     repeat(bar(1.8, 0.2, 0.16, 0, 1.0, 0.07), iron, shut);
     repeat(bar(1.7, 0.06, 0.05, 0, -0.98, 0.05), iron, shut);
-    repeat(bar(0.06, 2.05, 0.03, 0.3, 0, 0.05), trim, open);
-    repeat(bar(1.7, 0.07, 0.03, 0, -0.45, 0.05), trim, open);
+    // between the fronts a pilaster of stone, and a step under each
+    repeat(bar(0.2, 2.96, 0.2, -SHOP_SPACING / 2 + 0.05, 0.13, 0.05), this.base, this.shops);
+    repeat(bar(1.96, 0.14, 0.24, 0, -1.28, 0.08), this.base, this.shops);
     // names over the open ones, and an awning over every other
     names.forEach((material, i) => {
       const these = open.filter((_, j) => j % SHOPS.length === i);
@@ -334,6 +351,13 @@ export class Facades {
       item.scale.set(...size);
       item.updateMatrix();
       add(boxes, this.base, item.matrix.clone());
+    }
+    for (const { position, turn, size } of this.pipes) {
+      item.position.set(...position);
+      item.rotation.set(0, turn, 0);
+      item.scale.set(...size);
+      item.updateMatrix();
+      add(boxes, iron, item.matrix.clone());
     }
     // air conditioners hanging under some of the windows
     const cooled = this.windows[0].filter(() => random() < 0.14);
@@ -352,6 +376,6 @@ export class Facades {
       }
     }
     this.windows = STYLES.map(() => []);
-    [this.shops, this.balconies, this.escapes, this.ledges, this.piers] = [[], [], [], [], []];
+    [this.shops, this.balconies, this.escapes, this.ledges, this.piers, this.pipes] = [[], [], [], [], [], []];
   }
 }

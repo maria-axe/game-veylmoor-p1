@@ -24,8 +24,8 @@ licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changed here: 
 chrome wheels, bumpers, steps, grille and mirrors, and the driver's door and the tailgate split from the body,
 and the covers of the back wheels taken out of the trunk.
 
-`public/textures/asphalt_*`, `brick_*`, `stone_*`, `darkbrick_*`, `palebrick_*`,
-`whitebrick_*` and `redbrick_*`: Poly Haven (asphalt_02, red_brick_03,
+`public/textures/brick_*`, `stone_*`, `darkbrick_*`, `palebrick_*`,
+`whitebrick_*` and `redbrick_*`: Poly Haven (red_brick_03,
 sandstone_blocks_08, brick_wall_10, brick_wall_09, brick_wall_02, red_bricks_04), CC0.
 
 `textures/denim_diff.jpg`, `textures/denim_nor.jpg`: "Denim Fabric" from Poly Haven

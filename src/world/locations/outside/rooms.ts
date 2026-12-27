@@ -41,6 +41,9 @@ const fragmentPars = /* glsl */ `
   uniform int kind;
   uniform float roomTime;
 
+  // where the eye's ray meets the glass, which lies back from the face of the opening
+  vec2 glass;
+
   float roomHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float within(vec2 p, vec2 middle, vec2 half_) {
     vec2 d = abs(p - middle) - half_;
@@ -71,7 +74,7 @@ const fragmentPars = /* glsl */ `
   vec3 room(out vec4 cloth) {
     vec3 ray = normalize(paneRay);
     ray.z = min(ray.z, -0.001);
-    vec3 from = vec3(pane, 0.0);
+    vec3 from = vec3(glass, 0.0);
     float sharp = 1.0 - smoothstep(18.0, 60.0, length(paneRay));
     bool isHome = kind == ${HOME};
     vec3 seed = paneSeed;
@@ -187,23 +190,55 @@ const fragmentPars = /* glsl */ `
 
     // cloth just behind the glass: drawn aside, half drawn or shut; shops leave a blind down
     vec3 dye = mix(mix(vec3(0.5, 0.42, 0.3), vec3(0.36, 0.13, 0.1), step(0.5, seed.x)), vec3(0.24, 0.29, 0.27), step(0.78, seed.x));
-    float folds = 0.68 + 0.32 * sin((pane.x + 0.012 * sin(pane.y * 5.0)) * 62.0 + seed.y * 20.0) * sharp;
+    float folds = 0.68 + 0.32 * sin((glass.x + 0.012 * sin(glass.y * 5.0)) * 62.0 + seed.y * 20.0) * sharp;
     if (isHome) {
       float gap = seed.z < 0.22 ? -0.1 : 0.25 + 0.6 * fract(seed.z * 5.0);
-      float drawn = smoothstep(0.0, 0.02, abs(pane.x + (seed.x - 0.5) * 0.15) / (paneSize.x * 0.5) - gap - 0.03 * sin(pane.y * 3.0));
+      float drawn = smoothstep(0.0, 0.02, abs(glass.x + (seed.x - 0.5) * 0.15) / (paneSize.x * 0.5) - gap - 0.03 * sin(glass.y * 3.0));
       cloth = vec4(dye * folds, drawn);
     } else {
       float hem = paneSize.y * (0.42 - 0.3 * seed.y * seed.y);
-      cloth = vec4(vec3(0.3, 0.27, 0.21) * (0.75 + 0.25 * step(0.25, fract(pane.y * 22.0)) * sharp), smoothstep(-0.006, 0.006, pane.y - hem));
+      cloth = vec4(vec3(0.3, 0.27, 0.21) * (0.75 + 0.25 * step(0.25, fract(glass.y * 22.0)) * sharp), smoothstep(-0.006, 0.006, glass.y - hem));
     }
     // it lets some of the light through, more of it near the lamp
-    float through = 0.34 / (1.0 + 0.7 * dot(pane - lamp.xy, pane - lamp.xy));
+    float through = 0.34 / (1.0 + 0.7 * dot(glass - lamp.xy, glass - lamp.xy));
     return mix(light, cloth.rgb * glow * power * through * 1.7, cloth.a);
+  }
+
+  /** Cover of a bar, d metres from its middle line, smooth however far off. */
+  float barAt(float d, float half_, float fine) {
+    return clamp((half_ - d) / fine + 0.5, 0.0, 1.0);
+  }
+
+  /** The sashes and glazing bars of a window by its width, or the glazed door and rail of a shop. */
+  float joinery(vec2 h, float fine) {
+    vec2 rim = h - abs(glass);
+    if (kind != ${HOME}) return max(barAt(min(rim.x, rim.y), 0.07, fine), max(barAt(abs(glass.x - 0.3), 0.03, fine), barAt(abs(glass.y + 0.45), 0.035, fine)));
+    bool isNarrow = paneSize.x < 0.8;
+    bool isBroad = paneSize.x > 1.5;
+    float cover = barAt(min(rim.x, rim.y), 0.06, fine);
+    // one upright down the middle, two in the broad ones, none in the narrow
+    if (isBroad) cover = max(cover, barAt(abs(abs(glass.x) - paneSize.x / 6.0), 0.025, fine));
+    else if (!isNarrow) cover = max(cover, barAt(abs(glass.x), 0.022, fine));
+    float across = isNarrow ? min(abs(glass.y - 0.45 * h.y), abs(glass.y + 0.2 * h.y)) : abs(glass.y - (isBroad ? 0.42 * h.y : 0.0));
+    return max(cover, barAt(across, 0.03, fine));
+  }
+
+  /** What the glass gives back: the glow of the city low down, the roofs opposite and the night sky. */
+  vec3 skyInGlass(vec3 ray) {
+    // no two panes are set quite true
+    float up = ray.y + (paneSeed.y - 0.5) * 0.12 + glass.y * 0.015;
+    float along = ray.x + (paneSeed.x - 0.5) * 0.1 + glass.x * 0.015;
+    float roof = 0.1 + 0.2 * roomHash(vec2(floor(along * 7.0), 3.0));
+    vec3 sky = mix(vec3(0.085, 0.052, 0.042), vec3(0.018, 0.028, 0.055), smoothstep(0.08, 0.55, up));
+    vec3 seen = mix(vec3(0.014, 0.012, 0.014), sky, smoothstep(-0.015, 0.015, up - roof));
+    float glance = 1.0 + ray.z;
+    return seen * (0.35 + 1.6 * glance * glance);
   }
 `;
 
 /**
- * Glass with a room behind it. isLit: whether somebody has the light on; in the dark only the
+ * Glass with a room behind it, set back in its opening: the sides of the reveal, the joinery and the shade
+ * under the lintel are all worked out, and shift as she walks by. isLit: whether somebody has the light on; in the dark only the
  * curtains show, by the light of the street.
  */
 export function createRoomGlass(kind: number, isLit: boolean) {
@@ -216,14 +251,45 @@ export function createRoomGlass(kind: number, isLit: boolean) {
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', fragmentPars).replace(
       '#include <emissivemap_fragment>',
       /* glsl */ `
-      vec4 cloth;
-      vec3 seen = room(cloth);
-      // years of dirt, thickest at the edges and the foot of the pane
-      vec2 rim = abs(pane) / (paneSize * 0.5);
-      float dirt = 0.12 + 0.3 * smoothstep(0.75, 1.0, max(rim.x, rim.y)) + 0.15 * smoothstep(0.2, -1.0, pane.y / (paneSize.y * 0.5));
-      ${isLit ? 'totalEmissiveRadiance += seen * (1.0 - dirt);' : ''}
-      diffuseColor.rgb = mix(diffuseColor.rgb, cloth.rgb * 0.35, cloth.a * ${isLit ? '0.4' : '0.8'});
-      diffuseColor.rgb += vec3(0.05, 0.048, 0.042) * dirt;`,
+      vec3 ray = normalize(paneRay);
+      ray.z = min(ray.z, -0.02);
+      vec2 h = paneSize * 0.5;
+      float fine = max(length(fwidth(pane)) * 0.7, 0.002);
+      float depth = kind == ${HOME} ? 0.17 : 0.22;
+      glass = pane + ray.xy * (depth / -ray.z);
+      vec2 past = abs(glass) - h;
+      if (max(past.x, past.y) > 0.0) {
+        // the eye meets the reveal before the glass: a side, the underside of the lintel or the sill
+        vec2 reach = (h - sign(ray.xy) * pane) / max(abs(ray.xy), vec2(0.0001));
+        float t = min(reach.x, reach.y);
+        float in_ = clamp(t * -ray.z / depth, 0.0, 1.0);
+        float face = reach.x < reach.y ? 0.6 : ray.y > 0.0 ? 0.25 : 1.15;
+        vec2 spot = pane + ray.xy * t;
+        float grain = 0.8 + 0.3 * roomHash(floor(vec2(spot.x + spot.y, in_ * depth) * 25.0) + paneSeed.xy) * (1.0 - smoothstep(0.01, 0.05, fine));
+        diffuseColor.rgb = vec3(0.19, 0.165, 0.14) * face * grain * (1.0 - 0.45 * in_);
+        roughnessFactor = 0.95;
+        metalnessFactor = 0.0;
+        // a lit room spills onto the stone nearest the glass
+        ${isLit ? 'totalEmissiveRadiance += vec3(0.05, 0.028, 0.012) * in_ * in_;' : ''}
+      } else {
+        // the shade of the lintel and of the sides falls on all that lies in the opening
+        float shade = mix(0.35, 1.0, smoothstep(0.0, 0.3, h.y - glass.y)) * mix(0.7, 1.0, smoothstep(0.0, 0.12, h.x - abs(glass.x)));
+        float wood = joinery(h, fine);
+        vec4 cloth;
+        vec3 seen = room(cloth);
+        // years of dirt, thickest at the edges and the foot of the pane
+        vec2 rim = abs(glass) / h;
+        float dirt = 0.12 + 0.3 * smoothstep(0.75, 1.0, max(rim.x, rim.y)) + 0.15 * smoothstep(0.2, -1.0, glass.y / h.y);
+        ${isLit ? 'totalEmissiveRadiance += seen * (1.0 - dirt) * 0.85 * (0.45 + 0.55 * shade) * (1.0 - wood);' : ''}
+        totalEmissiveRadiance += skyInGlass(ray) * shade * (1.0 - wood) * ${isLit ? '0.35' : '1.0'};
+        diffuseColor.rgb = mix(diffuseColor.rgb, cloth.rgb * 0.35, cloth.a * ${isLit ? '0.4' : '0.8'});
+        diffuseColor.rgb += vec3(0.05, 0.048, 0.042) * dirt;
+        // old pale paint, or dark varnished wood on the slighter windows and the shops
+        vec3 paintwork = kind == ${HOME} && paneSize.x > 1.05 ? vec3(0.23, 0.21, 0.18) : vec3(0.06, 0.038, 0.024);
+        diffuseColor.rgb = mix(diffuseColor.rgb, paintwork, wood) * (0.5 + 0.5 * shade);
+        roughnessFactor = mix(roughnessFactor, 0.75, wood);
+        metalnessFactor = mix(metalnessFactor, 0.0, wood);
+      }`,
     );
   };
   material.customProgramCacheKey = () => `room ${isLit}`;

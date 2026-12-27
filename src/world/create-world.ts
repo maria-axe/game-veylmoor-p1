@@ -21,6 +21,7 @@ import { Rooftop } from './locations/building/rooftop/rooftop';
 import { Forest } from './locations/forest/forest';
 import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
+import { bringBack, leaveOut, seeEverything } from './shared/layers';
 import type { Location } from './shared/location';
 import { prepareGraphics } from './shared/prepare-graphics';
 import { RoomVisibility } from './shared/room-visibility';
@@ -39,7 +40,7 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
     isOut = out;
     if (!out) {
       return void left.splice(0).forEach((object) => {
-        object.layers.set(0);
+        bringBack(object);
         object.matrixAutoUpdate = true;
       });
     }
@@ -51,7 +52,7 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
       // where she stands
       const still = (object as THREE.Mesh).isMesh && !(object as THREE.SkinnedMesh).isSkinnedMesh;
       if (still && isBehind(box.setFromObject(object))) {
-        object.layers.set(1);
+        leaveOut(object);
         // nothing moves there meanwhile: thousands of places need not be worked out every frame
         object.matrixAutoUpdate = false;
         left.push(object);
@@ -100,7 +101,6 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   // the garage door opens onto the street
   const garage = new Garage(builder, streetZ);
   const street = new Street(builder, streetZ);
-  garage.carolCar.isWet = (at) => street.isWet(at);
   const forest = new Forest(builder, streetZ, garage.carolCar);
   const far = [rooftop, garage, street, forest];
   const haze = new THREE.Color(0x141a20);
@@ -199,7 +199,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
 
     /** Draws everything and each mirror once, so nothing stutters the first time. */
     async warmUp(renderer: THREE.WebGLRenderer) {
-      const eye = new THREE.PerspectiveCamera(80, 1, 0.1, 200);
+      const eye = seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200));
       await prepare(renderer);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       // one frame without culling sends every texture and shape to the graphics card
@@ -219,8 +219,11 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       }
     },
 
-    /** Hides the rooms that do not show. Call once the camera is in place. */
-    cull: (camera: THREE.PerspectiveCamera) => rooms.update(camera),
+    /** Hides the rooms, and the woods or the inside of the cabin, that do not show. Call once the camera is in place. */
+    cull(camera: THREE.PerspectiveCamera) {
+      rooms.update(camera);
+      forest.cull(camera);
+    },
 
     /** Returns how far Carol must be moved along z when the elevator changes areas. */
     update(dt: number, viewer: THREE.Vector3) {

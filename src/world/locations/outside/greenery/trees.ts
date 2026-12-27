@@ -86,7 +86,7 @@ function grow(seed: number) {
 export function createTrees(builder: Builder, z: number) {
   const kinds = [31, 577, 9203].map(grow);
   const bark = createPhotoMaterial('bark', 1, 1, 0x8f8478);
-  const leaves = litAsOne(sway(new THREE.MeshLambertMaterial({ map: loadCutOut('leaves'), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), 0.07, 'smoothstep(2.5, 7.0, position.y)'));
+  const leaves = litAsOne(sway(new THREE.MeshLambertMaterial({ map: loadCutOut('leaves'), alphaTest: 0.42, side: THREE.DoubleSide, vertexColors: true }), 0.07, 'smoothstep(2.5, 7.0, position.y)', { kind: 'tree' }));
   const { random } = builder;
   const item = new THREE.Object3D();
   let next = 0;

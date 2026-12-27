@@ -1,10 +1,12 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { groundHeight } from '../../shared/ground';
 import { createMaterial } from '../../shared/materials';
 import { paint } from '../outside/paint';
 import { sway } from '../../shared/sway';
+import { thins } from '../../shared/undergrowth';
 import { beside, ribbon, type Sample } from '../outside/road';
+import { createBark, createNeedles, createTrunkShape, crown, foliageLook } from './pines';
+import { loadCutOut } from '../../shared/cut-out';
 
 type Random = () => number;
 
@@ -44,66 +46,6 @@ export function createSand(random: Random) {
     }
   });
   return (sand = new THREE.MeshStandardMaterial({ map: tiled(picture), roughness: 1 }));
-}
-
-/** Furrowed bark. */
-export function createBark(random: Random) {
-  const picture = paint(128, 256, (draw) => {
-    draw.fillStyle = '#4a382a';
-    draw.fillRect(0, 0, 128, 256);
-    for (let i = 0; i < 700; i++) {
-      draw.fillStyle = `hsl(${24 + random() * 14}, ${18 + random() * 16}%, ${8 + random() * 30}%)`;
-      draw.fillRect(random() * 128, random() * 256, 2 + random() * 4, 6 + random() * 30);
-    }
-  });
-  return new THREE.MeshStandardMaterial({ map: tiled(picture, 2, 4), roughness: 1 });
-}
-
-/** A bough seen from above: a twig, its side twigs and thousands of needles. */
-export function createNeedles(random: Random) {
-  const picture = paint(512, 256, (draw) => {
-    const stroke = (x0: number, y0: number, x1: number, y1: number, color: string, width: number) => {
-      draw.strokeStyle = color;
-      draw.lineWidth = width;
-      draw.beginPath();
-      draw.moveTo(x0, y0);
-      draw.lineTo(x1, y1);
-      draw.stroke();
-    };
-    const needles = (x0: number, y0: number, x1: number, y1: number) => {
-      for (let i = 0; i < 70; i++) {
-        const along = random();
-        const [x, y] = [x0 + (x1 - x0) * along, y0 + (y1 - y0) * along];
-        stroke(x, y, x + 6 + random() * 14, y + (random() - 0.5) * 34, `hsl(${95 + random() * 45}, ${25 + random() * 25}%, ${12 + random() * 20}%)`, 1.6);
-      }
-    };
-    for (let x = 20; x < 450; x += 34) {
-      for (const side of [-1, 1]) {
-        const reach = (1 - x / 620) * (70 + random() * 45);
-        stroke(x, 128, x + reach * 0.7, 128 + side * reach, '#3a2a1c', 3);
-        needles(x, 128, x + reach * 0.7, 128 + side * reach);
-      }
-    }
-    stroke(0, 128, 490, 128, '#3a2a1c', 7);
-    needles(0, 128, 490, 128);
-  });
-  return sway(new THREE.MeshLambertMaterial({ map: picture, alphaTest: 0.4, side: THREE.DoubleSide }), 0.11, 'clamp(length(position.xz) * 0.5, 0.0, 1.0)');
-}
-
-/** The boughs of one pine, tier over tier, shorter towards the top. */
-export function crown(random: Random) {
-  const boughs: THREE.BufferGeometry[] = [];
-  for (let i = 0; i < 46; i++) {
-    const share = i / 46;
-    const height = 1.8 + share * 7.4;
-    const length = (1 - share) * 2.3 + 0.5;
-    const [turn, droop] = [i * 2.4 + random(), 0.2 + random() * 0.35];
-    // one flat and one upright, so it has body from any side
-    for (const lay of [-Math.PI / 2, -0.35]) {
-      boughs.push(new THREE.PlaneGeometry(length, length * 0.6).rotateX(lay).translate(length / 2, 0, 0).rotateZ(-droop).rotateY(turn).translate(0, height, 0));
-    }
-  }
-  return mergeGeometries(boughs);
 }
 
 /**
@@ -210,24 +152,25 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
   item.rotation.set(0, 0, 0);
 
   // pines standing close behind the fence, two rows deep
-  const spots: [number, number][] = [];
+  const spots: [number, number, boolean][] = [];
   beyond.forEach((sample, i) => {
     if (i % 2) return;
     for (const offset of [-8.2, -12, 8.2, 12]) {
       const spot = beside(sample, offset + (random() - 0.5) * 1.6);
       const [x, at] = [spot.x + (random() - 0.5) * 2, spot.y + (random() - 0.5) * 2];
-      if (isOpen(x, at)) spots.push([x, at]);
+      // the row by the fence hangs over the way, so its boughs begin above her head
+      if (isOpen(x, at)) spots.push([x, at, Math.abs(offset) < 10]);
     }
   });
-  const trunks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.24, 9.4, 8).translate(0, 4.7, 0), createBark(random), spots.length);
-  const needles = createNeedles(random);
-  const crowns = [crown(random), crown(random)].map((shape) => new THREE.InstancedMesh(shape, needles, Math.ceil(spots.length / 2)));
+  const trunks = new THREE.InstancedMesh(createTrunkShape(8), createBark(), spots.length);
+  const needles = createNeedles();
+  const crowns = [crown(11, 1.2), crown(23, 2.2)].map((shape) => new THREE.InstancedMesh(shape, needles, spots.length));
   crowns.forEach((mesh) => (mesh.count = 0));
-  spots.forEach(([x, at], i) => {
+  spots.forEach(([x, at, isByFence], i) => {
     item.rotation.y = random() * Math.PI * 2;
     item.scale.setScalar(0.75 + random() * 0.5);
     put(trunks, i, x, -0.1, at);
-    const mesh = crowns[i % 2];
+    const mesh = crowns[isByFence ? 1 : 0];
     mesh.setMatrixAt(mesh.count, item.matrix);
     mesh.setColorAt(mesh.count++, tint.setScalar(0.65 + random() * 0.35));
   });
@@ -244,19 +187,41 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
   parent.add(createBushes(random, brush), pebbles, posts, rails, trunks, ...crowns);
 }
 
+/** The part of the picture of leaves a card shows: how much of it, and from where. The stem stays at its foot. */
+const SPRAY = { size: 0.8, u: 0.07, v: 0.15 };
+
+let brushLeaves: THREE.MeshLambertMaterial | undefined;
+
+/** The leaves of bushes and ivy: a photographed spray, greyed down to the green of the pines and lit as they are. */
+function createLeaves() {
+  if (brushLeaves) return brushLeaves;
+  const material = foliageLook(
+    // takes the picture's clear green to the dull one of the needles, channel by channel
+    { map: loadCutOut('leaves'), alphaTest: 0.42, color: new THREE.Color(1, 0.72, 1.36) },
+    (plain) => sway(plain, 0.09, '1.0', { kind: 'leaf' }),
+  );
+  const before = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.onBeforeCompile = (shader, renderer) => {
+    before.call(material, shader, renderer);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <uv_vertex>', `#include <uv_vertex>\n      vMapUv = uv * ${SPRAY.size.toFixed(2)} + vec2(${SPRAY.u.toFixed(2)}, ${SPRAY.v.toFixed(2)});`)
+      // cards thrown every way would be lit every way: each is taken to face partly upwards
+      .replace(
+        '#include <defaultnormal_vertex>',
+        `#include <defaultnormal_vertex>
+      vec3 upwards = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+      transformedNormal = normalize(mix(transformedNormal * (dot(transformedNormal, upwards) < 0.0 ? -1.0 : 1.0), upwards, 0.5));`,
+      );
+  };
+  material.customProgramCacheKey = () => `${key} leaves`;
+  return (brushLeaves = material);
+}
+
 /** Leafy clumps, each as [x, y, z, radius]: hundreds of small cards of leaves, drawn at once. */
 export function createBushes(random: Random, clumps: [number, number, number, number][], shade = 1) {
-  const leaves = paint(128, 128, (draw) => {
-    for (let i = 0; i < 90; i++) {
-      const [turn, far] = [random() * Math.PI * 2, random() ** 0.6 * 52];
-      draw.fillStyle = `hsl(${80 + random() * 45}, ${30 + random() * 25}%, ${16 + random() * 24}%)`;
-      draw.beginPath();
-      draw.ellipse(64 + Math.cos(turn) * far, 64 + Math.sin(turn) * far, 9, 4.5, random() * 3, 0, Math.PI * 2);
-      draw.fill();
-    }
-  });
   const each = 90;
-  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), sway(new THREE.MeshLambertMaterial({ map: leaves, alphaTest: 0.45, side: THREE.DoubleSide }), 0.09), clumps.length * each);
+  const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), createLeaves(), clumps.length * each);
   const item = new THREE.Object3D();
   const tint = new THREE.Color();
   clumps.forEach(([x, y, z, radius], c) => {
@@ -267,39 +232,10 @@ export function createBushes(random: Random, clumps: [number, number, number, nu
       item.scale.setScalar(radius * (0.35 + random() * 0.3));
       item.updateMatrix();
       mesh.setMatrixAt(c * each + i, item.matrix);
-      // some of the leaves gone brown
-      const dry = random() < 1 - shade;
-      mesh.setColorAt(c * each + i, tint.setRGB(dry ? 1.3 : 1, dry ? 0.7 : 1, dry ? 0.5 : 1).multiplyScalar((0.6 + random() * 0.4) * shade));
+      // dead leaves among them, the more the darker the place
+      const dry = random() < 0.15 + (1 - shade) * 0.6;
+      mesh.setColorAt(c * each + i, tint.setRGB(dry ? 1.3 : 1, dry ? 0.85 : 1, dry ? 0.95 : 1).multiplyScalar((0.6 + random() * 0.4) * shade));
     }
   });
-  return mesh;
-}
-
-/** Tufts of dry grass, one at each of the spots [x, y, z, height]. */
-export function createWeeds(random: Random, spots: [number, number, number, number][]) {
-  const blades = paint(128, 128, (draw) => {
-    for (let i = 0; i < 70; i++) {
-      const x = 24 + random() * 80;
-      draw.strokeStyle = `hsl(${48 + random() * 45}, ${22 + random() * 24}%, ${20 + random() * 26}%)`;
-      draw.lineWidth = 1.2 + random() * 2.2;
-      draw.beginPath();
-      draw.moveTo(x, 128);
-      draw.quadraticCurveTo(x + (random() - 0.5) * 20, 70, x + (random() - 0.5) * 70, 6 + random() * 70);
-      draw.stroke();
-    }
-  });
-  const tuft = mergeGeometries([0, 1, 2].map((i) => new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0).rotateY((i * Math.PI) / 3)));
-  const material = sway(new THREE.MeshLambertMaterial({ map: blades, alphaTest: 0.4, side: THREE.DoubleSide }), 0.14, 'position.y * position.y');
-  const mesh = new THREE.InstancedMesh(tuft, material, spots.length);
-  const item = new THREE.Object3D();
-  const tint = new THREE.Color();
-  spots.forEach(([x, y, z, height], i) => {
-    item.position.set(x, y, z);
-    item.rotation.y = random() * Math.PI;
-    item.scale.set(height * (1 + random() * 0.5), height, height * (1 + random() * 0.5));
-    item.updateMatrix();
-    mesh.setMatrixAt(i, item.matrix);
-    mesh.setColorAt(i, tint.setScalar(0.3 + random() * 0.3));
-  });
-  return mesh;
+  return thins(mesh, { least: 0.5 });
 }

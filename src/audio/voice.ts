@@ -55,6 +55,9 @@ const waiting: LineId[] = [];
 let speaking: LineId | null = null;
 let after: (() => void) | null = null;
 
+/** True while a line is being said or thought. */
+export const isSpeaking = () => speaking !== null;
+
 /** Runs once everything asked for has been said. */
 export function whenQuiet(then: () => void) {
   if (speaking) after = then;

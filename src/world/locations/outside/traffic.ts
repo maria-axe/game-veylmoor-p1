@@ -168,7 +168,7 @@ export class Traffic {
   private signals: Signals;
   private cars: Car[] = [];
 
-  constructor(private builder: Builder, z: number, private isWet: (at: THREE.Vector3) => boolean) {
+  constructor(private builder: Builder, z: number) {
     this.signals = new Signals(builder, z);
     const [west, middle, east] = ROADS_X;
     const [north, south] = ROADS_Z;
@@ -200,7 +200,7 @@ export class Traffic {
 
   /** The cars as they are to be heard. */
   get passing() {
-    return this.cars.map((car) => ({ position: car.body.position, speed: car.speed, isWet: this.isWet(car.body.position) }));
+    return this.cars.map((car) => ({ position: car.body.position, speed: car.speed }));
   }
 
   private add(name: keyof typeof VEHICLES, route: Route, s: number) {

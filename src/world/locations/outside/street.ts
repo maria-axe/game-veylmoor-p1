@@ -12,7 +12,7 @@ import { furnish } from './furniture';
 import { shine } from './paintwork';
 import { createAsphalt, createRoadPaint } from './asphalt';
 import { BEND_PATH } from './avenue-bend';
-import { curb, isPuddle, ramp } from './ground';
+import { curb, ramp } from './ground';
 import { DROP, roadHeight } from './road-height';
 import { setCity } from '../../shared/ground';
 import { windTime } from '../../shared/sway';
@@ -75,7 +75,7 @@ export class Street extends Location {
     mergeNearby(builder.scene, still, (box) => `${box.min.z > z + 15} ${box.max.z < z + HALF + 1}`);
     // before the cars, which move about
     for (const object of builder.scene.children) if (!before.has(object)) this.leaveWhenFar(object);
-    this.traffic = new Traffic(builder, z, (at) => this.isWet(at));
+    this.traffic = new Traffic(builder, z);
     this.parts = builder.scene.children.filter((object) => !before.has(object) && !(object instanceof THREE.PointLight));
     this.parkCars();
   }
@@ -104,12 +104,6 @@ export class Street extends Location {
     const box = new THREE.Box3().setFromObject(object);
     if (box.isEmpty() || box.max.x > OUTER.west || box.max.x - box.min.x > 90) return;
     this.stretches.push({ object, x: (box.min.x + box.max.x) / 2 });
-  }
-
-  /** True where there is water on the road under this spot. The garage floor is dry. */
-  isWet(at: THREE.Vector3) {
-    if (!isStreet(at, this.z)) return false;
-    return isPuddle(at.x, at.z);
   }
 
   private buildGround() {

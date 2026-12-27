@@ -22,13 +22,14 @@ import { setupPanels } from './ui/menu/panels';
 import { setupSettingsPanel } from './ui/menu/settings-panel';
 import { createPerformanceMeter } from './ui/performance-meter';
 import { createWorld } from './world/create-world';
+import { seeEverything } from './world/shared/layers';
 import { isTouchDevice } from './core/settings';
 
 await RAPIER.init();
 
 const renderer = createRenderer();
 const scene = createScene(renderer);
-const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 50);
+const camera = seeEverything(new THREE.PerspectiveCamera(60, 1, 0.05, 50));
 const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
 const level = createWorld(scene, world);
 const carol = new Carol(scene, world);
