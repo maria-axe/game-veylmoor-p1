@@ -5,6 +5,8 @@
 - `door-open.wav`, `door-close.wav`: https://opengameart.org/content/cardoorsfx
 - `ignition.wav`: https://opengameart.org/content/car-engine-start-01
 - `engine.wav`: https://opengameart.org/content/racing-car-engine-sound-loops (loop seam crossfaded)
+- `radio.mp3`, the song on the radio, not CC0: "Riptide" by Kevin MacLeod (incompetech.com), CC BY 4.0,
+  https://creativecommons.org/licenses/by/4.0/ ; https://incompetech.com/music/royalty-free/mp3-royaltyfree/Riptide.mp3 ; first 3 min 25 s, levelled, mono 32 kHz
 
 `house/`, CC0, by qubodup, converted to mono 22 kHz:
 
@@ -19,7 +21,7 @@ Resemble AI; carries an inaudible watermark), with the Piper Kristin voice as re
 reference, the man with Piper Norman (LibriVox data, public domain).
 `can_pay`, `town_sure`, `to_the_woods`, `visiting`, `rather_not`, `town_woods`, `town_special`, `town_fair`, `whats_ahead`, `thanks_night`, `town_last_stop`: synthetic voices made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
 reference, the woman attendant with Piper LJSpeech (public domain).
-`road_ends`: synthetic voice made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
+`road_ends`, `long_drive`: synthetic voice made with Chatterbox Turbo (MIT; inaudible watermark); Carol with the Piper Kristin
 reference.
 
 `forest/`, from Wikimedia Commons, cut, filtered, looped and levelled with ffmpeg to mono 22 kHz:
@@ -52,7 +54,8 @@ reference.
 - `dread`, `swell`, `grab`, `heart`, `static`, `water`, `burst`: made for the game by script
 - `scream.mp3`: "Female Scream 1" by Nocturnal_Vanguard (AuraVoice), CC0, https://opengameart.org/content/female-scream-1, with a small room and a low blow added
 - `gasp.mp3`: Chatterbox Turbo with the Piper Kristin reference
+- `scare.mp3`: made for the game by script, its cry out of `scream.mp3` slowed and torn
+- `breath.mp3`: made for the game by script
 
 `nightmare`, `who_is_it`, `silly`: Carol, Chatterbox Turbo (MIT; inaudible watermark) with the Piper Kristin reference.
-`sorry`: her grandmother, the same with reader 4800 (Mary Herndon Bell) of the Piper libritts_r voice as reference (LibriVox recordings; dataset LibriTTS-R, CC BY 4.0, https://www.openslr.org/141/), slowed, with an old woman's slight tremble and a slight echo.
 `call_tv`: `call` as heard through a television.

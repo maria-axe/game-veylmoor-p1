@@ -4,6 +4,7 @@ import type { LightSource } from '../world/shared/light-pool';
 import { Actor } from './actor';
 import { Blanket } from './props/bedding';
 import { ClawHands } from './props/claw-hands';
+import { createGrandmother } from './props/grandmother';
 import { createMist } from './props/mist';
 import { createBook, createDarkness, createGlass, createStream } from './props/things';
 import type { Spot } from './camera';
@@ -26,8 +27,9 @@ export function createCrew(stage: Stage, carol: Carol) {
     claws: new ClawHands(builder),
     darkness: createDarkness(builder, 1.98, 2.7),
     mist: createMist(builder),
+    grandmother: createGrandmother(builder),
   };
-  const things = [props.blanket, props.book, props.glass.group, props.stream, props.claws.group, props.darkness, props.mist.group];
+  const things = [props.blanket, props.book, props.glass.group, props.stream, props.claws.group, props.darkness, props.mist.group, props.grandmother.group];
   for (const thing of things) thing.userData.isRoaming = true;
   return {
     stage,

@@ -7,8 +7,8 @@ import * as THREE from 'three';
 
 export type Side = 'Left' | 'Right';
 const SIDES: readonly Side[] = ['Left', 'Right'];
-/** Where the shapes of a fist begin, after those round a wheel, and the one of holding something flat. */
-const [FIST, FLAT] = [2, 4];
+/** Where the shapes of a fist begin, after those round a wheel, and those of her right hand alone: holding something flat, and round a glass. */
+const [FIST, FLAT, CUP] = [2, 4, 5];
 
 /** Where a hand holds a wheel: the middle of the rim there, towards the hub, and away from her. */
 export interface Grip {
@@ -23,6 +23,8 @@ export interface Grip {
   pinch?: number;
   /** Instead of round a wheel, how far they close into a fist round something thin, the thumb over them. */
   fist?: number;
+  /** Instead of round a wheel, whether they close round something as thick as a glass: its middle is the point. */
+  isCup?: boolean;
 }
 export type Grips = Record<Side, Grip>;
 
@@ -32,6 +34,8 @@ export const ROUND = 0.029;
 const MOST = 3.3;
 /** The same for a thin handle, as of a suitcase, from the middle of the fingers, which are 0.085 long. */
 const [ROUND_THIN, MOST_THIN, FINGERS] = [0.022, 3.4, 0.085];
+/** From the wrist to the middle of a glass; the middle of her fingers goes as far from it as the palm is. */
+export const AROUND = { ahead: 0.1, middle: 0.044 };
 /** Something flat in her right hand: from the wrist to its edge, and from the bone to its middle, on the side of the palm. */
 export const PINCH = { edge: 0.082, middle: 0.021 };
 
@@ -51,9 +55,18 @@ function pinch(along: number, across: number, depth: number, move: THREE.Vector3
 /** Where the thumb begins, back from the fingertips and across the hand, and the way it goes in a fist: over the fingers. */
 const THUMB = { back: 0.105, across: 0.047, depth: 0.008, over: new THREE.Vector3(0.45, -0.72, 0.42).normalize() };
 const THUMB_OPEN = new THREE.Vector3(1, -0.08, 0).normalize();
+/** Round a glass it goes the other way, by the near side. */
+const THUMB_ROUND = new THREE.Vector3(-0.22, 0.05, 0.97).normalize();
 /** How much of a spot of the hand is thumb: x along the fingers from the wrist, y across towards it, z to the side of the palm. */
 function thumbShare({ x, y, z }: THREE.Vector3, far: number) {
   return smoothstep(y, 0.031, 0.037) * smoothstep(z, -0.012, -0.001) * (1 - smoothstep(x, far - 0.034, far - 0.024));
+}
+
+/** The same told more closely: all of the thumb past where it parts from the hand, below the first finger. */
+function apartShare(spot: THREE.Vector3, far: number) {
+  const { x, y, z } = spot;
+  const free = smoothstep(y, 0.03, 0.033) * smoothstep(z, -0.006, -0.003) * (1 - smoothstep(x, far - 0.036, far - 0.034));
+  return THREE.MathUtils.lerp(thumbShare(spot, far), free, smoothstep(x, far - 0.095, far - 0.082));
 }
 
 interface Hand {
@@ -69,12 +82,13 @@ interface Hand {
 export class CarolHands {
   private hands = {} as Record<Side, Hand>;
   private meshes: THREE.SkinnedMesh[] = [];
-  /** Her skin, which alone has the shape of holding something flat. */
-  private pinching: THREE.SkinnedMesh | null = null;
+  /** Her skin, which alone has the shapes of holding something flat and a glass. */
+  private gripping: THREE.SkinnedMesh | null = null;
   private isHolding = false;
   /** How far the fingers of each hand are closed, from 0 to 1. */
   private closed: Record<Side, number> = { Left: 0, Right: 0 };
   private fist: Record<Side, number> = { Left: 0, Right: 0 };
+  private isCup = false;
   /** The arms as the clips left them, before they were lifted to carry something. */
   private lifted: [THREE.Object3D, THREE.Quaternion][] = [];
 
@@ -138,7 +152,7 @@ export class CarolHands {
         }
         moved[FLAT] = flat;
         turned[FLAT] = new Float32Array(position.count * 3);
-        this.pinching = mesh;
+        this.gripping = mesh;
       }
 
       const knuckle = wrist.clone().addScaledVector(fingers, KNUCKLES);
@@ -198,6 +212,23 @@ export class CarolHands {
         turn.slerp(new THREE.Quaternion().setFromAxisAngle(axis, angle), 1 - thumb);
         write(shape + FIST, i, share, bent.lerp(laid, thumb).sub(p), turn);
       });
+
+      if (side === 'Left') continue;
+      // round a glass: the fingers by its far side, the thumb by the near one
+      const start = wrist.clone().addScaledVector(fingers, AROUND.ahead);
+      const aside = new THREE.Quaternion().setFromUnitVectors(world(THUMB_OPEN), world(THUMB_ROUND));
+      moved[CUP] = new Float32Array(position.count * 3);
+      turned[CUP] = new Float32Array(position.count * 3);
+      shares.forEach(([i, share, p], k) => {
+        const thumb = apartShare(spots[k], far);
+        const bent = p.clone();
+        const angle = roll(bent, start, fingers, palm, AROUND.middle, MOST);
+        if (angle === 0 && thumb === 0) return;
+        turn.slerpQuaternions(still, aside, smoothstep(spots[k].x, far - THUMB.back - 0.015, far - THUMB.back + 0.03));
+        const laid = p.clone().sub(base).applyQuaternion(turn).add(base);
+        turn.slerp(new THREE.Quaternion().setFromAxisAngle(axis, angle), 1 - thumb);
+        write(CUP, i, share, bent.lerp(laid, thumb).sub(p), turn);
+      });
     }
     mesh.geometry.morphAttributes.position = moved.map((shape) => new THREE.BufferAttribute(shape, 3));
     mesh.geometry.morphAttributes.normal = turned.map((shape) => new THREE.BufferAttribute(shape, 3));
@@ -219,13 +250,15 @@ export class CarolHands {
     this.closed[side] = share;
     this.fist[side] = fist;
     for (const mesh of this.meshes) {
-      mesh.morphTargetInfluences![SIDES.indexOf(side)] = share * (1 - fist);
+      const isCup = this.isCup && side === 'Right' && mesh === this.gripping;
+      mesh.morphTargetInfluences![SIDES.indexOf(side)] = isCup ? 0 : share * (1 - fist);
+      if (mesh === this.gripping && side === 'Right') mesh.morphTargetInfluences![CUP] = isCup ? share : 0;
       mesh.morphTargetInfluences![SIDES.indexOf(side) + FIST] = share * fist;
     }
   }
 
   private flatten(share: number) {
-    if (this.pinching) this.pinching.morphTargetInfluences![FLAT] = share;
+    if (this.gripping) this.gripping.morphTargetInfluences![FLAT] = share;
   }
 
   /** Holds what she carries over whatever her arms are doing; the share of each grows to 1 as she takes hold. */
@@ -233,6 +266,7 @@ export class CarolHands {
     this.isHolding = true;
     for (const side of SIDES) {
       const share = shares[side];
+      if (side === 'Right') this.isCup = grips.Right.isCup ?? false;
       this.close(side, share * (grips[side].closed ?? 1), grips[side].fist);
       if (side === 'Right') this.flatten(share * (grips.Right.pinch ?? 0));
       if (share < 0.01) {
@@ -276,10 +310,8 @@ export class CarolHands {
     // the wrist is behind the knuckles, and these outside the rim
     const { lerp } = THREE.MathUtils;
     const fist = grip.fist ?? 0;
-    const wrist = grip.point
-      .clone()
-      .addScaledVector(grip.inward, -lerp(ROUND, hand.held.y, fist))
-      .addScaledVector(grip.ahead, -lerp(KNUCKLES, hand.held.x, fist));
+    const [ahead, middle] = grip.isCup ? [AROUND.ahead, AROUND.middle] : [lerp(KNUCKLES, hand.held.x, fist), lerp(ROUND, hand.held.y, fist)];
+    const wrist = grip.point.clone().addScaledVector(grip.inward, -middle).addScaledVector(grip.ahead, -ahead);
     const goal = at(hand.bone).lerp(wrist, share);
     const line = goal.sub(shoulder);
     const length = THREE.MathUtils.clamp(line.length(), Math.abs(upper - lower) + 0.01, upper + lower - 0.004);

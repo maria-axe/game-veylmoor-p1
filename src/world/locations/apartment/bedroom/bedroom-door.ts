@@ -5,6 +5,14 @@ import { SwingDoor } from '../../../props/swing-door';
 import type { Builder } from '../../../shared/builder';
 import { createPhotoMaterial } from '../../../shared/materials';
 
+/** Where it hangs, and its knob on the leaf, from the hinge. */
+const HINGE_Z = -2.6;
+const KNOB = new THREE.Vector3(1.07, 1.05, 0.09);
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Where the knob on her side is with the leaf so far open. */
+export const bedroomKnob = (angle: number, into = new THREE.Vector3()) => into.copy(KNOB).applyAxisAngle(UP, angle).setZ(HINGE_Z - KNOB.x * Math.sin(angle) + KNOB.z * Math.cos(angle));
+
 /** Opens towards the hallway. */
 export class BedroomDoor implements Interactable {
   readonly position = new THREE.Vector3(0.6, 1.1, -2.6);
@@ -23,7 +31,7 @@ export class BedroomDoor implements Interactable {
     const { hinge } = this.door;
     builder.box([1.2, 2.18, 0.07], wood, [0.6, 1.09, 0], hinge);
     for (const y of [0.55, 1.55]) builder.box([0.85, 0.75, 0.02], wood, [0.6, y, 0.045], hinge);
-    builder.mesh(new THREE.SphereGeometry(0.045, 16, 12), builder.brass, [1.07, 1.05, 0.09], hinge);
+    builder.mesh(new THREE.SphereGeometry(0.045, 16, 12), builder.brass, KNOB.toArray(), hinge);
     this.leaf = builder.solid([0.08, 2.2, 1.2], [-0.02, 1.1, -3.2]);
     this.leaf.setEnabled(false);
     builder.walls.add(this.leaf.handle);
@@ -53,6 +61,12 @@ export class BedroomDoor implements Interactable {
   use() {
     this.door.setOpen(!this.door.isOpen);
     this.leaf.setEnabled(this.door.isOpen);
+  }
+
+  /** Holds the leaf just so far open, without a sound: for who pushes it by hand in the film. */
+  pose(angle: number) {
+    this.door.isOpen = angle > 0;
+    this.door.hinge.rotation.y = angle;
   }
 
   update(dt: number, viewer: THREE.Vector3) {

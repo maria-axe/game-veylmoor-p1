@@ -11,7 +11,6 @@ copied from `game-veylmoor/game/Assets/Audio/` and renamed.
 | who_is_it.wav | Carol | (asks who is there, at the cabin) | Quem é?... Quem está aí? |
 | silly.wav | Carol | (tells herself to stop being silly) | Para de ser boba, Carol. É isso que dá ficar assistindo filme de terror antes de dormir. |
 | call_tv.wav | Voice, through the television | Carol... | Carol... |
-| sorry.wav | Her grandmother | Carol... I'm sorry. I'm so sorry. | Carol... me desculpe. Me desculpe... |
 | call_cabin.wav | Voice | Come back to the cabin. | Volte para a cabana... |
 | someone_there.wav | Carol | Hello?... Is someone there? | Tem alguém aí? |
 
@@ -30,6 +29,7 @@ Portuguese. The lines live in `src/story/lines.json`.
 | ask_pump.wav | At the till | Hi. I need to fill up my car, please. |
 | clerk_paid.wav | The attendant, after being paid (Chatterbox with the Piper LJSpeech reference) | There you go. The pump is on. You be careful out there. |
 | tank_full.wav | The tank is full | All set. Now... let's get on the road. |
+| long_drive.wav | Driving out of the city, past the station; then the radio plays rock until she gets out in the woods | Okay... this is going to be a long trip. Let's turn on the radio. |
 | low_gas.wav | Down to the reserve | I'm almost out of gas. I need that station. |
 | out_of_gas.wav | Empty tank | No, no... I'm out of gas. |
 

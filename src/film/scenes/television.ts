@@ -19,15 +19,12 @@ const SCREEN = new THREE.Vector3(0.7, 1.12, -12.12);
 const [TAKEN, PLACED, ON] = [6, 13.1, 13.65];
 /** When the film goes over to her own eyes. */
 const EYES = 1.9;
-/** When her grandmother speaks, and the scream. */
-const [SPEAKS, SCREAM] = [34, 39.4];
-/** She is only ever glimpsed, nearer each time: when, for how long, how tall she is in the picture and where her head is. */
-const GLIMPSES: { at: number; lasts: number; tall: number; top: number; isNear?: boolean }[] = [
-  { at: 29.9, lasts: 0.42, tall: 0.3, top: 0.46 },
-  { at: 32.3, lasts: 0.32, tall: 0.86, top: 0.74 },
-  { at: 37.3, lasts: 0.2, tall: 1.6, top: 0.86 },
-  { at: SCREAM - 0.6, lasts: 0.44, tall: 1.05, top: 0.92, isNear: true },
-];
+/** When the voice calls her, when the set dies, when she looks round her in the dark, and when somebody is there. */
+const [CALLED, DIES, LOOKS, SCARE] = [26.2, 30.2, 33.4, 38.6];
+/** Seconds that she sees her, and then of black. */
+const [SEEN, BLACK] = [0.66, 2.2];
+/** How high the grandmother's eyes are above her feet. */
+const EYE_HEIGHT = 1.5;
 const UPWARDS = new THREE.Vector3(0, 1, 0);
 
 /** Where the wrist is as she holds the book by its spine: the thumb on the cover before her, the fingers hidden behind the other. */
@@ -39,9 +36,9 @@ const TIPPED = 0.72;
 /** How far her fingers reach under it, and how thick they are. */
 const [UNDER, FINGER] = [0.1, 0.012];
 
-/** The book on the floor; the set that turns itself on; and who comes towards her in the picture. */
+/** The book on the floor; the set that turns itself on, calls her and dies; and who stands before her in the dark. */
 export function createTelevisionScene({ stage, actor, props, light, dread }: Crew): Scene {
-  const { book } = props;
+  const { book, grandmother } = props;
   const { television } = stage;
   const turned = (x: THREE.Vector3, z: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z));
   // on its side, the spine towards her
@@ -59,7 +56,10 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
   let hiss: Heard | null = null;
   let heart: Heard | null = null;
   const seen = new THREE.Vector3();
+  const [eyes, brow] = [new THREE.Vector3(), new THREE.Vector3()];
   const tilt = new THREE.Quaternion();
+  /** The way she faces before she looks round her. */
+  let towards: number | null = null;
 
   /** Before her eyes, its cover to her. */
   const lookedAt = () => {
@@ -104,17 +104,49 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
     actor.grasp(point, ahead, inward, pinch);
   };
 
+  /** Her own look round the dark room, over her shoulder and back to the set: t is from the start of the scene. */
+  const lookRound = (t: number) => {
+    towards ??= actor.heading;
+    const back = smootherstep(t, SCARE - 0.75, SCARE - 0.02);
+    // slowly round, listening half way, and quickly back
+    const away = 1.15 * smootherstep(t, LOOKS + 0.3, LOOKS + 1.7) + 1.35 * smootherstep(t, LOOKS + 2.3, LOOKS + 3.8);
+    const turn = towards - away * (1 - back);
+    // her body goes most of the way with her head
+    actor.heading = towards - 0.75 * away * (1 - back);
+    actor.eyes(eyes);
+    // the eyes let go of the room before they are back
+    const far = lerp(2.4, 0.5, back);
+    return seen.set(eyes.x - Math.sin(turn) * far, eyes.y - 0.12 * (1 - back) * far, eyes.z - Math.cos(turn) * far);
+  };
+
+  /** Her grandmother, nowhere and then a hand's breadth from her face, still coming. */
+  const appear = (t: number) => {
+    const since = t - SCARE;
+    grandmother.group.visible = since >= 0 && since < SEEN;
+    if (!grandmother.group.visible) return;
+    const near = lerp(0.62, 0.33, 1 - (1 - Math.min(1, since / 0.3)) ** 3);
+    actor.eyes(eyes);
+    const [sin, cos] = [Math.sin(actor.heading), Math.cos(actor.heading)];
+    // her eyes as high as Carol's, whatever their heights
+    brow.set(eyes.x - sin * near, eyes.y - EYE_HEIGHT + 0.015, eyes.z - cos * near);
+    grandmother.group.position.copy(brow);
+    grandmother.group.rotation.y = actor.heading;
+    grandmother.face(smoothstep(since, 0.02, 0.26));
+    grandmother.reach(smoothstep(since, 0, 0.34));
+    grandmother.tilt(0.16 + 0.05 * Math.sin(since * 55));
+  };
+
   return {
     name: 'television',
-    seconds: SCREAM + 2.1,
+    seconds: SCARE + SEEN + BLACK,
     start() {
       stage.setGloom(0.55);
       actor.tread = 0.4;
+      towards = null;
       actor.stand(-0.1, -8.0, 1);
       actor.look(FLOOR);
       actor.walk([[-0.7, -8.25], [-1.55, -8.72]], 0.72, () => actor.face(FLOOR.x - 0.05, FLOOR.z + 0.08));
       book.visible = true;
-      television.showFigure(0);
       light(0, [-1.0, 2.2, -9.7], 0x9fb2dc, 3.2, 5);
       light(1, [1.6, 1.9, -8.0], 0xffc58a, 1.5, 6);
     },
@@ -143,37 +175,47 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
       [20, () => hiss?.to(0.35, 5)],
       [23.2, () => actor.express('worry', 0.9)],
       [23.2, () => actor.feel(0.6)],
-      [26.2, () => say('callTv')],
-      [27, () => (heart = playSound('heart', { volume: 0.55, isLoop: true, rise: 2 }))],
-      [27.1, () => actor.feel(0.75)],
-      [GLIMPSES[0].at, () => dread(1, 3)],
-      [SPEAKS, () => say('sorry')],
-      [SCREAM - 3.2, () => playSound('swell', { volume: 0.9 })],
-      ...GLIMPSES.map(({ at }): [number, () => void] => [at - 0.03, () => playSound('burst', { volume: 0.95 })]),
-      [SCREAM - 0.6, () => actor.feel(1)],
-      [SCREAM, () => playSound('scream', { volume: 1 })],
-      [SCREAM, () => actor.feel(1, 1)],
-      [SCREAM + 1.2, () => cutToBlack(true)],
-      [SCREAM + 1.21, () => heart?.stop(0.1)],
-      [SCREAM + 1.22, () => hiss?.stop(0.08)],
-      [SCREAM + 1.23, () => dread(0, 0.15)],
+      [CALLED, () => say('callTv')],
+      [CALLED + 0.8, () => (heart = playSound('heart', { volume: 0.55, isLoop: true, rise: 2 }))],
+      [CALLED + 0.9, () => actor.feel(0.75)],
+      [CALLED + 1.6, () => dread(1, 2.2)],
+      // all at once the set is dead, and with it everything that was heard
+      [DIES, () => {
+        television.setOn(false);
+        hiss?.stop(0.02);
+        heart?.to(0.22, 0.1);
+        dread(0, 0.12);
+        playSwitch(false);
+        stage.setGloom(1);
+        light(1, [0.7, 1.9, -7.9], 0x7f98c8, 0.9, 5);
+        actor.look(null);
+      }],
+      [DIES + 1.3, () => playSound('breath', { volume: 0.5, side: 0.75 })],
+      [DIES + 1.5, () => actor.feel(0.85)],
+      [LOOKS + 0.4, () => heart?.to(0.5, 3.5)],
+      [SCARE - 0.8, () => heart?.stop(0.05)],
+      [SCARE, () => {
+        playSound('scare');
+        television.setOn(true);
+        television.clarity = 0;
+      }],
+      [SCARE + 0.14, () => playSound('scream', { volume: 0.45 })],
+      [SCARE + SEEN, () => {
+        cutToBlack(true);
+        television.setOn(false);
+      }],
     ].sort(([a], [b]) => (a as number) - (b as number)) as Scene['cues'],
     update(t) {
-      if (t > ON) {
-        // the only light there is; at the end it beats on her face from below
-        const wild = t > SCREAM - 0.6 ? 1 : 0;
-        const beat = wild ? 0.18 + 1.1 * Math.max(0, Math.sin(t * 41) * Math.sin(t * 17 + 1)) : 0.95 + Math.sin(t * 31) * 0.22 + Math.sin(t * 13) * 0.18;
-        light(0, [wild ? 0.2 : 0.6, 1.25 - 0.45 * wild, -11.7], 0xa9c2ff, beat, 6);
-      }
-      // the picture breaks up as she comes and as she goes
-      const broken = Math.max(0, ...GLIMPSES.flatMap(({ at, lasts }) => [at, at + lasts]).map((at) => 1 - Math.abs(t - at) / 0.13));
-      television.clarity = t < 18 ? 0 : lerp(0.02, 1, smoothstep(t, 18, 25.8)) * (1 - 0.6 * broken);
-      const glimpse = GLIMPSES.find(({ at, lasts }) => t >= at && t < at + lasts);
-      if (glimpse) television.showFigure(1, glimpse.tall * (1 + 0.16 * (t - glimpse.at)), glimpse.top, glimpse.isNear);
-      else television.showFigure(0);
+      if (t > ON && t < DIES) light(0, [0.6, 1.25, -11.7], 0xa9c2ff, 0.95 + Math.sin(t * 31) * 0.22 + Math.sin(t * 13) * 0.18, 6);
+      // hardly enough to tell her face from the dark
+      else if (t >= DIES && t < SCARE) light(0, [0.5, 1.7, -10.2], 0x7f98c8, 0.3, 3);
+      // from under both their faces, beating
+      else if (t >= SCARE) light(0, [actor.position.x + 0.14, 1.1, actor.position.z - 0.02], 0xb9ccff, 0.95 + 0.5 * Math.sin(t * 61), 3);
+      if (t > ON && t < DIES) television.clarity = t < 18 ? 0 : lerp(0.02, 1, smoothstep(t, 18, 25.8)) * (1 - 0.7 * smoothstep(t, DIES - 0.5, DIES));
     },
     settle(t) {
       if (t < PLACED + 1) handle(t);
+      appear(t);
     },
     end() {
       heart?.stop(0.1);
@@ -181,7 +223,7 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
       hiss = heart = null;
       television.setOn(false);
       television.clarity = 0;
-      television.showFigure(0);
+      grandmother.group.visible = false;
       actor.look(null);
       actor.feel(0, 0, true);
       actor.express(null);
@@ -202,15 +244,14 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
       // into the picture
       [23.4, glide({ from: [0.35, 1.3, -10.5], to: [0.66, 1.13, -11.42], look: [0.7, 1.13, -12.12], lens: 44, shake: 0.7 })],
       [27.0, watch(actor, { from: [0.0, 1.42, -11.4], to: [-0.08, 1.43, -11.3], look: [0, 1.46, 0], lens: 28, lensTo: 24, shake: 1.2 })],
-      // somebody is there, and each time nearer
-      [28.8, glide({ from: [0.62, 1.14, -11.25], to: [0.68, 1.12, -11.5], look: [0.7, 1.09, -12.12], lookTo: [0.7, 1.12, -12.12], lens: 40, shake: 0.6 })],
-      [32.75, watch(actor, { from: [-0.05, 1.4, -11.42], to: [-0.12, 1.42, -11.34], look: [0, 1.47, 0], lens: 25, lensTo: 22, shake: 1.5 })],
-      [SPEAKS - 0.55, glide({ from: [0.5, 1.2, -11.2], to: [0.66, 1.14, -11.42], look: [0.7, 1.13, -12.12], lens: 44, lensTo: 40, shake: 0.7 })],
-      // over her shoulder: she and the one in the picture
-      [36.1, along(actor, { from: [0.42, 1.58, -0.62], to: [0.36, 1.56, -0.46], look: [0.1, 1.24, 3], lens: 40, lensTo: 34, shake: 1 })],
-      [SCREAM - 0.7, glide({ from: [0.67, 1.13, -11.5], to: [0.7, 1.13, -11.66], look: [0.7, 1.13, -12.12], lens: 46, shake: 2 })],
-      // rushing in on her face
-      [SCREAM - 0.04, watch(actor, { from: [0.0, 1.42, -11.45], to: [-0.22, 1.44, -11.12], look: [0, 1.45, 0], lens: 30, lensTo: 27, shake: 4 })],
+      // the set, dying before her
+      [29.3, along(actor, { from: [0.42, 1.58, -0.62], to: [0.38, 1.56, -0.52], look: [0.1, 1.24, 3], lens: 40, lensTo: 37, shake: 1 })],
+      // only her face, and the dark behind her
+      [DIES + 0.7, along(actor, { from: [-0.16, 1.49, 0.72], to: [-0.08, 1.49, 0.6], look: [0, 1.48, 0], lens: 32, lensTo: 28, shake: 1 })],
+      // through her eyes: round the room, nobody, and back
+      [LOOKS, through(actor, (t) => lookRound(t + LOOKS), { lens: 56, shake: 1.7, quickness: 16 })],
+      // nothing else to look at: sharp on her face, wherever it is
+      [SCARE, through(actor, () => seen.set(brow.x, brow.y + EYE_HEIGHT - 0.045, brow.z), { lens: 50, shake: 2.6, quickness: 60 })],
     ],
   };
 }

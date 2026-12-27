@@ -3,7 +3,7 @@ import { soundOut } from './street-sounds';
 
 /** The sounds of the opening film (public/audio/LICENSES.md). */
 const FILES = [
-  'dread', 'swell', 'grab', 'heart', 'static', 'creak', 'book-fall', 'book-place', 'cloth', 'water', 'gulp', 'gasp', 'scream', 'burst',
+  'dread', 'swell', 'grab', 'heart', 'static', 'creak', 'book-fall', 'book-place', 'cloth', 'water', 'gulp', 'gasp', 'scream', 'burst', 'scare', 'breath',
   'step-0', 'step-1', 'step-2', 'step-3',
 ] as const;
 /** The night in the woods is the same that the forest of the game has. */

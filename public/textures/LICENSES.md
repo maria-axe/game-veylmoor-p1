@@ -26,7 +26,7 @@ CC0, from Poly Haven, 1k:
   shanghai_bund, snowy_park_01, spiaggia_di_mondello, sunflowers and venice_sunset, https://polyhaven.com/hdris
 - `doorwood_*`: https://polyhaven.com/a/wood_table_001
 
-`tv-cabin.jpg`: the cabin of the game itself, seen in the film. `tv-grandmother.webp`: her grandmother, two pictures taken of a 3D figure put together from MakeHuman (base mesh, old female targets, `old_lightskinned_female` skin, `long01` hair, eyes), all CC0, http://www.makehumancommunity.org/.
+`tv-cabin.jpg`: the cabin of the game itself, seen in the film.
 
 `paintings/`, nineteenth century, public domain, from Wikimedia Commons; edges trimmed and made smaller:
 

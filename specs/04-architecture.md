@@ -141,3 +141,11 @@ with what was already decided in this project.
   that can be entered needs a `Room` there. Its size comes from `SHOP` in `outside/layout.ts` or `old-station/size.ts`.
 - `audio/indoor-sounds.ts` makes what is heard only inside, the fridges in the city and the old boards creaking; it does not
   pass through those walls.
+
+## The car radio (added 2026-12-27)
+- `audio/radio.ts` plays it: tuned in after Carol's line past the city station, quieter under speech, silent while the engine is off
+  and going on where it stopped. `garage/carol-car.ts` says when; it is off for good once she gets out in the woods.
+
+## What is hidden costs nothing (added 2026-12-27)
+- `shared/skip-hidden.ts`: three works out the place of every object in every frame, hidden or not. Once the world is built, hidden ones
+  are left out, about 1 ms a frame less at home. The place of a hidden thing is stale: use `getWorldPosition`, not `matrixWorld`.

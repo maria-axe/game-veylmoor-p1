@@ -19,6 +19,8 @@ export interface Reach {
   /** Which way the fingers point and the palm faces, told the same way. */
   fingers: [number, number, number];
   palm: [number, number, number];
+  /** Whether what she holds is as thick as a glass. */
+  isCup?: boolean;
 }
 
 /** Carol as the film moves her: told where to go once, she goes on by herself while the camera cuts. */
@@ -38,7 +40,7 @@ export class Actor {
   private gaze: THREE.Vector3 | null = null;
   private right: Reach | null = null;
   /** The same, but told in the world: what her hand holds is where it is told to be. */
-  private grasped: Required<Pick<Grip, 'point' | 'inward' | 'ahead' | 'pinch'>> | null = null;
+  private grasped: (Required<Pick<Grip, 'point' | 'inward' | 'ahead' | 'pinch'>> & { closed?: number }) | null = null;
   private share = 0;
   private grip: Grip = { point: new THREE.Vector3(), inward: new THREE.Vector3(1, 0, 0), ahead: new THREE.Vector3(0, 0, -1), elbow: new THREE.Vector3(0, -1, 0) };
   private hand = new THREE.Vector3(0.25, 0.1, 0);
@@ -118,9 +120,12 @@ export class Actor {
     this.right = reach;
   }
 
-  /** Her right hand goes to a spot of the world and, once there, stays on it exactly, holding something flat. Call every frame. */
-  grasp(point: THREE.Vector3, ahead: THREE.Vector3, inward: THREE.Vector3, pinch: number) {
-    this.grasped = { point, ahead, inward, pinch };
+  /**
+   * Her right hand goes to a spot of the world and, once there, stays on it exactly. pinch: how far she holds
+   * something flat; closed: how far she closes instead round something as thick as a glass. Call every frame.
+   */
+  grasp(point: THREE.Vector3, ahead: THREE.Vector3, inward: THREE.Vector3, pinch: number, closed?: number) {
+    this.grasped = { point, ahead, inward, pinch, closed };
   }
 
   let() {
@@ -198,16 +203,18 @@ export class Actor {
     this.share = THREE.MathUtils.damp(this.share, this.right || this.grasped ? 1 : 0, 6, dt);
     this.grip.elbow!.set(0.55, -1, 0.1).applyQuaternion(model.quaternion);
     if (this.grasped) {
-      const { ahead, inward, pinch } = this.grasped;
+      const { ahead, inward, pinch, closed } = this.grasped;
       this.grip.ahead.copy(ahead);
       this.grip.inward.copy(inward);
-      this.grip.closed = 0;
+      this.grip.closed = closed ?? 0;
       this.grip.pinch = pinch;
+      this.grip.isCup = closed !== undefined;
     }
     if (this.right) {
       this.grip.closed = 1;
+      const { at, fingers, palm, isCup = false } = this.right;
       this.grip.pinch = 0;
-      const { at, fingers, palm } = this.right;
+      this.grip.isCup = isCup;
       this.hand.lerp(new THREE.Vector3(at[0], at[1], -at[2]), 1 - Math.exp(-5 * dt));
       this.grip.ahead.lerp(new THREE.Vector3(fingers[0], fingers[1], -fingers[2]).normalize().applyQuaternion(model.quaternion), 1 - Math.exp(-6 * dt)).normalize();
       this.grip.inward.lerp(new THREE.Vector3(palm[0], palm[1], -palm[2]).normalize().applyQuaternion(model.quaternion), 1 - Math.exp(-6 * dt)).normalize();

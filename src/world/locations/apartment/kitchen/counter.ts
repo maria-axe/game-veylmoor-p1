@@ -1,6 +1,7 @@
 import type { Builder } from '../../../shared/builder';
 import * as THREE from 'three';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
+import { createDishRack } from './dish-rack';
 
 /** The hole of the sink in the counter. */
 const SINK = { x0: 4.88, x1: 5.25, z0: -5.43, z1: -4.97 };
@@ -44,6 +45,7 @@ export function createCounter(builder: Builder) {
     builder.box([east - x1, height, z1 - z0], material, [(x1 + east) / 2, y, (z0 + z1) / 2]);
   }
   createSink(builder);
+  createDishRack(builder);
   for (let z = -5.7; z < -4; z += 0.52) {
     builder.box([0.02, 0.7, 0.48], cabinet, [4.79, 0.44, z]);
     builder.box([0.02, 0.02, 0.16], builder.brass, [4.77, 0.72, z]);

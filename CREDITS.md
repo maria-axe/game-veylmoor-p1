@@ -12,7 +12,7 @@ asset, credited or not, are in the `LICENSES.md` files under `public/`.
 | Wind in the woods, "20060824.forest03" | dobroide (freesound) | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Dobroide_-_20060824.forest03_(cc-by)_(freesound).wav | birdsong filtered out, looped |
 | Crickets, "Forest ambience" | Gravity Sound | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Forest_ambience_(Gravity_Sound).wav | cut and looped |
 | Owl, "Tawny owl calling at night in Tuntorp" | W.carter | CC BY 4.0 | https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg | cut to one call, filtered |
-| Voice of Carol's grandmother: LibriTTS-R, reader Mary Herndon Bell (LibriVox) | Google | CC BY 4.0 | https://www.openslr.org/141/ | a synthetic voice made after it |
+| Song on the car radio, "Riptide" | Kevin MacLeod (incompetech.com) | CC BY 4.0 | https://incompetech.com/music/royalty-free/mp3-royaltyfree/Riptide.mp3 | shortened, levelled, mono |
 
 ## Courtesy (asked for or good practice)
 

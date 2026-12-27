@@ -24,6 +24,7 @@ import { Builder } from './shared/builder';
 import { bringBack, leaveOut, seeEverything } from './shared/layers';
 import type { Location } from './shared/location';
 import { prepareGraphics } from './shared/prepare-graphics';
+import { skipHidden } from './shared/skip-hidden';
 import { RoomVisibility } from './shared/room-visibility';
 
 /**
@@ -154,6 +155,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       builder,
       television: living.television,
       setBedroomDoor: (isOpen: boolean) => bedroom.setDoor(isOpen),
+      poseBedroomDoor: (angle: number) => bedroom.poseDoor(angle),
       dream: (door: number | null) => forest.dream(door),
       setGloom: (share: number) => void (gloom = share),
     } satisfies Stage,
@@ -217,6 +219,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
         eye.lookAt(mirror.position);
         renderer.render(scene, eye);
       }
+      skipHidden();
     },
 
     /** Hides the rooms, and the woods or the inside of the cabin, that do not show. Call once the camera is in place. */

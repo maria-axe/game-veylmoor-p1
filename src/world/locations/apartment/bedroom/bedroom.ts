@@ -53,6 +53,11 @@ export class Bedroom extends Location {
     if (this.door.isOpenNow !== isOpen) this.door.use();
   }
 
+  /** The leaf just so far open, silently: for the film. */
+  poseDoor(angle: number) {
+    this.door.pose(angle);
+  }
+
   get isDoorOpen() {
     return this.door.isOpen;
   }

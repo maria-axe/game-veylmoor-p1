@@ -9,7 +9,7 @@ import { burden } from './burden';
 import { CarolAnimation, type Pose } from './carol-animation';
 import { CarolFace } from './carol-face';
 import type { Expression } from './expressions';
-import { KNUCKLES, ROUND, type Grip } from './carol-hands';
+import { AROUND, KNUCKLES, ROUND, type Grip } from './carol-hands';
 import { OwnEyes } from './own-eyes';
 import { Carrying } from './carrying';
 import { FollowCamera } from './follow-camera';
@@ -304,7 +304,8 @@ export class Carol {
   /** Where her right hand really holds something, which may be short of where it was told to go. */
   rightPalm(into: THREE.Vector3, grip: Grip) {
     this.model.getObjectByName('RightHand')?.getWorldPosition(into);
-    return into.addScaledVector(grip.ahead, KNUCKLES).addScaledVector(grip.inward, ROUND);
+    const [ahead, middle] = grip.isCup ? [AROUND.ahead, AROUND.middle] : [KNUCKLES, ROUND];
+    return into.addScaledVector(grip.ahead, ahead).addScaledVector(grip.inward, middle);
   }
 
   /** Gives her back to the player after a film. */

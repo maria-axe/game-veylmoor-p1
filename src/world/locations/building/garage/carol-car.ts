@@ -1,7 +1,8 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { hearOwnCar, playCarDoor, playIgnition } from '../../../../audio/street-sounds';
-import { say } from '../../../../audio/voice';
+import { hearRadio, prepareRadio, turnRadioOff, turnRadioOn } from '../../../../audio/radio';
+import { say, whenQuiet } from '../../../../audio/voice';
 import type { Controls, Interactable, Seat } from '../../../../core/interaction';
 import type { Grip } from '../../../../player/carol-hands';
 import { showSubtitle } from '../../../../ui/hud';
@@ -85,6 +86,8 @@ export class CarolCar {
   /** Seconds until she says she needs petrol; 0 when she is not about to. */
   private reminder = 0;
   private hasSeenStation = false;
+  /** The long drive out of town, with the radio on: said once. */
+  private hasSetOut = false;
   /** One lamp for both headlights, lent to her flashlight while she is out of the car. Always in the scene, dark while she is away: adding it later would stall. */
   private beam = new THREE.SpotLight(0xfff0d4, 0);
   private collider: RAPIER.Collider;
@@ -239,7 +242,8 @@ export class CarolCar {
     this.tank.update(dt);
     this.hinge.rotation.y = THREE.MathUtils.damp(this.hinge.rotation.y, this.isOpen ? OPEN : 0, 7, dt);
     // the lamp inside lights up with the door, and stays while she is in there
-    const isIn = viewer.distanceTo(this.seat.position) < 0.8;
+    // moved by the story she is still in it, though her place follows a moment later
+    const isIn = this.isHeld || viewer.distanceTo(this.seat.position) < 0.8;
     this.cabinLight.isOn = this.isOpen || isIn || this.trunk.isOpen;
     // with the back open it is the one over the trunk, bright enough to find a black flashlight by
     const isAtTrunk = this.trunk.isOpen && !this.isOpen && !isIn;
@@ -259,6 +263,9 @@ export class CarolCar {
     // nobody pumps with the engine going
     if (isRunning) this.tank.isFilling = false;
     hearOwnCar(isRunning, this.speed);
+    // she gets out in the woods, and it is over
+    if (this.isOnDarkRoad && this.isOpen) turnRadioOff();
+    hearRadio(isRunning);
   }
 
   /** The lamp is the car's while she is in it, and the flashlight's when she has it in hand. */
@@ -281,13 +288,25 @@ export class CarolCar {
   private guide(dt: number, isRunning: boolean) {
     if (!isRunning) return void (this.reminder = 0);
     if (this.reminder > 0 && (this.reminder -= dt) <= 0) say('needGas');
-    if (this.tank.level >= WANTS_GAS) return void (this.hasSeenStation = false);
     const { from, to } = AVENUE.station;
+    if (this.tank.level >= WANTS_GAS) {
+      this.hasSeenStation = false;
+      if (!this.hasSetOut && !this.isOnDarkRoad && this.place.x < from - 12) this.setOut();
+      return;
+    }
     const isAtStation = Math.abs(this.place.x - (from + to) / 2) < (to - from) / 2 && this.place.z - this.garageZ < -AVENUE.road + 4 && this.place.z - this.garageZ > -AVENUE.station.back;
     if (isAtStation && !this.hasSeenStation) {
       this.hasSeenStation = true;
       say('station');
     }
+  }
+
+  /** Out of the city, with nothing ahead but the road: she turns the radio on. */
+  private setOut() {
+    this.hasSetOut = true;
+    prepareRadio();
+    say('longDrive');
+    whenQuiet(turnRadioOn);
   }
 
   private arrive(model: THREE.Object3D) {

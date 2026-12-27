@@ -11,11 +11,6 @@ const fragmentShader = /* glsl */ `
   uniform float time;
   uniform float clarity;
   uniform sampler2D picture;
-  uniform sampler2D figure;
-  // how much of her there is, how tall in the picture, and where the top of her head is
-  uniform vec3 stands;
-  // from the shoulders up, or the whole of her
-  uniform bool isNear;
   varying vec2 vUv;
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   // out of focus until it clears
@@ -24,13 +19,6 @@ const fragmentShader = /* glsl */ `
     vec3 sum = vec3(0.0);
     for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) sum += texture2D(picture, at + vec2(float(i), float(j)) * blur * 0.5).rgb;
     return sum / 25.0;
-  }
-  // someone in the picture, for a moment: her colour, and how much of her is there
-  vec4 someone(vec2 at) {
-    if (stands.x == 0.0) return vec4(0.0);
-    vec2 p = vec2((at.x - 0.507) * 1.78 / (stands.y * 0.75) + 0.5, 1.0 - (stands.z - at.y) / stands.y);
-    if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) return vec4(0.0);
-    return texture2D(figure, vec2((p.x + (isNear ? 1.0 : 0.0)) * 0.5, p.y)) * vec4(1.0, 1.0, 1.0, stands.x);
   }
   void main() {
     float grain = hash(floor(vUv * vec2(260.0, 146.0)) + fract(time) * 91.0);
@@ -50,12 +38,6 @@ const fragmentShader = /* glsl */ `
       float roll = smoothstep(0.985, 1.0, sin(vUv.y * 3.0 + time * 1.3)) * 0.02;
       vec3 image = seen(vUv + vec2(slip + roll, 0.0));
       image = mix(vec3(dot(image, vec3(0.3, 0.6, 0.1))), image, 0.35) * vec3(0.9, 1.0, 1.08) * 1.5;
-      // a pale mist behind her, for her to stand out from the dark house
-      vec2 off = (vUv - vec2(0.507, stands.z - stands.y * 0.25)) * vec2(1.78, 1.0) / (0.12 + stands.y * 0.45);
-      image += vec3(0.2, 0.25, 0.29) * exp(-dot(off, off) * 1.6) * stands.x;
-      vec4 her = someone(vUv + vec2(slip + roll, 0.0));
-      vec3 pale = mix(vec3(dot(her.rgb, vec3(0.3, 0.6, 0.1))), her.rgb, 0.4) * vec3(0.92, 1.0, 1.06);
-      image = mix(image, pale * 1.5, her.a);
       image *= 0.88 + 0.12 * sin(vUv.y * 460.0);
       color = mix(color, image + (grain - 0.5) * 0.16, smoothstep(0.0, 0.85, clarity));
     }
@@ -76,9 +58,6 @@ export class Television implements Interactable {
       time: { value: 0 },
       clarity: { value: 0 },
       picture: { value: new THREE.TextureLoader().load('textures/tv-cabin.jpg') },
-      figure: { value: new THREE.TextureLoader().load('textures/tv-grandmother.webp') },
-      isNear: { value: false },
-      stands: { value: new THREE.Vector3() },
     },
     vertexShader,
     fragmentShader,
@@ -129,12 +108,6 @@ export class Television implements Interactable {
   /** How well the cabin shows through the static, from 0, not at all, to 1. */
   set clarity(clarity: number) {
     this.material.uniforms.clarity.value = clarity;
-  }
-
-  /** Her grandmother in the picture, from 0 to 1: how tall, and how high her head is, as shares of the screen; near, only from the shoulders up. */
-  showFigure(share: number, tall = 0.13, top = 0.35, isNear = false) {
-    this.material.uniforms.isNear.value = isNear;
-    this.material.uniforms.stands.value.set(share, tall, top);
   }
 
   update(dt: number) {

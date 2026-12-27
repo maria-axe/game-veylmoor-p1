@@ -1,6 +1,6 @@
 # Scene 1: the opening film
 
-A new game opens with a film of about two and a half minutes. The player does nothing in it; `Continuar` skips it.
+A new game opens with a film of almost three minutes. The player does nothing in it; `Continuar` skips it.
 It has to flow like a film: she goes on acting while the camera moves and cuts, never standing about as in a game.
 
 ## Script
@@ -8,12 +8,12 @@ It has to flow like a film: she goes on acting while the camera moves and cuts, 
    and an owl. The crickets stop, and the door opens slowly, creaking. It is black inside. Something calls her twice; she asks who it is. By the door, dark clawed hands take her by the waist and pull her in:
    hips first, head and arms thrown back, her feet dragging behind.
 2. **False waking** (`bedroom`): she wakes frightened, says it was only a nightmare and that she needs a glass of water,
-   and tells herself to stop being silly: that is what horror films before bed do.
-3. **Kitchen** (`kitchen`): still dreaming, she drinks a glass of water. Something falls in the living room.
+   and tells herself to stop being silly: that is what horror films before bed do. She raises her hand to the door and opens it by the knob
+   (only in the dream; in the game doors open without her hand).
+3. **Kitchen** (`kitchen`): still dreaming, she takes a glass from the drying rack by the sink and drinks. Something falls in the living room.
 4. **Television** (`television`): a book on the floor. She puts it back, and the television turns on, hissing. A cabin
-   grows sharper on it, and the voice calls her through it.
-   Then her grandmother is glimpsed in the picture, for less than half a second each time and nearer each time, and gone
-   again. She says she is sorry. Her face fills the screen for a moment, and Carol screams.
+   grows sharper on it, and the voice, the villain's, calls her through it. The set dies: dark and silence. She looks round the room, nobody;
+   she looks back, and her grandmother stands right before her face. Cut to black. Her grandmother says nothing (changed 2026-12-27).
 5. **Waking** (`awake`): she wakes frightened, this time for real. The game begins by the bed.
 
 The drink and the book, from walking up to it, are seen through her eyes; everything else from outside.
@@ -43,6 +43,9 @@ The drink and the book, from walking up to it, are seen through her eyes; everyt
   the bed; `models/bedding/blanket.bin` holds the five moments, and it slides to her lap as she sits up.
 - `player/rise.ts` is her getting up from the bed: her feet stay where they are, and the rest is worked out from them.
 - What she holds is led by the thing, not the hand (`Actor.grasp`): the book has its way, and the hand stays on it.
+- Her hands have no finger bones: `player/carol-hands.ts` works out a shape for each hold (a wheel, a handle, a book, a glass or a knob).
+- `film/props/grandmother.ts` is her grandmother (MakeHuman, CC0). She is drawn once behind the black before the false waking, or the
+  graphics card would stutter just as she appears.
 - `film/stage.ts` is what the film may touch of the world; `film/crew.ts` the things and lights it brings.
 - While developing, `?film=kitchen@6` starts six seconds into that scene.
 
