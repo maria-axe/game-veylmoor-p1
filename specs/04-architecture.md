@@ -126,6 +126,21 @@ Outdoor places will be loaded only when the story gets there, so they do not slo
 sheet such as the lake is split into 8 m pieces, and nothing is drawn while none of them is in view. What `leftOut`
 in `create-world.ts` leaves out of the drawing also stops having its place worked out each frame.
 
+## Mouths that speak
+Mouths follow how loud the line is (`carolVoice`, `attendantVoice` in `audio/voice.ts`; `speak` in `player/mouth.ts`). The attendant
+in town has bones in her face. Carol and the man at the old station were made with their lips shut: `player/mouth.ts` cuts and shapes hers,
+and `player/other-mouth.ts` fits the same mouth to his face, on a small piece of skin of its own.
+
+## Doors of the cabin and the view indoors
+Both doors are a `CabinDoor` (`forest/cabin-door.ts`): offered all across the doorway, on both sides, and she steps clear of the leaf first.
+The one upstairs leads out onto the upper veranda (`forest/balcony.ts`). What is on another floor is never offered (`STOREY` in `core/interaction.ts`).
+Close to a wall the camera cuts off less of what is near the lens (`clearShare` in `player/follow-camera.ts`), or it would show what is
+behind the wall. A sloping roof needs invisible boxes that count as walls, or the view goes through it.
+On foot the view follows her height gently (`CLIMB`), so that steps do not shake it. Whatever holds the camera back must answer the same in every frame:
+against a wall a ball cast along it does not, a line does.
+In the car the view stays where the player leaves it and turns with the car; it never goes back by itself. `C` changes the view and starts it straight ahead.
+From outside the car the camera obeys the mouse at once and stops with it; only ducking under a roof and coming in by a wall are eased.
+
 ## Checking a change
 `npm run build`, then a walkthrough that walks, opens doors, turns lights on and changes floors.
 

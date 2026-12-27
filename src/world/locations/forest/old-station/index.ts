@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { say } from '../../../../audio/voice';
+import { attendantVoice, say } from '../../../../audio/voice';
 import type { Interactable } from '../../../../core/interaction';
 import { CarolAnimation } from '../../../../player/carol-animation';
+import { type MouthPlace, OtherMouth } from '../../../../player/other-mouth';
 import type { Builder, Vec3 } from '../../../shared/builder';
 import { createRandom } from '../../../shared/random';
 import type { Customer } from '../../outside/gas-station';
@@ -18,6 +19,9 @@ import { buildRoadside, createTufts } from './roadside';
 import { BACK, COUNTER_AT, DEEP, DOOR, FRONT, INSIDE, POLES, POSTS, PUMPS_AT, TALL, WIDE } from './size';
 import { buildStore } from './store';
 import { buildLitter, buildYard, CABINET, PUMP_LAMP, PUMPS } from './yard';
+
+/** On the face of the man, as in his file. */
+const HIS_MOUTH: MouthPlace = { lips: 0.7535, front: 0.1175, half: 0.036, chin: 0.702 };
 
 export interface OldStation {
   /** Where one stands to talk across the counter. */
@@ -71,13 +75,19 @@ export function buildOldStation(builder: Builder, parent: THREE.Object3D, middle
   const clerk = builder.group([middle, 0, z + COUNTER_AT - 0.85], 0, group);
   clerk.userData.isDynamic = true;
   let animation: CarolAnimation | undefined;
+  let mouth: OtherMouth | undefined;
   builder.loading.push(
     new GLTFLoader()
       .setMeshoptDecoder(MeshoptDecoder)
       .loadAsync('models/man/man.glb')
       .then((gltf) => {
-        gltf.scene.traverse((node) => (node.frustumCulled = false));
+        const skins: THREE.SkinnedMesh[] = [];
+        gltf.scene.traverse((node) => {
+          node.frustumCulled = false;
+          if (node instanceof THREE.SkinnedMesh) skins.push(node);
+        });
         animation = new CarolAnimation(gltf, 1.3, 3.5);
+        mouth = new OtherMouth(gltf.scene, skins[0], HIS_MOUTH);
         clerk.add(gltf.scene);
       }),
   );
@@ -125,7 +135,9 @@ export function buildOldStation(builder: Builder, parent: THREE.Object3D, middle
       oil.intensity = 9 + Math.sin(time * 11) * 0.5 + Math.sin(time * 4.7) * 0.6;
       // he is heavy to draw, and nobody can make him out from far off
       clerk.visible = Math.abs(viewer.x - middle) < 80;
-      if (clerk.visible) animation?.update(dt);
+      if (!clerk.visible) return;
+      animation?.update(dt);
+      mouth?.update(dt, attendantVoice());
     },
   };
 }

@@ -21,12 +21,18 @@ async function measure(id: LineId) {
   loudness.set(id, values.map((v) => Math.min(1, Math.max(0, v / loudest - 0.06) * 1.7)));
 }
 
-/** How far Carol's mouth is open, from 0 to 1: only for what she says to somebody, not for what she thinks. */
-export function carolVoice() {
-  const line = speaking && lines[speaking];
-  if (!line || !('isAloud' in line)) return 0;
-  return loudness.get(speaking!)?.[Math.floor(players.get(speaking!)!.currentTime * PER_SECOND)] ?? 0;
+/** Whether it is said by an attendant, to her face. */
+const isAttendants = (id: LineId) => lines[id].speaker === 'Attendant';
+/** Only what Carol says to somebody, not what she thinks. */
+const isAloud = (id: LineId) => 'isAloud' in lines[id];
+
+/** How far a mouth is open for the line being said, from 0 to 1; shut if it is not one of theirs. */
+function mouthFor(isTheirs: (id: LineId) => boolean) {
+  if (!speaking || !isTheirs(speaking)) return 0;
+  return loudness.get(speaking)?.[Math.floor(players.get(speaking)!.currentTime * PER_SECOND)] ?? 0;
 }
+export const carolVoice = () => mouthFor(isAloud);
+export const attendantVoice = () => mouthFor(isAttendants);
 
 /** What her face says with the line she is saying or thinking. */
 export function carolMood(): Expression | null {
@@ -79,7 +85,7 @@ function next() {
   }
   const line = lines[speaking];
   const player = players.get(speaking)!;
-  if ('isAloud' in line) measure(speaking).catch((error) => console.warn('No movement for this line', error));
+  if (isAloud(speaking) || isAttendants(speaking)) measure(speaking).catch((error) => console.warn('No movement for this line', error));
   showSubtitle(line.pt, line.seconds);
   player.volume = settings.volume;
   player.currentTime = 0;

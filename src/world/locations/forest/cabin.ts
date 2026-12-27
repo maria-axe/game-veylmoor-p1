@@ -13,6 +13,8 @@ import { corners, isOnScreen } from '../../shared/room-visibility';
 import { addFloor, HILL } from '../../shared/ground';
 import { paint } from '../outside/paint';
 import { cobwebLook, createCobweb } from '../../shared/cobweb';
+import { BALCONY_DOOR, buildBalcony } from './balcony';
+import { CabinDoor } from './cabin-door';
 import { buildOmens } from './omens';
 import { furnish } from './cabin-furniture';
 import { growWoods } from './cabin-woods';
@@ -51,6 +53,8 @@ const BRICKS = 2;
 const EAVES = 5.1;
 /** The bedroom floor, and the stair up to it along the north wall: its width, and where it runs, from the front. */
 const UPSTAIRS = TALL + 0.08;
+/** The boards of the upper veranda. */
+const PORCH_ABOVE = TALL + 0.13;
 const STAIR = 1.2;
 const [FOOT, HEAD] = [1.1, 4.9];
 const RIDGE = 10.1;
@@ -168,17 +172,24 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
 
   // upstairs
   const upper = EAVES - TALL;
-  for (const x of [FRONT, BACK]) box([0.25, upper, HALF * 2], logs, x, TALL + upper / 2, 0);
+  box([0.25, upper, HALF * 2], logs, BACK, TALL + upper / 2, 0);
+  // the front is open where the door to the veranda is, a little way up into the gable
+  const beside = HALF - BALCONY_DOOR.half;
+  for (const side of [-1, 1]) box([0.25, upper, beside], logs, FRONT, TALL + upper / 2, side * (HALF - beside / 2));
   for (const side of [-HALF, HALF]) box([deep, upper, 0.25], logs, middle, TALL + upper / 2, side);
-  const gable = new THREE.Shape();
-  gable.moveTo(-HALF, 0);
-  gable.lineTo(HALF, 0);
-  gable.lineTo(0, RIDGE - EAVES);
-  const triangle = new THREE.ExtrudeGeometry(gable, { depth: 0.24, bevelEnabled: false });
-  // the boards of the gable at the same scale as those below
-  const uv = triangle.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / BOARDS, uv.getY(i) / BOARDS);
-  for (const x of [FRONT, BACK]) builder.mesh(triangle, logs, [x - 0.12, EAVES, z], group).rotation.y = Math.PI / 2;
+  const notch = UPSTAIRS + BALCONY_DOOR.height - EAVES;
+  for (const x of [FRONT, BACK]) {
+    const gable = new THREE.Shape();
+    gable.moveTo(-HALF, 0);
+    if (x === FRONT) for (const [at, y] of [[-1, 0], [-1, 1], [1, 1], [1, 0]]) gable.lineTo(at * BALCONY_DOOR.half, y * notch);
+    gable.lineTo(HALF, 0);
+    gable.lineTo(0, RIDGE - EAVES);
+    const triangle = new THREE.ExtrudeGeometry(gable, { depth: 0.24, bevelEnabled: false });
+    // the boards of the gable at the same scale as those below
+    const uv = triangle.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / BOARDS, uv.getY(i) / BOARDS);
+    builder.mesh(triangle, logs, [x - 0.12, EAVES, z], group).rotation.y = Math.PI / 2;
+  }
   // the roof reaches forward over the upper veranda
   const slope = Math.atan((RIDGE - EAVES) / HALF);
   const [rear, front] = [BACK - 0.6, FRONT + 2.4];
@@ -251,7 +262,6 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   pane(darkGlass, FRONT + 0.13, 1.7, -2.9, Math.PI / 2, 1.35, 1.15);
   pane(darkGlass, FRONT + 0.13, TALL + 1.45, -2.7, Math.PI / 2);
   pane(darkGlass, FRONT + 0.13, TALL + 1.45, WINDOW, Math.PI / 2);
-  pane(darkGlass, FRONT + 0.13, TALL + 1.15, 0, Math.PI / 2, 0.95, 1.95);
   // one of them boarded up, badly
   for (const [y, tilt, w] of [[1.95, 0.22, 1.7], [1.55, -0.16, 1.65], [1.2, 0.07, 1.5]]) box([0.05, 0.16, w], wood, FRONT + 0.24, y, -2.9).rotation.x = tilt;
   pane(amber, middle + 1, 1.55, -HALF - 0.13, Math.PI);
@@ -271,7 +281,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   }
 
   // chairs and a little table up on the veranda, a stool and a clay pot below
-  const floor = TALL + 0.13;
+  const floor = PORCH_ABOVE;
   const chair = (at: number, turn: number) => {
     const seat = builder.group([FRONT + 1.05, floor, z + at], turn, group);
     for (const [dx, dz] of [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]]) builder.box([0.05, 0.42, 0.05], wood, [dx, 0.21, dz], seat);
@@ -366,7 +376,18 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   solid([0.1, 2.2, STAIR], [FRONT - HEAD - 0.02, 1.1, z - HALF + STAIR / 2]);
   solid([0.08, 1, STAIR], [FRONT - FOOT + 0.04, UPSTAIRS + 0.55, z - HALF + STAIR / 2]);
   // the walls of the bedroom; on the low side of the roof she stops before her head meets it
-  for (const x of [FRONT, BACK]) block3([0.3, 2.4, HALF * 2], x, 0);
+  block3([0.3, 2.4, HALF * 2], BACK, 0);
+  for (const side of [-1, 1]) block3([0.3, 2.4, beside], FRONT, side * (HALF - beside / 2));
+  // over the door, up into the gable, and the roof itself: the view must not get out there either
+  const overDoor = RIDGE - UPSTAIRS - BALCONY_DOOR.height;
+  solid([0.3, overDoor, BALCONY_DOOR.half * 2], [FRONT, RIDGE - overDoor / 2, z], true);
+  // from the top of those walls on: overlapping them, it would be a ceiling inside the wall
+  const above = TALL + 2.4;
+  for (const x of [FRONT, BACK]) for (const side of [-1, 1]) solid([0.3, RIDGE - above, HALF - BALCONY_DOOR.half], [x, (RIDGE + above) / 2, z + side * (HALF + BALCONY_DOOR.half) / 2], true);
+  for (const side of [-1, 1]) {
+    const lid = solid([deep, 0.2, HALF / Math.cos(slope) + 0.3], [middle, RIDGE + 0.05 - (HALF / 2) * Math.tan(slope), z + side * (HALF / 2)], true);
+    lid.setRotation({ x: Math.sin((side * slope) / 2), y: 0, z: 0, w: Math.cos((side * slope) / 2) });
+  }
   block3([deep, 2.4, 0.25], middle, -HALF);
   block3([deep, 2.4, 0.25], middle, HALF - 0.4);
   // boards under the roof, ties across it, the flue and the two windows from inside
@@ -384,6 +405,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   });
   addFloor((x, atZ) => {
     const at = atZ - z;
+    if (x > FRONT && x < FRONT + deck && Math.abs(at) < HALF + 0.15) return lift + PORCH_ABOVE;
     if (x < BACK || x > FRONT || Math.abs(at) > HALF) return null;
     const isWell = at < rim && x > FRONT - HEAD && x < FRONT - FOOT;
     if (!isWell) return x > FRONT - FOOT && at < rim ? null : lift + UPSTAIRS;
@@ -427,14 +449,8 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   box([0.1, DOORWAY - 0.03, DOOR * 2 - 0.04], new THREE.MeshStandardMaterial({ map: planks, roughness: 0.9 }), 0, DOORWAY / 2, -z + DOOR, hinge);
   builder.mesh(new THREE.PlaneGeometry(0.34, 0.8), scratched, [0.058, 1.2, DOOR - 0.1], hinge).rotation.y = Math.PI / 2;
   for (const x of [-0.09, 0.09]) builder.mesh(new THREE.SphereGeometry(0.045, 10, 8), builder.brass, [x, 1.05, DOOR * 2 - 0.2], hinge);
-  const shut = solid([0.2, DOORWAY, DOOR * 2], [FRONT, DOORWAY / 2, z], true);
-  // and where its leaf stands when it is open
-  const SWUNG = -1.75;
-  const [alongX, alongZ] = [Math.sin(SWUNG), Math.cos(SWUNG)];
-  const leaf = solid([0.12, DOORWAY, DOOR * 2 - 0.06], [FRONT + alongX * DOOR, DOORWAY / 2, z - DOOR + alongZ * DOOR]);
-  leaf.setRotation({ x: 0, y: Math.sin(SWUNG / 2), z: 0, w: Math.cos(SWUNG / 2) });
-  leaf.setEnabled(false);
-  let isLeafSolid = false;
+  const door = new CabinDoor(hinge, { x: FRONT, z, floor: lift, half: DOOR, height: DOORWAY, swung: -1.75, clear: [-1.1, 0.72], play: playCarDoor }, lift, solid);
+  const balcony = buildBalcony(builder, group, { front: FRONT, deck, half: HALF, z, floor: UPSTAIRS, boards: PORCH_ABOVE, lift, wood, glass: darkGlass, box, solid });
 
   const omens = buildOmens(builder, group, FRONT, z, TALL);
 
@@ -495,29 +511,18 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   growWoods(parent, FRONT, z, random, (x, at) => isTaken(x, at + CABIN_AT));
 
   // the only way to see in or out: every window is black
-  const doorway = corners([FRONT - 0.2, FRONT + 0.2], [lift, lift + DOORWAY], [z - DOOR, z + DOOR]);
+  const doorways = [
+    { leaf: door, at: corners([FRONT - 0.2, FRONT + 0.2], [lift, lift + DOORWAY], [z - DOOR, z + DOOR]) },
+    { leaf: balcony, at: corners([FRONT - 0.2, FRONT + 0.2], [lift + UPSTAIRS, lift + UPSTAIRS + BALCONY_DOOR.height], [z - BALCONY_DOOR.half, z + BALCONY_DOOR.half]) },
+  ];
 
-  let open = false;
-  let swing = 0;
   let time = 0;
   let isInside = false;
   let hasArrived = false;
   let hasEntered = false;
   /** In her dream: how far the door has opened by itself, from 0 to 1; null when awake. */
   let dream: number | null = null;
-  /** Whether she stands in the doorway, where the door cannot shut. */
-  let isInWay = false;
   let isUp = false;
-  const door: Interactable = {
-    // offered on the side of the door she is on
-    position: new THREE.Vector3(FRONT + 0.45, lift + 1.1, z + 0.35),
-    prompt: () => (isUp ? null : !open ? 'Abrir a porta' : isInWay ? null : 'Fechar a porta'),
-    use: () => {
-      open = !open;
-      shut.setEnabled(!open);
-      playCarDoor(open);
-    },
-  };
 
   const isIndoors = ({ x, z: at }: THREE.Vector3) => x < FRONT && x > BACK && Math.abs(at - z) < HALF;
   luggage.isHome = isIndoors;
@@ -527,7 +532,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     /** Which side of its walls shows from where the camera is. Call before drawing. */
     look(camera: THREE.PerspectiveCamera) {
       if (dream !== null) return { isInsideSeen: (indoors.visible = hearth.isVisible = false), isOutsideSeen: true };
-      const isThrough = swing > 0.02 && isOnScreen(doorway, camera);
+      const isThrough = doorways.some(({ leaf, at }) => leaf.swing > 0.02 && isOnScreen(at, camera));
       const isCameraIn = isIndoors(camera.position);
       const isInsideSeen = isInside || isCameraIn || isThrough;
       indoors.visible = hearth.isVisible = isInsideSeen;
@@ -535,7 +540,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     },
     /** Once all of it has arrived. */
     settle: () => keepOutOfMirrors(indoors),
-    interactables: [door, luggage, ...luggage.cases, pile, hearth, gramophone, gramophone.others] as Interactable[],
+    interactables: [door, balcony, luggage, ...luggage.cases, pile, hearth, gramophone, gramophone.others] as Interactable[],
     /** How far she is with the fire. */
     get firewood() {
       return { ...hearth.state, hasEntered };
@@ -546,11 +551,9 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       dream = door;
     },
     /** True where a thing on the floor would stop the door or the way through it, or lie in the fire. */
-    isInTheWay({ x, y, z: at }: THREE.Vector3) {
-      if (y > lift + 2) return false;
-      const isUnderDoor = x > FRONT - DOOR * 2 - 0.3 && x <= FRONT && at > z - DOOR - 0.45 && Math.hypot(x - FRONT, at - (z - DOOR)) < DOOR * 2 + 0.3;
-      const isBeforeDoor = x > FRONT - 0.3 && x < FRONT + 1.1 && Math.abs(at - z) < DOOR + 0.2;
-      return isUnderDoor || isBeforeDoor || (y < lift + 0.8 && Math.hypot(x - BACK - 0.45, at - z) < 0.8);
+    isInTheWay(spot: THREE.Vector3) {
+      const { x, y, z: at } = spot;
+      return door.isBlockedBy(spot) || balcony.isBlockedBy(spot) || (y < lift + 0.8 && Math.hypot(x - BACK - 0.45, at - z) < 0.8);
     },
     /** True from the end of the road on. */
     isAt: (viewer: THREE.Vector3) => viewer.x < ROAD_END + 20,
@@ -572,18 +575,11 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       isInside = isIndoors(viewer);
       hasEntered ||= isInside && dream === null;
       isUp = viewer.y > lift + 2;
-      isInWay = Math.abs(viewer.x - FRONT) < 0.55 && Math.abs(viewer.z - z) < DOOR + 0.3;
-      door.position.x = viewer.x < FRONT ? FRONT - 0.45 : FRONT + 0.45;
       omens.update(dt);
-      swing = dream ?? THREE.MathUtils.damp(swing, open ? 1 : 0, 4, dt);
-      hinge.rotation.y = swing * SWUNG;
-      // solid once it has swung, but never closing on her where she stands
-      const [dx, dz] = [viewer.x - FRONT, viewer.z - (z - DOOR)];
-      const along = THREE.MathUtils.clamp(dx * alongX + dz * alongZ, 0, DOOR * 2);
-      const isClear = Math.hypot(dx - alongX * along, dz - alongZ * along) > 0.33 || viewer.y > lift + 2;
-      if (!open) isLeafSolid = false;
-      else if (swing > 0.9 && isClear) isLeafSolid = true;
-      leaf.setEnabled(isLeafSolid);
+      door.update(dt, viewer, dream);
+      balcony.update(dt, viewer);
+      // what gets out of the house: less by the door upstairs
+      const swing = Math.max(door.swing, balcony.swing * 0.6);
       // loudest by the hearth, muffled upstairs, and only a little of it out of an open door
       const near = THREE.MathUtils.clamp(1.15 - Math.hypot(viewer.x - BACK, viewer.z - z) / 9, 0.25, 1);
       hearth.isInReach = gramophone.isInReach = isInside && !isUp;

@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { attendantVoice } from '../../../../audio/voice';
+import { speak } from '../../../../player/mouth';
 import type { Builder, Vec3 } from '../../../shared/builder';
 import { paint } from '../paint';
 
@@ -228,6 +230,24 @@ function dress(model: THREE.Object3D, name: string) {
   bone('Head').attach(hat);
 }
 
+/** How far her jaw drops at the loudest of what she says, and how far her lips come forward with it, in radians. */
+const [JAW, LIPS] = [0.12, 0.1];
+
+/** Moves her mouth with her voice, by the bones of her face. */
+function createSpeech(model: THREE.Object3D) {
+  const [jaw, upper, lower] = ['MJaw', 'MUpperLip', 'MBottomLip'].map((name) => model.getObjectByName(`Bip01_${name}`)!);
+  const now = { talk: 0, round: 0 };
+  let time = 0;
+  /** Call after the clip has set her bones. */
+  return (dt: number) => {
+    time += dt;
+    speak(now, attendantVoice(), time, dt);
+    jaw.rotateZ(JAW * now.talk * (1 - 0.35 * now.round));
+    lower.rotateZ(LIPS * now.round);
+    upper.rotateZ(-LIPS * now.round);
+  };
+}
+
 /**
  * The woman at the till: an avatar of Microsoft's Rocketbox library (see public/models/attendant), in the shop's
  * apron and cap, standing and waiting.
@@ -235,6 +255,7 @@ function dress(model: THREE.Object3D, name: string) {
 export function buildAttendant(builder: Builder, position: Vec3, turn: number, name: string) {
   const group = builder.group(position, turn);
   let mixer: THREE.AnimationMixer | undefined;
+  let speech: ReturnType<typeof createSpeech> | undefined;
   builder.loading.push(
     loader.loadAsync('models/attendant/woman.glb').then(({ scene, animations }) => {
       // while she still stands as the file was made
@@ -242,8 +263,15 @@ export function buildAttendant(builder: Builder, position: Vec3, turn: number, n
       mixer = new THREE.AnimationMixer(scene);
       mixer.clipAction(animations[0]).play();
       mixer.update(0);
+      speech = createSpeech(scene);
       group.add(scene);
     }),
   );
-  return { group, update: (dt: number) => mixer?.update(dt) };
+  return {
+    group,
+    update(dt: number) {
+      mixer?.update(dt);
+      speech?.(dt);
+    },
+  };
 }

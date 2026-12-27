@@ -70,6 +70,8 @@ export interface Gadget {
 export type Sees = (from: THREE.Vector3, to: THREE.Vector3) => boolean;
 
 const REACH = 1.2;
+/** What is further than this above or below the middle of her body is on another floor. */
+const STOREY = 2;
 /** How far from the middle of the view a thing can be: 55 degrees to each side. */
 const VIEW = THREE.MathUtils.degToRad(55);
 /** Closer than this she is on top of it, and the direction to it means nothing. */
@@ -99,7 +101,7 @@ export function pickTarget(items: Interactable[], from: THREE.Vector3, view: THR
       const x = point.x - from.x;
       const z = point.z - from.z;
       const distance = Math.hypot(x, z);
-      if (distance > REACH + (isCurrent ? 0.1 : 0)) continue;
+      if (distance > REACH + (isCurrent ? 0.1 : 0) || Math.abs(point.y - from.y) > STOREY) continue;
       const angle = distance < ON_TOP ? 0 : Math.acos(THREE.MathUtils.clamp((x * view.x + z * view.z) / distance, -1, 1));
       if (angle > VIEW + (isCurrent ? 0.15 : 0)) continue;
       const score = angle + DISTANCE_WEIGHT * distance - (isCurrent ? KEEP : 0);

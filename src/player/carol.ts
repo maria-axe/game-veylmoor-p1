@@ -151,8 +151,7 @@ export class Carol {
     this.animation?.setPose(seat.pose);
     // looking where the car looks
     if (seat.car) {
-      this.camera.yaw = seat.turn + Math.PI;
-      this.camera.pitch = this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH;
+      this.camera.start(seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH);
     }
   }
 
@@ -204,8 +203,7 @@ export class Carol {
     if (input.takeView() && this.seat?.car) {
       this.isFirstPerson = !this.isFirstPerson;
       // each view starts looking straight ahead
-      this.camera.yaw = this.seat.turn + Math.PI;
-      this.camera.pitch = this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH;
+      this.camera.start(this.seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH);
     }
     if (this.seat) {
       const jumps = input.takeJump();
@@ -261,7 +259,6 @@ export class Carol {
 
   /** Drives the car she is in, and goes along with it. */
   private ride(seat: Seat, car: NonNullable<Seat['car']>, dt: number, input: Input) {
-    const start = seat.position.clone();
     const before = seat.position.clone();
     const move = input.move();
     // with the door open the pedals do nothing
@@ -270,12 +267,8 @@ export class Carol {
     this.model.position.add(before.subVectors(seat.position, before));
     this.model.rotation.y += turned;
     this.camera.yaw += turned;
-    // while the car rolls the view goes back behind it, soon after the mouse is left alone
-    const isRolling = seat.position.distanceTo(start) > 0.3 * dt;
-    if (isRolling || Math.hypot(move.x, move.y) > 0.1) {
-      const rate = this.unlooked > 0.35 ? 5 : 1.2;
-      this.camera.ease(seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH, 1 - Math.exp(-rate * dt));
-    }
+    // the view stays where the player left it, and turns with the car; all but straight ahead, it settles in the middle
+    if (this.unlooked > 0.35) this.camera.settle(seat.turn + Math.PI, 1 - Math.exp(-3 * dt));
     this.body.setTranslation(car.exit, true);
     this.body.setNextKinematicTranslation(car.exit);
   }
