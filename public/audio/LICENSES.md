@@ -62,9 +62,9 @@ reference.
 - `breath.mp3`: made for the game by script
 
 `nightmare`, `who_is_it`, `silly`: Carol, Chatterbox Turbo (MIT; inaudible watermark) with the Piper Kristin reference.
-`call`: her grandmother, Chatterbox Turbo (MIT; inaudible watermark) with reader 4800 (Mary Herndon Bell) of the Piper libritts_r voice as reference
+`grandmother-call`: her grandmother, Chatterbox Turbo (MIT; inaudible watermark) with reader 4800 (Mary Herndon Bell) of the Piper libritts_r voice as reference
 (LibriVox recordings; dataset LibriTTS-R, CC BY 4.0, https://www.openslr.org/141/), slowed, with a slight echo.
-`call_tv`: `call` as heard through a television.
+`grandmother-call-tv`: `grandmother-call` as heard through a television.
 
 `menu/song.mp3`, the song of the intro and the menu, made for the game: the words are the game's own, put into English;
 melody, voice and playing generated with ACE-Step 1.5 (MIT, https://github.com/ace-step/ACE-Step-1.5 ; its authors allow

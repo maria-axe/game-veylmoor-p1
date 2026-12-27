@@ -91,6 +91,8 @@ menus and action prompts.
   must be placed at `-DROP`; feet, wheels and cameras ask `groundHeight` in `shared/ground.ts`.
 - `outside/greenery/` has the trees, the plants (`Bed` joins a whole bed in one piece) and the planting of the median.
 - `shared/timber.ts` cuts old planks and beams (the pier, the fence); `shared/cobweb.ts` hangs old webs in corners (the cabin, the old station).
+- Mirrors and the lake use the shaders of the screen (`shared/reflection.ts`), which halves what has to be compiled. A shader that codes a colour for the
+  screen by itself (`linearToOutputTexel`) must leave it alone when `toneMappingExposure` is below zero, as `forest-sky.ts` does.
 - `shared/sway.ts` (wind) and `shared/cut-out.ts` (leaf pictures) serve the city and the forest alike.
 - `shared/sway.ts` has one wind for the whole world, with gusts that travel; each material says how it gives with `kind`.
 - `shared/passage.ts` holds Carol's body and the way she came, for the graphics card: boughs turn aside round the trunk and
@@ -120,7 +122,8 @@ is compiled twice. What is see-through writes no depth: give it a depth-only cop
 Outdoor places will be loaded only when the story gets there, so they do not slow down the apartment.
 
 ## Reflections and far places
-`spareReflection` (`shared/reflection.ts`) is used by every mirror and by the lake: it draws only what shows. What `leftOut`
+`spareReflection` (`shared/reflection.ts`) is used by every mirror and by the lake: it draws only what shows. A wide
+sheet such as the lake is split into 8 m pieces, and nothing is drawn while none of them is in view. What `leftOut`
 in `create-world.ts` leaves out of the drawing also stops having its place worked out each frame.
 
 ## Checking a change

@@ -1,6 +1,5 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
-import type { Reflector } from 'three/addons/objects/Reflector.js';
 import type { Stage } from '../film/stage';
 import { objective } from '../story/objective';
 import { APARTMENT_ROOMS, apartmentDoorways } from './locations/apartment/apartment-rooms';
@@ -23,7 +22,7 @@ import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
 import { bringBack, leaveOut, seeEverything } from './shared/layers';
 import type { Location } from './shared/location';
-import { breathe, drawByParts, drawWhole, prepareGraphics } from './shared/prepare-graphics';
+import { breathe, compileShaders, drawByParts, drawWhole, uploadTextures } from './shared/prepare-graphics';
 import { skipHidden } from './shared/skip-hidden';
 import { RoomVisibility } from './shared/room-visibility';
 
@@ -138,6 +137,8 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   // far down the avenue the fog has long swallowed her building and all in it
   const leaveOutFarOff = leftOut(scene, street.parts, (box) => box.min.x > -8.5 && box.min.z <= streetZ + 15);
 
+  let pictures: Promise<void> | undefined;
+
   const rehearse = async (renderer: THREE.WebGLRenderer) => {
     const eye = seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -206,10 +207,17 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     /** Resolves when all the furniture has arrived. */
     ready,
 
+    /** Sends the pictures to the graphics card, one at a time: light enough to go on behind the film of the intro. */
+    async sendPictures(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
+      await ready;
+      await (pictures ??= uploadTextures(renderer, scene, isHurried));
+    },
+
     /** Draws everything a little at a time behind the menu, so that there is less to wait for later, until isHurried says the player is waiting. */
     async warmUp(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
       await ready;
-      await prepareGraphics(renderer, scene, [null, (builder.mirrors[0] as Reflector).getRenderTarget()], isHurried);
+      await (pictures ??= uploadTextures(renderer, scene, isHurried));
+      await compileShaders(renderer, scene, isHurried);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       await drawByParts(renderer, scene, seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200)), isHurried);
       if (!isHurried()) await rehearse(renderer);

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const wait = (time: number) => new Promise((done) => setTimeout(done, time));
 
 /** Sends the pictures to the graphics card a few at a time, so the screen keeps moving. */
-async function uploadTextures(renderer: THREE.WebGLRenderer, scene: THREE.Scene, isHurried: () => boolean) {
+export async function uploadTextures(renderer: THREE.WebGLRenderer, scene: THREE.Scene, isHurried: () => boolean) {
   const textures = new Set<THREE.Texture>();
   scene.traverse((object) => {
     for (const material of [(object as THREE.Mesh).material].flat()) {
@@ -16,9 +16,8 @@ async function uploadTextures(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
   let count = 0;
   for (const texture of textures) {
     renderer.initTexture(texture);
-    if (++count % 4) continue;
-    if (isHurried()) await wait(0);
-    else await breathe(renderer);
+    if (!isHurried()) await breathe(renderer);
+    else if (++count % 8 === 0) await wait(0);
   }
 }
 
@@ -39,9 +38,9 @@ class Part extends THREE.Object3D {
 /**
  * Has the shaders compiled without drawing, material by material, each finished before the next is asked for: all at
  * once they keep the graphics card from anything else for up to half a minute. Once isHurried says so the rest goes in one go,
- * which is the quickest. The screen and the mirrors (any render target) need different ones.
+ * which is the quickest. Mirrors and the film use those of the screen (reflection.ts, lens.ts).
  */
-async function compileShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, targets: (THREE.WebGLRenderTarget | null)[], isHurried: () => boolean) {
+export async function compileShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene, isHurried: () => boolean) {
   const eye = new THREE.PerspectiveCamera();
   const users = new Map<THREE.Material, THREE.Object3D[]>();
   scene.traverse((object) => {
@@ -50,29 +49,13 @@ async function compileShaders(renderer: THREE.WebGLRenderer, scene: THREE.Scene,
       else users.set(material, [object]);
     }
   });
-  const compile = <T>(target: THREE.WebGLRenderTarget | null, run: () => T) => {
-    // set again each time: other drawing may happen while we wait
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.setRenderTarget(target);
-    const result = run();
-    renderer.setRenderTarget(null);
-    return result;
-  };
-  for (const target of targets) {
-    for (const things of users.values()) {
-      if (isHurried()) break;
-      const before = renderer.info.programs!.length;
-      compile(target, () => renderer.compile(new Part(things), eye, scene));
-      if (renderer.info.programs!.length > before) await breathe(renderer);
-    }
-    if (isHurried()) await compile(target, () => renderer.compileAsync(scene, eye));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  for (const things of users.values()) {
+    if (isHurried()) return void (await renderer.compileAsync(scene, eye));
+    const before = renderer.info.programs!.length;
+    renderer.compile(new Part(things), eye, scene);
+    if (renderer.info.programs!.length > before) await breathe(renderer);
   }
-}
-
-/** Gets textures and shaders ready, without drawing. */
-export async function prepareGraphics(renderer: THREE.WebGLRenderer, scene: THREE.Scene, targets: (THREE.WebGLRenderTarget | null)[], isHurried: () => boolean) {
-  await uploadTextures(renderer, scene, isHurried);
-  await compileShaders(renderer, scene, targets, isHurried);
 }
 
 /** The layer of what is drawn in the part at hand. */

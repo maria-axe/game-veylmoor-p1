@@ -51,6 +51,8 @@ export async function createGame() {
   let isHurried = false;
   /** Gets pictures and shaders ready and draws all there is once, by parts that hold the page up for a moment each; asked for again, it goes on with the same. */
   const warmUp = () => (warmed ??= Promise.all([level.ready, carol.ready]).then(() => level.warmUp(renderer, () => isHurried)));
+  /** The part of it that is light enough to go on behind the film of the intro. */
+  const sendPictures = () => Promise.all([level.ready, carol.ready]).then(() => level.sendPictures(renderer, () => isHurried));
 
   /** Loads and enters the game: from the beginning, or from where a saved one stopped. onEnter: the first picture is about to be seen. */
   async function play(from: Checkpoint | null, onEnter: () => void) {
@@ -93,5 +95,5 @@ export async function createGame() {
     gameFrame(dt);
   });
 
-  return { play, warmUp };
+  return { play, sendPictures, warmUp };
 }

@@ -26,16 +26,16 @@ game.then(
   },
   (error) => console.error('Could not build the game', error),
 );
-// whatever the graphics card is given holds up the pictures of the film, on a first visit for half a minute: it gets nothing until the menu has come to rest
+// whatever the graphics card is given holds up the pictures of the film, on a first visit for many seconds: it gets only pictures, one at a time, until the menu has come to rest
 game
-  .then(async ({ warmUp }) => {
-    await intro.rested;
+  .then(async ({ sendPictures, warmUp }) => {
+    await Promise.all([sendPictures(), intro.rested]);
     await warmUp();
   })
   .catch((error) => console.error('Could not prepare the game', error));
 
 let isPlaying = false;
-// 'click' and not 'pointerdown': phones only allow sound and full screen on release
+// the first click fills the screen, that of the intro too. 'click' and not 'pointerdown': phones only allow sound and full screen on release
 addEventListener('click', () => {
   if (isPlaying || !document.fullscreenEnabled || document.fullscreenElement) return;
   document.documentElement.requestFullscreen().catch(() => {});

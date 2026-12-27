@@ -61,7 +61,9 @@ const fragmentShader = `
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
     // down among the trees it is the same mist everything else sinks into
-    gl_FragColor.rgb = mix(linearToOutputTexel(vec4(haze, 1.0)).rgb, gl_FragColor.rgb, smoothstep(0.0, 0.26, dir.y)) + dither(gl_FragCoord.xy);
+    // (in the lake it is kept as light: see reflection.ts)
+    vec3 low = toneMappingExposure >= 0.0 ? linearToOutputTexel(vec4(haze, 1.0)).rgb : haze;
+    gl_FragColor.rgb = mix(low, gl_FragColor.rgb, smoothstep(0.0, 0.26, dir.y)) + dither(gl_FragCoord.xy);
   }
 `;
 

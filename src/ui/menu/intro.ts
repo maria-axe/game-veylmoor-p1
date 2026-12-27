@@ -48,6 +48,8 @@ export function createIntro() {
   });
   /** How much of the menu's sound is left as the game takes over, from 1 to 0. */
   let left = 1;
+  /** How much of the song is left once the film is skipped, from 1 to 0. */
+  let sung = 1;
   /** How far the night has come up after the song, from 0 to 1. */
   let risen = 0;
   // phones get smaller pictures, which are quicker to arrive
@@ -56,7 +58,7 @@ export function createIntro() {
   house.src = `video/house${size}.mp4`;
   house.addEventListener('loadedmetadata', () => (house.currentTime = HOUSE_FROM), { once: true });
 
-  /** What leads to the menu, which can be skipped, and the words of the song, which go on with it. */
+  /** What leads to the menu, and the words of the song: all of it can be skipped. */
   let arrival: Animation[] = [];
   let words: Animation[] = [];
   let hasBegun = false;
@@ -123,6 +125,10 @@ export function createIntro() {
     film.pause();
     showHouse();
     arrive();
+    // the song goes with the film, and the woods are heard at once
+    dropWords();
+    fade(0.8, (share) => (sung = 1 - share), () => music.pause());
+    hearNight(1.5);
   }
 
   /** The house goes on breathing where the film ended: its mist drifts and its trees sway. */
@@ -131,7 +137,7 @@ export function createIntro() {
   }
 
   function setVolumes() {
-    music.volume = settings.volume * left;
+    music.volume = settings.volume * left * sung;
     for (const { sound, loud } of night) sound.volume = settings.volume * loud * left * risen;
   }
 
@@ -148,10 +154,15 @@ export function createIntro() {
     next();
   }
 
-  function hearNight() {
+  function hearNight(seconds: number) {
     if (left < 1) return;
     for (const { sound } of night) sound.play().catch(() => {});
-    fade(4, (share) => (risen = share));
+    fade(seconds, (share) => (risen = share));
+  }
+
+  function dropWords() {
+    words.forEach((animation) => animation.cancel());
+    lines.replaceChildren();
   }
 
   function silence() {
@@ -184,11 +195,9 @@ export function createIntro() {
   find('#skip').textContent = touches ? 'Tap to skip' : 'Click to skip';
   updateSettings();
   film.addEventListener('ended', showHouse);
-  music.addEventListener('ended', hearNight);
-  begin.addEventListener('click', (event) => {
-    event.stopPropagation();
-    play();
-  });
+  music.addEventListener('ended', () => hearNight(4));
+  // the click goes on to the page, which fills the screen with it (main.ts)
+  begin.addEventListener('click', play);
   if (isSkipped) {
     begin.hidden = true;
     showHouse();
@@ -208,8 +217,7 @@ export function createIntro() {
     updateSettings,
     /** The sound of the menu dies away. */
     hush() {
-      words.forEach((animation) => animation.cancel());
-      lines.replaceChildren();
+      dropWords();
       fade(1.5, (share) => (left = 1 - share), silence);
     },
     /** Lets go of it all: the game has taken over. */

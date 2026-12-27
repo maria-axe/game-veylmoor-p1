@@ -6,15 +6,16 @@ the branches overhead, the trail, the cabin across the reeds, the claw marks by 
 That is the menu, and it arrives as the song ends: the letters of VEYLMOOR come down one at a time, as lightly as ash,
 then blood runs down over them, and last come the buttons. The cabin is not seen in the first part of the song. The lamp by the door flickers (only here: in the game the house is dark), and beside it the spider hangs on its thread from the web,
 lets itself down, stirs and climbs again, once in each round of the loop. A touch or a key goes straight
-to the menu, over which the song sings on; after it, wind and crickets.
+to the menu: the song stops and wind and crickets come in at once, as they do when it ends by itself.
+The first click fills the screen, that of the intro too.
 
 - The film (`public/video/intro.mp4`) and the living picture behind the menu (`house.mp4`, a loop) are recorded in the
   game's own woods, with its own cabin. So the intro starts at once and hides the wait: the world is built while it plays,
   and the phone does not have to draw it. When the woods or the cabin change to the eye, record both again.
   The recording may cost what the game may not: whole trees on the far shore, a moon that throws real shadows, shafts of its light, twice the size.
 - `ui/menu/blood.ts` works the blood out drop by drop and lights it; it stops after 14 s.
-- The graphics card needs half a minute on a first visit (nothing kept yet) to get shaders and pictures ready and see everything once, and holds up the film
-  meanwhile: measure with empty caches. So all of it (`prepareGraphics`, `drawByParts`) begins only when
+- The graphics card needs half a minute on a first visit (nothing kept yet) to get shaders ready and see everything once, and holds up the film
+  meanwhile: measure with empty caches. So all of it (`compileShaders`, `drawByParts`) but the pictures, which go one at a time (`uploadTextures`), begins only when
   the menu has come to rest; a player who does not wait has the rest of it behind the loading screen.
 - The northern lights are only in the recording, not in the game.
 - `ui/menu/intro.ts` lays out everything at once as browser animations, which go on while the page is held up.
