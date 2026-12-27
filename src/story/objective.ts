@@ -22,11 +22,11 @@ export interface Progress {
   /** The hearth of the cabin: logs in her arms, logs in it, and how many it takes. */
   firewood: { carried: number; laid: number; needed: number; isLit: boolean; hasEntered: boolean };
   /** In the back of the car: her flashlight, and the suitcases she fetches once the fire burns. */
-  things: { isFlashlightLeft: boolean; suitcases: { brought: number; isCarrying: boolean; areInCar: boolean; needed: number } };
+  things: { isFlashlightLeft: boolean; suitcases: { brought: number; carried: number; areInCar: boolean; needed: number } };
 }
 
-function aboutSuitcases({ brought, isCarrying, areInCar, needed }: Progress['things']['suitcases']) {
-  if (isCarrying) return 'Leve a mala para dentro e deixe onde quiser';
+function aboutSuitcases({ brought, carried, areInCar, needed }: Progress['things']['suitcases']) {
+  if (carried) return carried > 1 ? 'Leve as malas para dentro e deixe onde quiser' : 'Leve a mala para dentro e deixe onde quiser';
   // what comes after is not written yet
   if (brought >= needed) return '';
   return areInCar ? `Pegue as suas malas no porta-malas (${brought} de ${needed})` : `Leve as suas malas para dentro (${brought} de ${needed})`;

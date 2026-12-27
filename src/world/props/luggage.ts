@@ -14,8 +14,10 @@ const SCALE = 0.85;
 const [FEET, HIGH, FAR, NEAR] = [-0.75, 0.55, 1.35, 0.34];
 /** Seconds it takes from her hand to where it stands. */
 const LOWERING = 0.4;
-/** How strongly the place meant for it shows. */
-const GHOST = 0.14;
+/** How far off she has to go before one she has put down is offered to her again while she holds the other. */
+const AWAY = 2.2;
+/** While she is still this near to where she took one up, the other beside it comes before putting this one back. */
+const STEP = 0.8;
 
 interface Spot {
   foot: THREE.Vector3;
@@ -30,6 +32,8 @@ class Suitcase implements Interactable {
   readonly bounds = new THREE.Box3();
   readonly size = new THREE.Vector3();
   isPlaced = false;
+  /** Just put down: it is not offered again until she has gone off or put down the other too, or it would be in the way of that one. */
+  private isLeft = false;
   private solid?: RAPIER.Collider;
   private marker?: ReturnType<Surfaces['addBox']>;
   private from = new THREE.Vector3();
@@ -69,7 +73,8 @@ class Suitcase implements Interactable {
   }
 
   prompt() {
-    return this.isPlaced && this.lowered >= 1 && !burden.left && !burden.load ? 'Pegar a mala' : null;
+    const isHandFree = !burden.load && (!burden.left || !burden.right) && !(this.isLeft && (burden.left || burden.right));
+    return this.isPlaced && this.lowered >= 1 && isHandFree ? 'Pegar a mala' : null;
   }
 
   use() {
@@ -80,11 +85,12 @@ class Suitcase implements Interactable {
     this.isPlaced = false;
     this.solid!.setEnabled(false);
     this.marker?.move(null);
-    burden.left = this.object;
+    burden[burden.left ? 'right' : 'left'] = this.object;
   }
 
   putDown(host: THREE.Object3D, { foot, turn }: Spot) {
-    burden.left = null;
+    burden[burden.right === this.object ? 'right' : 'left'] = null;
+    this.isLeft = true;
     host.attach(this.object);
     this.isPlaced = true;
     this.lowered = 0;
@@ -107,7 +113,10 @@ class Suitcase implements Interactable {
     return into.set(-(min.x + max.x) / 2, -min.y, -(min.z + max.z) / 2).applyQuaternion(turn).add(foot);
   }
 
-  update(dt: number) {
+  /** viewer: the position of Carol. */
+  update(dt: number, viewer: THREE.Vector3) {
+    const isEmptyHanded = !burden.left && !burden.right;
+    if (isEmptyHanded || viewer.distanceTo(this.position) > AWAY) this.isLeft = false;
     if (!this.isPlaced || this.lowered >= 1) return;
     this.lowered = Math.min(1, this.lowered + dt / LOWERING);
     const share = THREE.MathUtils.smootherstep(this.lowered, 0, 1);
@@ -118,8 +127,8 @@ class Suitcase implements Interactable {
 }
 
 /**
- * Carol's two suitcases, carried one at a time by the handle. She can stand one on anything that
- * holds it within her reach, where a pale shape shows it, and take it up again.
+ * Carol's two suitcases, carried by the handle, one in each hand. She can stand one on anything that
+ * holds it within her reach, and take it up again.
  */
 export class Luggage implements Interactable {
   readonly cases = Array.from({ length: SUITCASES }, () => new Suitcase());
@@ -135,11 +144,9 @@ export class Luggage implements Interactable {
   private host!: THREE.Object3D;
   private taken = 0;
   private spot: Spot | null = null;
-  /** The pale shape of each. */
-  private ghosts: THREE.Object3D[] = [];
-  private haze = new THREE.MeshBasicMaterial({ color: 0xcfd6e0, transparent: true, opacity: 0, depthWrite: false });
-  private last = new THREE.Vector3();
-  private stillness = 0;
+  private held = 0;
+  /** Where she stood when she took the last one. */
+  private tookAt = new THREE.Vector3(0, -Infinity, 0);
 
   constructor(builder: Builder) {
     this.ready = loadModel('vintage_suitcase').then((model) => {
@@ -153,18 +160,12 @@ export class Luggage implements Interactable {
     this.surfaces = surfaces;
     this.host = host;
     for (const suitcase of this.cases) suitcase.introduce(surfaces);
-    this.ghosts = this.cases.map(({ object }) => {
-      const ghost = object.clone();
-      ghost.traverse((node) => node instanceof THREE.Mesh && (node.material = this.haze));
-      // it has no place of its own that it could be left out with
-      ghost.userData.isRoaming = true;
-      host.add(ghost);
-      return ghost;
-    });
   }
 
+  /** The one she would put down next: the right hand first. */
   private get inHand() {
-    return this.cases.find((suitcase) => suitcase.object === burden.left);
+    const next = burden.right ?? burden.left;
+    return this.cases.find((suitcase) => suitcase.object === next);
   }
 
   get isAllTaken() {
@@ -178,7 +179,7 @@ export class Luggage implements Interactable {
 
   get state() {
     const brought = this.cases.filter((suitcase) => suitcase.isPlaced && this.isHome(suitcase.position)).length;
-    return { brought, isCarrying: this.inHand !== undefined, areInCar: !this.isAllTaken, needed: SUITCASES };
+    return { brought, carried: this.cases.filter(({ object }) => object === burden.left || object === burden.right).length, areInCar: !this.isAllTaken, needed: SUITCASES };
   }
 
   /** The next one out of the car. */
@@ -187,7 +188,8 @@ export class Luggage implements Interactable {
   }
 
   prompt() {
-    return this.spot && this.inHand ? 'Deixar a mala aqui' : null;
+    if (!this.spot || !this.inHand) return null;
+    return burden.left && burden.right ? 'Deixar uma mala aqui' : 'Deixar a mala aqui';
   }
 
   use() {
@@ -198,7 +200,11 @@ export class Luggage implements Interactable {
   /** Finds the place the player looks at, or the one just ahead of her. */
   aim(camera: THREE.Camera, from: THREE.Vector3) {
     const suitcase = this.inHand;
-    this.spot = suitcase && this.surfaces ? this.find(this.surfaces, suitcase, camera, from) : null;
+    const held = this.state.carried;
+    if (held > this.held) this.tookAt.copy(from);
+    this.held = held;
+    const isTakingBoth = from.distanceTo(this.tookAt) < STEP && this.cases.some((one) => one.prompt() && one.position.distanceTo(from) < AWAY);
+    this.spot = suitcase && this.surfaces && !isTakingBoth ? this.find(this.surfaces, suitcase, camera, from) : null;
     if (this.spot) this.position.copy(this.spot.foot);
   }
 
@@ -249,19 +255,6 @@ export class Luggage implements Interactable {
   }
 
   update(dt: number, viewer: THREE.Vector3) {
-    for (const suitcase of this.cases) suitcase.update(dt);
-    if (!this.surfaces) return;
-    // only once she slows down: it would run ahead of her all the way from the car
-    const isStill = viewer.distanceTo(this.last) < 0.5 * dt;
-    this.last.copy(viewer);
-    this.stillness = isStill ? this.stillness + dt : 0;
-    const { spot, haze } = this;
-    haze.opacity = THREE.MathUtils.damp(haze.opacity, spot && this.stillness > 0.15 ? GHOST : 0, spot ? 8 : 30, dt);
-    const suitcase = this.inHand;
-    this.ghosts.forEach((ghost, i) => (ghost.visible = haze.opacity > 0.005 && this.cases[i] === suitcase));
-    if (!spot || !suitcase) return;
-    const ghost = this.ghosts[this.cases.indexOf(suitcase)];
-    ghost.quaternion.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, spot.turn);
-    this.host.worldToLocal(suitcase.stand(ghost.position, spot.foot, ghost.quaternion));
+    for (const suitcase of this.cases) suitcase.update(dt, viewer);
   }
 }

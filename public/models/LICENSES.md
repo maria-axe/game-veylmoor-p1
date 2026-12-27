@@ -1,6 +1,6 @@
 # 3D models and textures
 
-All from Poly Haven (https://polyhaven.com), CC0 licence, except `vehicles/` (below). Each folder name in `public/models/` is the
+All from Poly Haven (https://polyhaven.com), CC0 licence, except `vehicles/` and `attendant/` (below). Each folder name in `public/models/` is the
 model name on the site. Textures in `public/textures/`: old_wood_floor (floor), decrepit_wallpaper (wall),
 wool_boucle (wool), floor_tiles_06 (bathfloor), checkered_pavement_tiles (kitchenfloor),
 long_white_tiles (kitchentile), rough_linen (linen), concrete_floor_worn_001 (garagefloor) and concrete_wall_008
@@ -35,3 +35,8 @@ sandstone_blocks_08, brick_wall_10, brick_wall_09, brick_wall_02, red_bricks_04)
 (`hands/LICENSE.txt`). The claws, skin and arms are added in the game.
 
 `bedding/blanket.bin`: made for the game, the shapes of the blanket from a cloth simulation.
+
+`attendant/woman.glb`: the avatar "Female_Adult_01" and the animation "f_idle_neutral_01" of the Microsoft Rocketbox
+Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), Copyright (c) 2020 Microsoft, MIT licence
+(`attendant/LICENSE.md`). Changed here: converted to GLB, in metres, the textures reduced, the shirt recoloured dark
+grey, the idle kept at half its rate. Her apron and cap are made in the game.

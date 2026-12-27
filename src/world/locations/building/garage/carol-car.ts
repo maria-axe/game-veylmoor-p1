@@ -11,7 +11,7 @@ import { keepOutOfTrunk, weather } from './car-paint';
 import { Tank } from './fuel';
 import { FLOOR, INSIDE, Trunk } from './trunk';
 import { isFootOnly } from '../../forest/cabin';
-import { groundHeight } from '../../../shared/ground';
+import { groundHeight, isDirt } from '../../../shared/ground';
 import { CEILING, HALF } from './size';
 import { createShadowMaterial } from './vehicles';
 
@@ -20,15 +20,19 @@ const WANTS_GAS = 0.5;
 
 /** How far the driver's door swings, as the model says. */
 const OPEN = THREE.MathUtils.degToRad(-62);
-/** Metres a second, and a second each second: slower indoors than out in the street. */
-const FASTEST = 14;
+/** Metres a second, and a second each second: slower on the dirt road, and slower still indoors. */
+const FASTEST = 21;
+const FASTEST_ON_DIRT = 17.5;
 const FASTEST_INSIDE = 6;
 const FASTEST_BACK = 4;
 /** All she gets out of an empty tank, so that she is never left stranded. */
 const FASTEST_DRY = 2.5;
-const PULL = 4.5;
-const BRAKES = 11;
-const ROLLING = 1.1;
+const PULL = 5.8;
+const PULL_INSIDE = 4.5;
+const BRAKES = 16;
+const ROLLING = 1.6;
+/** The furthest it goes between two looks for something in its way. */
+const STRIDE = 0.35;
 /** The front wheels at full lock, and the steering wheel as far as her hands follow it. */
 const LOCK = 0.66;
 const WHEEL_TURN = 0.75;
@@ -422,40 +426,52 @@ export class CarolCar {
     if (brake || throttle * this.speed < 0) slow(BRAKES);
     else if (Math.abs(throttle) > 0.1) {
       const inside = this.isInGarage();
-      const fastest = this.tank.isEmpty ? FASTEST_DRY : inside ? FASTEST_INSIDE : FASTEST;
-      this.speed = THREE.MathUtils.clamp(this.speed + throttle * PULL * dt, -Math.min(FASTEST_BACK, fastest), fastest);
+      const fastest = this.tank.isEmpty ? FASTEST_DRY : inside ? FASTEST_INSIDE : isDirt(this.place.z) ? FASTEST_ON_DIRT : FASTEST;
+      // coming off the asphalt faster than the new ground allows, it loses speed and does not drop at once
+      const most = inside ? fastest : Math.max(fastest, Math.abs(this.speed) - BRAKES * 0.4 * dt);
+      this.speed = THREE.MathUtils.clamp(this.speed + throttle * (inside ? PULL_INSIDE : PULL) * dt, -Math.min(FASTEST_BACK, most), most);
     }
     else slow(ROLLING);
-    this.steering += THREE.MathUtils.clamp(steer - this.steering, -2.2 * dt, 2.2 * dt);
+    const pace = Math.abs(this.speed);
+    // back to straight quicker than it turns, the more so the faster she goes
+    const isEasing = Math.abs(steer) < Math.abs(this.steering) || steer * this.steering < 0;
+    const rate = isEasing ? 2.2 + Math.max(0, pace - 3) * 0.08 : 2.2 / (1 + Math.max(0, pace - 14) * 0.05);
+    this.steering += THREE.MathUtils.clamp(steer - this.steering, -rate * dt, rate * dt);
 
     let turned = 0;
-    if (this.speed !== 0) {
-      // the car turns about its rear axle
-      // the faster she goes, the less the same turn of the wheel does, or it would spin
-      const lock = LOCK / (1 + Math.max(0, Math.abs(this.speed) - 3) * 0.16);
-      turned = (-this.speed / AXLES) * Math.tan(this.steering * lock) * dt;
-      const heading = this.heading + turned;
-      const ahead = (angle: number) => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
-      const axle = this.place.clone().addScaledVector(ahead(this.heading), REAR_AXLE + this.offset.z);
-      axle.addScaledVector(ahead(this.heading + turned / 2), this.speed * dt);
-      const place = axle.addScaledVector(ahead(heading), -(REAR_AXLE + this.offset.z));
-      const move = this.freeMove(place, heading);
-      if (!move) {
-        this.speed = 0;
-        turned = 0;
-      } else {
-        // grazing something takes a little speed off
-        if (move.heading !== heading || move.place !== place) this.speed *= Math.exp(-2 * dt);
-        turned = move.heading - this.heading;
-        this.place.copy(move.place);
-        this.heading = move.heading;
-        this.rolled += (this.speed * dt) / TYRE;
-        this.gatherDirt(Math.abs(this.speed) * dt);
-        this.tank.burn(Math.abs(this.speed) * dt);
-      }
-    }
+    // in strides short enough that nothing is passed through between one and the next
+    const strides = Math.ceil((pace * dt) / STRIDE);
+    for (let i = 0; i < strides && this.speed !== 0; i++) turned += this.roll(dt / strides);
     this.follow();
     return turned;
+  }
+
+  /** Rolls on for a moment, or stops at what is in the way. Returns by how much the car turned. */
+  private roll(dt: number) {
+    const pace = Math.abs(this.speed);
+    // the car turns about its rear axle
+    // the faster she goes, the less the same turn of the wheel does, or it would spin; past town speed less yet
+    const lock = LOCK / (1 + Math.max(0, pace - 3) * 0.16) / (1 + Math.max(0, pace - 14) * 0.05);
+    const turned = (-this.speed / AXLES) * Math.tan(this.steering * lock) * dt;
+    const heading = this.heading + turned;
+    const ahead = (angle: number) => new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+    const axle = this.place.clone().addScaledVector(ahead(this.heading), REAR_AXLE + this.offset.z);
+    axle.addScaledVector(ahead(this.heading + turned / 2), this.speed * dt);
+    const place = axle.addScaledVector(ahead(heading), -(REAR_AXLE + this.offset.z));
+    const move = this.freeMove(place, heading);
+    if (!move) {
+      this.speed = 0;
+      return 0;
+    }
+    // grazing something takes a little speed off
+    if (move.heading !== heading || move.place !== place) this.speed *= Math.exp(-2 * dt);
+    const by = move.heading - this.heading;
+    this.place.copy(move.place);
+    this.heading = move.heading;
+    this.rolled += (this.speed * dt) / TYRE;
+    this.gatherDirt(Math.abs(this.speed) * dt);
+    this.tank.burn(Math.abs(this.speed) * dt);
+    return by;
   }
 
   /** Puts the model, its moving parts and every spot where the car now is. */

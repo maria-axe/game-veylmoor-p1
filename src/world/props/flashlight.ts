@@ -156,17 +156,17 @@ export class Flashlight extends THREE.Group implements Corded, Gadget {
   prompt() {
     if (this.isPutAway) return 'Acender a lanterna';
     // not while she is still reaching for it
-    return this.canBePutAway && burden.right === this && this.parent !== null ? 'Guardar a lanterna' : null;
+    return this.canBePutAway && burden.corded === this && this.parent !== null ? 'Guardar a lanterna' : null;
   }
 
   use() {
     this.isPutAway = !this.isPutAway;
-    burden.right = this.isPutAway ? null : this;
+    burden.corded = this.isPutAway ? null : this;
   }
 
   /** Whether she has it in hand, or on her wrist, and lit. */
   get isHeld() {
-    return burden.right === this;
+    return burden.corded === this;
   }
 
   set isOn(isOn: boolean) {

@@ -1,3 +1,4 @@
+import { createWalls, type Muffle } from './indoors';
 import { soundOut } from './street-sounds';
 
 /** The night in the woods (CREDITS.md): wind in the leaves, crickets and, now and then, an owl. */
@@ -5,6 +6,8 @@ const FILES = ['wind', 'crickets', 'owl'] as const;
 
 interface Forest {
   level: GainNode;
+  /** Those of the building she is in. */
+  walls: ReturnType<typeof createWalls>;
   wind: GainNode;
   leaves: GainNode;
   crickets: GainNode;
@@ -23,8 +26,9 @@ function start(context: AudioContext, out: AudioNode): Forest {
     node.connect(into);
     return node;
   };
-  const level = gain(out);
-  const made: Forest = { level, wind: gain(level, 0.8), leaves: gain(level), crickets: gain(level, 0.5) };
+  const walls = createWalls(context, out);
+  const level = gain(walls.input);
+  const made: Forest = { level, walls, wind: gain(level, 0.8), leaves: gain(level), crickets: gain(level, 0.5) };
   // the rustle is the same wind with its low notes taken away, coming and going on its own
   const rustle = context.createBiquadFilter();
   rustle.type = 'highpass';
@@ -52,10 +56,10 @@ function start(context: AudioContext, out: AudioNode): Forest {
 }
 
 /**
- * loud: 1 out in the open, less shut in the car or the cabin, 0 away from the woods. Call
- * every frame.
+ * loud: 1 out in the open, less shut in the car, 0 away from the woods. walls: what a building
+ * about her takes of it. Call every frame.
  */
-export function hearForest(loud: number) {
+export function hearForest(loud: number, walls: Muffle) {
   const sound = soundOut();
   if (!sound) return;
   const { context, out } = sound;
@@ -65,6 +69,7 @@ export function hearForest(loud: number) {
     forest = start(context, out);
     hoot = context.currentTime + 12;
   }
+  forest.walls.hear(walls);
   if (context.currentTime - set < 0.2) return;
   set = context.currentTime;
   const now = context.currentTime;

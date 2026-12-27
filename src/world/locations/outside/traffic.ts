@@ -22,6 +22,11 @@ const YELLOW = 2;
 const CRUISE = 7;
 const PULL = 3;
 const BRAKES = 9;
+/** The same in each lane of the avenue, from the median out: the outer ones are slower. */
+const AVENUE_CRUISE = [8.4, 7.8, 7.2, 6.6];
+/** Never more than OPEN_WITH cars side by side on the avenue, in any CLUSTER metres of it: she can always get by. */
+const CLUSTER = 18;
+const OPEN_WITH = 2;
 /** Half the length of a car. */
 const HALF_LENGTH = 2.3;
 /** How far before the middle of a crossing the cars wait. */
@@ -144,6 +149,10 @@ function createRoute(corners: [number, number][], radii: number[], z: number): R
 
 interface Car {
   route: Route;
+  /** Metres a second it goes with nothing in its way. */
+  cruise: number;
+  /** On the avenue, where others drive beside it. */
+  isAbreast: boolean;
   s: number;
   speed: number;
   body: THREE.Group;
@@ -194,7 +203,10 @@ export class Traffic {
     const names = ['navy-blue-sedan-car', 'white-suv', 'burgundy-hatchback-car', 'black-sedan-car'] as const;
     let next = 0;
     for (const [route, count] of [[ring(middle, east, [turn, bend, bend, turn]), 2], [ring(west, middle, [bend, turn, turn, bend]), 3], [outside, 4], ...avenue.map((route) => [route, 5] as const)] as const) {
-      for (let i = 0; i < count; i++) this.add(names[next++ % names.length], route, ((i + 0.37) / count) * route.length);
+      const lane = avenue.indexOf(route);
+      // the lanes of the avenue start out of step with each other
+      const shift = 0.37 + Math.max(0, lane) / avenue.length;
+      for (let i = 0; i < count; i++) this.add(names[next++ % names.length], route, (((i + shift) / count) % 1) * route.length, AVENUE_CRUISE[lane]);
     }
   }
 
@@ -203,14 +215,15 @@ export class Traffic {
     return this.cars.map((car) => ({ position: car.body.position, speed: car.speed }));
   }
 
-  private add(name: keyof typeof VEHICLES, route: Route, s: number) {
+  private add(name: keyof typeof VEHICLES, route: Route, s: number, avenueCruise?: number) {
     const { builder } = this;
     const { scale, width, length } = VEHICLES[name];
     const body = builder.group([0, 0, 0]);
     const patch = new THREE.PlaneGeometry(width * scale * 1.25, length * scale * 1.12).rotateX(-Math.PI / 2);
     builder.mesh(patch, createShadowMaterial(), [0, 0.012, 0], body).castShadow = false;
     const collider = builder.world.createCollider(RAPIER.ColliderDesc.cuboid(1, 0.75, HALF_LENGTH));
-    const car: Car = { route, s, speed: CRUISE, body, collider, waited: 0, held: 0 };
+    const cruise = avenueCruise ?? CRUISE;
+    const car: Car = { route, cruise, isAbreast: avenueCruise !== undefined, s, speed: cruise, body, collider, waited: 0, held: 0 };
     builder.loading.push(
       loadModel(`vehicles/${name}.glb`).then((model) => {
         shine(model);
@@ -260,7 +273,7 @@ export class Traffic {
   /** How fast it may go so as to stop at the next light against it. */
   private lightLimit(car: Car) {
     const { length, stops } = car.route;
-    let limit = CRUISE;
+    let limit = car.cruise;
     for (const stop of stops) {
       const gap = (stop.at - car.s - HALF_LENGTH + length) % length;
       if (gap > 12) continue;
@@ -313,6 +326,23 @@ export class Traffic {
     return null;
   }
 
+  /** True when it would close the way with those beside it: it hangs back and leaves a gap. */
+  private closesTheWay(car: Car) {
+    if (!car.isAbreast) return false;
+    const { position, rotation } = car.body;
+    const [fx, fz] = [Math.sin(rotation.y), Math.cos(rotation.y)];
+    let beside = 0;
+    for (const other of this.cars) {
+      if (other === car || !other.isAbreast || other.route === car.route) continue;
+      const turn = other.body.rotation.y;
+      if (fx * Math.sin(turn) + fz * Math.cos(turn) < 0.9) continue;
+      const lead = (other.body.position.x - position.x) * fx + (other.body.position.z - position.z) * fz;
+      // of two exactly level, one alone gives way
+      if (lead < CLUSTER && (lead > 0 || (lead === 0 && other.cruise > car.cruise))) beside++;
+    }
+    return beside >= OPEN_WITH;
+  }
+
   update(dt: number, viewer: THREE.Vector3) {
     this.signals.update(dt);
     for (const car of this.cars) {
@@ -329,8 +359,12 @@ export class Traffic {
         playHorn(car.body.position);
         car.held = -4.5;
       }
-      const wanted = blocked || (other && !isStuck) ? 0 : this.lightLimit(car);
-      car.speed = wanted > car.speed ? Math.min(wanted, car.speed + PULL * dt) : Math.max(wanted, car.speed - BRAKES * dt);
+      const mustStop = blocked || (other !== null && !isStuck);
+      const hangsBack = !mustStop && this.closesTheWay(car);
+      const wanted = mustStop ? 0 : this.lightLimit(car) * (hangsBack ? 0.6 : 1);
+      // easing off to leave a gap takes no brakes
+      const loss = hangsBack ? PULL : BRAKES;
+      car.speed = wanted > car.speed ? Math.min(wanted, car.speed + PULL * dt) : Math.max(wanted, car.speed - loss * dt);
       if (car.speed === 0) continue;
       const heading = car.body.rotation.y;
       car.s = (car.s + car.speed * dt) % car.route.length;

@@ -1,5 +1,6 @@
 import type * as THREE from 'three';
 import { settings } from '../core/settings';
+import { createWalls, type Muffle } from './indoors';
 import { isSpeaking } from './voice';
 
 /** Where she is, for whether the street is heard. */
@@ -25,6 +26,8 @@ let noise: AudioBuffer;
 let master: GainNode;
 /** All that comes from outdoors: heard in the street only. */
 let outdoors: GainNode;
+/** Between it and her: the walls of a building she has walked into. */
+let walls: ReturnType<typeof createWalls>;
 let city: GainNode;
 let passing: Voice[] = [];
 let own: Voice;
@@ -161,7 +164,8 @@ export function unlockStreetSounds() {
   master.connect(limit).connect(ceiling);
   outdoors = context.createGain();
   outdoors.gain.value = 0;
-  outdoors.connect(master);
+  walls = createWalls(context, master);
+  outdoors.connect(walls.input);
   // the far hum of a city at night
   city = context.createGain();
   city.connect(outdoors);
@@ -232,12 +236,13 @@ export function sideOf(position: THREE.Vector3) {
 }
 
 /** The city around and the cars going by. */
-export function hearStreet(area: Area, cars: readonly PassingCar[]) {
+export function hearStreet(area: Area, cars: readonly PassingCar[], shelter: Muffle) {
   // twenty times a second is plenty, and far less work than every frame
   if (!context || !ear || context.currentTime - streetSet < 0.05) return;
   streetSet = context.currentTime;
   ease(master.gain, settings.volume, 0.05);
   ease(outdoors.gain, area === 'street' ? 1 : 0, 0.4);
+  walls.hear(shelter);
   // the garage stays silent but for her own car
   const heard = area !== 'street' ? [] : cars
     .map((car) => ({ car, far: car.position.distanceTo(ear!.position) }))
@@ -260,9 +265,10 @@ export function hearOwnCar(isRunning: boolean, speed: number) {
   carSet = context.currentTime;
   const pace = Math.abs(speed);
   // the revs climb and drop back with each gear
-  const gear = Math.min(3, Math.floor(pace / 4));
-  const revs = 0.36 + gear * 0.1 + (pace - gear * 4) * 0.095;
-  const road = Math.min(1, pace / 14);
+  const gear = Math.min(3, Math.floor(pace / 5.5));
+  const revs = 0.36 + gear * 0.1 + (pace - gear * 5.5) * 0.07;
+  // full at town speed, and a third again by the fastest she can go
+  const road = Math.min(1, pace / 14) + 0.35 * Math.min(1, Math.max(0, pace - 14) / 7);
   // heard setting off, not only at speed
   const moving = Math.min(1, pace / 3);
   // as it catches, the engine rises once and settles

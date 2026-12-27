@@ -34,6 +34,10 @@ export const AVENUE = {
   /** The gap in the north side where the gas station stands, and how far back it goes. */
   station: { from: OUTER.west - 172, to: OUTER.west - 128, back: 47.5 },
 };
+/** The shop of that station: half its width, how deep it is from the back wall of the lot, and half its doorway. */
+export const SHOP = { half: 11, deep: 9, door: 1.2 };
+/** Its row of fridges: the middle of each from the middle of the shop, half a width, and how far their middle and front stand from the back wall. */
+export const FRIDGES = { doors: [-1.6, 0, 1.6, 3.2], half: 0.8, middle: 0.6, front: 0.9 };
 /** From its middle to the middle of each of the four lanes of one way; past them, cars stand. */
 export const AVENUE_LANES = [4.3, 8.5, 12.7, 16.9];
 /** Half the width of one of them. */

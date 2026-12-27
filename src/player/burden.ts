@@ -16,7 +16,9 @@ export interface Corded extends THREE.Object3D {
 export const burden: {
   /** In both arms: it lies across her, about half a metre wide. */
   load: THREE.Object3D | null;
-  /** Hanging by its handle from the left hand and from the right one, its front to -z. */
+  /** Hanging by its handle from either hand, its front to -z. */
   left: THREE.Object3D | null;
-  right: Corded | null;
-} = { load: null, left: null, right: null };
+  right: THREE.Object3D | null;
+  /** In her right hand, or from that wrist by its cord while the hand is wanted for something else. */
+  corded: Corded | null;
+} = { load: null, left: null, right: null, corded: null };

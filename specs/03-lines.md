@@ -75,8 +75,9 @@ Carol: Chatterbox with the Piper Kristin reference; the man: with Piper Norman.
 
 ## The last station (changed 2026-12-25)
 
-Its own small building (`src/world/locations/forest/old-station.ts`): a shack of grey boards under rusty tin, two
-round-topped pumps, meat hooks, skulls, a chainsaw on the wall, an empty rocking chair still rocking. The mood is
+Its own small building (`src/world/locations/forest/old-station/`): a house of worn, once white lap boards
+under pitched shingle roofs, a gabled canopy on thick posts over two tall glass-topped pumps, planks over the windows, almost empty shelves, an oil lamp on the counter, an empty rocking chair still rocking. No blood, meat or
+bones (changed 2026-12-27): it frightens by being old and dark. The mood is
 1970s rural horror; the place, its name and the man are our own. Talking to him pays for the petrol, and only
 then do the pumps out there give it. She arrives with a little over half a tank.
 
@@ -109,8 +110,8 @@ She bends over the bumper and puts her hand out for the flashlight, which stands
 Its cord goes round her wrist: while her arms are full it hangs there, still lit, and swings as she walks; it goes back to her hand
 by itself (`carrying.ts`, `pendulum.ts`). Once the logs are in the hearth she can put it away with L (a button on touch): it goes out
 of sight, and the same key brings it back lit.
-Her two suitcases can be stood on any floor or furniture within her reach, where a pale shape shows the place, and picked up
-again (`luggage.ts`, `shared/surfaces.ts`); only the way through the door and the fire are kept clear.
+Her two suitcases can be stood on any floor or furniture within her reach, one in each hand if she likes, and picked up
+again; only the action is shown, with no shape on the floor (`luggage.ts`, `shared/surfaces.ts`); only the way through the door and the fire are kept clear.
 The gramophone (`gramophone.ts`) can be set going and stopped at any time: four slow old records, slightly warped,
 changed at the ones leaning beside it. While it plays, only it and the fire are heard inside the cabin. What happens
 after that is not written yet: no key, no voice and no ending until it is. Reaching the cabin is saved, and `Continuar` on

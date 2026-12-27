@@ -16,6 +16,8 @@ CC0, from Poly Haven, 1k:
 - `pine-far.webp`: two whole pines, pictures taken of trees made of that bough and the bark above
 - `grass-tufts.webp`: four tufts drawn from the photographed blades and seed heads of https://polyhaven.com/a/grass_medium_01
   and https://polyhaven.com/a/grass_medium_02 (straightened, narrowed and recoloured)
+- `oldwood_*`, `oldfloor_*`, `oldtin_*` (the old gas station): https://polyhaven.com/a/wood_planks_grey,
+  https://polyhaven.com/a/weathered_brown_planks and https://polyhaven.com/a/rusty_corrugated_iron (recompressed)
 - `litter_*`: https://polyhaven.com/a/forest_leaves_04 (the colour darkened and dulled)
 - `plants.webp`: clumps put together from the pictures of the models periwinkle_plant, flower_gazania, flower_ursinia,
   dandelion_01, shrub_02, fern_02, flower_heliophila and grass_medium_01, https://polyhaven.com/models

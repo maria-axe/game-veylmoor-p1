@@ -16,11 +16,11 @@ menus and action prompts.
       player/
         carol.ts               movement and collision
         carol-animation.ts, follow-camera.ts
-        burden.ts, carrying.ts what she holds (arms, left hand, right hand) and how she holds it
+        burden.ts, carrying.ts what she holds (arms, left hand, right hand, wrist cord) and how she holds it
         pendulum.ts            a weight on a cord: what hangs from her wrist
       world/
         create-world.ts        assembles every place and connects them
-        shared/                builder, location, light-pool, materials, assets, art, random,
+        shared/                builder, location, light-pool, materials, assets, art, random, kit (still pieces gathered into one mesh for each material),
                                room-visibility, merge-static, prepare-graphics, stars, surfaces,
                                layers (what mirrors leave out), undergrowth (grass and stones thinned with distance)
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
@@ -132,3 +132,12 @@ with what was already decided in this project.
 - Folders by subject and kebab-case names: https://jeremiedrazic.github.io/decksmith/adr/0011-file-folder-conventions.html
 - TypeScript naming (Google style guide): https://google.github.io/styleguide/tsguide.html
 - Freeing memory in Three.js (official manual): https://threejs.org/manual/en/cleanup.html
+
+## Gas stations and sound indoors (changed 2026-12-27)
+- `outside/gas-station/` is the modern one in the city, `forest/old-station/` the old one; both gather their pieces with
+  `shared/kit.ts`. `gas-station/atlas.ts` draws the brands and signs, `outside/magazines.ts` the covers, also for the newsstand;
+  `gas-station/attendant.ts` dresses the attendant (a Microsoft Rocketbox avatar) in her apron and cap.
+- `audio/indoors.ts` says how much of the outside is heard inside a building, by its walls and open doorway. A new building
+  that can be entered needs a `Room` there. Its size comes from `SHOP` in `outside/layout.ts` or `old-station/size.ts`.
+- `audio/indoor-sounds.ts` makes what is heard only inside, the fridges in the city and the old boards creaking; it does not
+  pass through those walls.

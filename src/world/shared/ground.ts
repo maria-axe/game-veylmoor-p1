@@ -28,6 +28,9 @@ export function groundHeight(x: number, z: number) {
   return HILL.height * THREE.MathUtils.smoothstep(-x, -HILL.foot, -HILL.top) * THREE.MathUtils.smoothstep(z - forestZ, 10, 26);
 }
 
+/** Out in the woods and off the asphalt to the south: the dirt road and the yard at its end. */
+export const isDirt = (z: number) => z > forestZ + 9 && z < forestZ + 400;
+
 /** A surface above the ground, a floor or a stair: its height at a spot, or null off it. */
 type Floor = (x: number, z: number) => number | null;
 const floors: Floor[] = [];

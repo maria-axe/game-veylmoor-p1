@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Builder } from '../../shared/builder';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
+import { coverShape, loadCovers } from './magazines';
 import { board, paint } from './paint';
 
 const WIDE = 3.4;
@@ -40,9 +41,7 @@ function frontPage(name: string, headline: string, shade: string) {
 }
 
 function createKit() {
-  const covers = new THREE.TextureLoader().load('textures/magazines.jpg');
-  covers.colorSpace = THREE.SRGBColorSpace;
-  covers.anisotropy = 8;
+  const covers = loadCovers();
   const glossy = (map: THREE.Texture, glow: number, roughness = 0.35) =>
     new THREE.MeshStandardMaterial({ map, roughness, emissive: 0xffe2b8, emissiveMap: map, emissiveIntensity: glow });
   const cloth = paint(256, 64, (draw) => {
@@ -116,10 +115,7 @@ export function createNewsstand(builder: Builder, x: number, z: number, turn: nu
 
   /** A magazine: a thin block with one of the sixteen covers. place sets it down where it belongs. */
   const magazine = (material: THREE.Material, w: number, place: (geometry: THREE.BufferGeometry) => void) => {
-    const geometry = new THREE.BoxGeometry(w, w * 1.34, 0.012);
-    const pick = Math.floor(random() * 16);
-    const { uv } = geometry.attributes;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, ((pick % 4) + uv.getX(i)) / 4, (3 - Math.floor(pick / 4) + uv.getY(i)) / 4);
+    const geometry = coverShape(w, random);
     place(geometry);
     put(material, geometry);
   };

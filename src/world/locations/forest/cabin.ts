@@ -1,3 +1,4 @@
+import { WALLS, type Room } from '../../../audio/indoors';
 import * as THREE from 'three';
 import { say } from '../../../audio/voice';
 import { playCarDoor, sideOf } from '../../../audio/street-sounds';
@@ -32,6 +33,8 @@ let yardZ = -Infinity;
 /** The porch and the way out onto the water are for walking: the car is left beside the house. */
 export const isFootOnly = (x: number, z: number) => x > FRONT - 0.5 && x < FRONT + 42 && Math.abs(z - yardZ) < 5.6;
 const BACK = FRONT - 7;
+/** The house for the ear, the forest laid out at forestZ. No doorway: its door is shut behind her. */
+export const cabinRoom = (forestZ: number): Room => ({ x: [BACK, FRONT], z: [forestZ + CABIN_AT - HALF, forestZ + CABIN_AT + HALF], walls: WALLS.logs });
 const HALF = 4.5;
 const TALL = 3.1;
 const DOOR = 0.72;

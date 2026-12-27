@@ -16,6 +16,8 @@ asset, credited or not, are in the `LICENSES.md` files under `public/`.
 
 ## Courtesy (asked for or good practice)
 
+- Woman at the gas station: "Female_Adult_01" of the Microsoft Rocketbox Avatar Library, Copyright (c) 2020 Microsoft, MIT
+  (notice in `public/models/attendant/LICENSE.md`).
 - Moon map: NASA's Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720
 - Music on the gramophone, records of 1909 to 1922 in the public domain (sources in `public/audio/LICENSES.md`): Pablo Casals (Schumann),
   Frederic Lamond (Beethoven), Eddie Brown (Chopin) and the Victor Concert Orchestra (Sibelius).

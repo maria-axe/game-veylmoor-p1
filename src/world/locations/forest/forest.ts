@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { hearFoliage, indexFoliage } from '../../../audio/foliage-sounds';
 import { hearForest } from '../../../audio/forest-sounds';
+import { hearCreaks } from '../../../audio/indoor-sounds';
+import { muffle, WALLS, within, type Room } from '../../../audio/indoors';
 import { say } from '../../../audio/voice';
 import { talkAtStation } from '../../../story/conversation';
 import { saveCheckpoint } from '../../../core/save';
@@ -13,9 +15,10 @@ import { Surfaces } from '../../shared/surfaces';
 import { createMaterial } from '../../shared/materials';
 import type { CarolCar } from '../building/garage/carol-car';
 import { CITY_END } from '../outside/avenue-bend';
-import { buildCabin, CABIN_AT, FRONT, inClearing, ROAD_END } from './cabin';
+import { buildCabin, cabinRoom, CABIN_AT, FRONT, inClearing, ROAD_END } from './cabin';
 import { ashore, buildLake, isLake, shore } from './lake';
 import { buildOldStation, type OldStation } from './old-station';
+import * as SHACK from './old-station/size';
 import { createForestSky } from './forest-sky';
 import { windTime } from '../../shared/sway';
 import { passage } from '../../shared/passage';
@@ -61,6 +64,9 @@ export class Forest extends Location {
   private timer = 0;
   private hasSeenStation = false;
   private station: OldStation;
+  /** The buildings the woods are heard from inside, and what of them comes in. */
+  private rooms: Room[];
+  private heard = { level: 1, cutoff: 20000 };
   private cabin: ReturnType<typeof buildCabin>;
   /** True once the two have had their talk. */
   hasTalked = false;
@@ -88,6 +94,9 @@ export class Forest extends Location {
     dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7), this.surface);
     this.water = buildLake(builder, this.group, this.z, this.sky.haze, this.sky.starlight);
     this.station = this.buildStation();
+    const middle = (LOT.from + LOT.to) / 2;
+    const shack: Room = { x: [middle - SHACK.WIDE, middle + SHACK.WIDE], z: [this.z + SHACK.BACK, this.z + SHACK.FRONT], walls: WALLS.boards, door: [middle, this.z + SHACK.FRONT] };
+    this.rooms = [cabinRoom(this.z), shack];
     this.cabin = buildCabin(builder, this.group, this.z, car.trunk.luggage, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
     this.interactables.push(...this.cabin.interactables);
     this.group.add(this.sky.mesh);
@@ -190,11 +199,14 @@ export class Forest extends Location {
 
   override update(dt: number, viewer: THREE.Vector3) {
     this.group.visible = this.isAt(viewer);
-    // the woods: muffled by the car or the cabin walls; indoors, with the gramophone playing, only it and the
+    // the woods: muffled by the car or by walls; in the cabin, with the gramophone playing, only it and the
     // fire are heard
     const { isInside, isMusicOn } = this.cabin;
     // the film brings the night of the dream itself
-    hearForest(!this.group.visible || this.isDream || (isInside && isMusicOn) ? 0 : isInside ? 0.35 : this.car.state(viewer).isInCar ? 0.4 : 1);
+    const isSilent = !this.group.visible || this.isDream || (isInside && isMusicOn);
+    hearForest(isSilent ? 0 : this.car.state(viewer).isInCar ? 0.4 : 1, muffle(this.rooms, viewer, this.heard));
+    // the second of the rooms is the shack of the old station
+    hearCreaks(dt, this.group.visible && !this.isDream && within(this.rooms[1], viewer) > 0.9);
     this.timer += dt;
     if (this.stage === 'city') {
       const place = this.car.position;

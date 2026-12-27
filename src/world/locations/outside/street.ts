@@ -16,8 +16,10 @@ import { curb, ramp } from './ground';
 import { DROP, roadHeight } from './road-height';
 import { setCity } from '../../shared/ground';
 import { windTime } from '../../shared/sway';
-import { hearStreet } from '../../../audio/street-sounds';
-import { AVENUE, BEND, BLOCK, CORNER, CROSSINGS, DEPTH, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK } from './layout';
+import { hearFridges } from '../../../audio/indoor-sounds';
+import { muffle, WALLS, within, type Room } from '../../../audio/indoors';
+import { hearStreet, sideOf } from '../../../audio/street-sounds';
+import { AVENUE, BEND, BLOCK, CORNER, CROSSINGS, DEPTH, FRIDGES, GATE_HALF, LANE, OUTER, OUTER_CORNER, ROAD, ROADS_X, ROADS_Z, SECOND, SIDEWALK, SHOP } from './layout';
 import { buildAvenue } from './avenue';
 import type { Station } from './gas-station';
 import { closed, flat, lengthOf, openWest, outline, pointAlong, stretch, type Line } from './outline';
@@ -37,6 +39,12 @@ const secondOutline = () => outline(SECOND.west, SECOND.east, -BLOCK.half, BLOCK
 /** Two blocks of streets at night: hers and the one across from the way out. */
 export class Street extends Location {
   private sky: THREE.Mesh;
+  /** The shop of the gas station, where the street comes in thinly, and what of it is heard. */
+  private shop: Room;
+  private heard = { level: 1, cutoff: 20000 };
+  /** The front of the row of fridges, and the spot of it nearest to her. */
+  private fridges: { from: number; to: number; z: number };
+  private fridge = new THREE.Vector3();
   private traffic: Traffic;
   /** The gas station down the avenue, with what can be done there. */
   readonly station: Station;
@@ -66,6 +74,11 @@ export class Street extends Location {
     // gone round the other way, so that they look inwards
     this.row(facades, openWest(outline(OUTER.west, OUTER.east, -OUTER.half, OUTER.half, [OUTER_CORNER, OUTER_CORNER, OUTER_CORNER, OUTER_CORNER]), OUTER.west, AVENUE.half).reverse(), DEPTH);
     this.station = buildAvenue(builder, z, facades);
+    const { from, to, back } = AVENUE.station;
+    const [middle, front] = [(from + to) / 2, z - back + SHOP.deep];
+    this.shop = { x: [middle - SHOP.half, middle + SHOP.half], z: [z - back, front], walls: WALLS.shop, door: [middle, front] };
+    const { doors, half, front: face } = FRIDGES;
+    this.fridges = { from: middle + doors[0] - half, to: middle + doors[doors.length - 1] + half, z: z - back + face };
     facades.finish();
     furnish(builder, z);
     skyline(builder, z);
@@ -89,7 +102,11 @@ export class Street extends Location {
     // the forest lies far to the north, with none of the city about it
     const isNear = viewer.z < -60 && viewer.z > this.z - 700;
     this.station.update(dt, viewer);
-    hearStreet(viewer.z >= -60 ? 'indoors' : !isNear ? 'garage' : isStreet(viewer, this.z) ? 'street' : 'garage', this.traffic.passing);
+    const area = viewer.z >= -60 ? 'indoors' : !isNear ? 'garage' : isStreet(viewer, this.z) ? 'street' : 'garage';
+    hearStreet(area, this.traffic.passing, muffle([this.shop], viewer, this.heard));
+    const { from, to, z: at } = this.fridges;
+    this.fridge.set(THREE.MathUtils.clamp(viewer.x, from, to), viewer.y, at);
+    hearFridges(within(this.shop, viewer), this.fridge.distanceTo(viewer), sideOf(this.fridge));
     if (this.parts[0].visible !== isNear) for (const part of this.parts) part.visible = isNear;
     if (!isNear) return;
     roomTime.value += dt;

@@ -102,7 +102,7 @@ export class Trunk implements Interactable {
   private get next(): 'open' | 'flashlight' | 'suitcase' | 'shut' {
     if (!this.isOpen) return 'open';
     if (this.hasFlashlight) return 'flashlight';
-    return this.isTimeForLuggage && !this.luggage.isAllTaken && !burden.left ? 'suitcase' : 'shut';
+    return this.isTimeForLuggage && !this.luggage.isAllTaken && (!burden.left || !burden.right) ? 'suitcase' : 'shut';
   }
 
   prompt() {
@@ -125,7 +125,7 @@ export class Trunk implements Interactable {
 
   use() {
     const { next } = this;
-    if (next === 'flashlight') burden.right = this.flashlight;
+    if (next === 'flashlight') burden.corded = this.flashlight;
     else if (next === 'suitcase') this.luggage.take();
     else this.setOpen(next === 'open');
   }
