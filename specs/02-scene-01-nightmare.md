@@ -5,7 +5,8 @@ It has to flow like a film: she goes on acting while the camera moves and cuts, 
 
 ## Script
 1. **Dream** (`dream`): she walks up to a sinister cabin, close by, in the dark and the mist, with the wind, crickets
-   and an owl. The crickets stop, and the door opens slowly, creaking. It is black inside. Something calls her twice; she asks who it is. By the door, dark clawed hands pull her in.
+   and an owl. The crickets stop, and the door opens slowly, creaking. It is black inside. Something calls her twice; she asks who it is. By the door, dark clawed hands take her by the waist and pull her in:
+   hips first, head and arms thrown back, her feet dragging behind.
 2. **False waking** (`bedroom`): she wakes frightened, says it was only a nightmare and that she needs a glass of water,
    and tells herself to stop being silly: that is what horror films before bed do.
 3. **Kitchen** (`kitchen`): still dreaming, she drinks a glass of water. Something falls in the living room.
@@ -26,7 +27,20 @@ The drink and the book, from walking up to it, are seen through her eyes; everyt
 - Her mouth moves only for lines marked `isAloud` in `story/lines.json`: what she says to somebody, not what she thinks.
 - `player/expressions.ts` has the quieter expressions: smile, doubt, worry, stern. A line of hers brings its own (`mood` in
   `story/lines.json`), in the film and in the game; where nobody speaks the scene chooses (`Actor.express`).
-- `player/hairline.ts` grows the fine hair of her forehead and the locks that fall over her ears.
+- `player/seized.ts` tells how she is pulled away in a few poses: the trunk left behind, a foot out to brace, both skidding,
+  and at the second pull her feet trailing.
+- Walking slowly she takes shorter steps, not the same ones slowed down (`setPace`), and her weight goes from side to side.
+- Through her eyes only her right arm is drawn (`player/own-eyes.ts`). The book is tipped up by its spine: her fingers go in
+  under it as far as there is room, and the thumb stays on top. Its place is beyond the end of the row, which `bookRow` never passes.
+- `player/face-relief.ts` lights each shape of the face as it bends; `player/nails.ts` paints her nails, bare.
+- The one who calls Carol is the villain; her grandmother is not. The two voices must never be taken for each other.
+- Her hair is long and very dark brown, parted in the middle, straight, over both shoulders. The
+  front falls to the sides, never combed back (`player/hairline.ts`); `player/shoulders.ts` keeps it on top of her clothes and
+  `player/hair-material.ts` makes it shine softly along its strands, never oily. The line of the parting is pale only at the forehead.
+  The front is a long fringe cut in layers from her chin down: each layer swings off the cheek and curves
+  back in at the tip as one tress, with a few slightly warmer locks.
+- Her blanket and the turned-down sheet (`film/props/bedding.ts`) lie as worked out once by a cloth simulation over her body and
+  the bed; `models/bedding/blanket.bin` holds the five moments, and it slides to her lap as she sits up.
 - `player/rise.ts` is her getting up from the bed: her feet stay where they are, and the rest is worked out from them.
 - What she holds is led by the thing, not the hand (`Actor.grasp`): the book has its way, and the hand stays on it.
 - `film/stage.ts` is what the film may touch of the world; `film/crew.ts` the things and lights it brings.

@@ -2,70 +2,146 @@ import * as THREE from 'three';
 import type { Builder } from '../../world/shared/builder';
 import { createPhotoMaterial } from '../../world/shared/materials';
 
-/** The bed as the blanket sees it: the middle of its foot end, the mattress and its size. */
-const [MIDDLE, TOP] = [0.95, 0.445];
-const [HEAD, FOOT] = [-1.63, -0.52];
-const HALF = 0.86;
+/*
+ * How the blanket lies was worked out once as cloth falling on her and on the bed, and is only read
+ * here: a net of points, from its hem at her chest to the foot of the bed, for each of these moments.
+ */
+const MOMENTS = ['over', 'slipping', 'slipped', 'lap', 'aside'] as const;
+type Moment = (typeof MOMENTS)[number];
+const [ROWS, COLUMNS] = [92, 104];
+const NET = ROWS * COLUMNS * 3;
+/** The file counts in tenths of a millimetre. */
+const UNIT = 1e-4;
 
-const bump = (d: number, wide: number) => Math.exp(-((d / wide) ** 2));
-const { lerp, smoothstep } = THREE.MathUtils;
+/** When, as she sits up, it has slid this far. */
+const SLIDE: [number, Moment][] = [[0, 'over'], [0.22, 'slipping'], [0.48, 'slipped'], [1.15, 'lap']];
 
-/** Over her: up to the waist, shaped by the legs under it, hanging at both sides. side: -1 to 1; along: from hips to feet. */
-function over(side: number, along: number): [number, number, number] {
-  const spread = side * (HALF + 0.24);
-  const beyond = Math.max(0, Math.abs(spread) - HALF);
-  // two legs, one knee a little up, and toes at the end; she faces the foot of the bed, her left to -z
-  const toes = bump(along - 0.86, 0.1) * 0.11;
-  const straight = lerp(0.29, 0.185, along) + toes;
-  const bent = lerp(0.29, 0.205, along) + 0.1 * bump(along - 0.4, 0.22) + toes;
-  // gathered in her lap, over her belt
-  const lap = bump(along, 0.17) * bump(spread, 0.3) * 0.41;
-  const falls = 1 - smoothstep(along, 0.93, 1);
-  const legs = Math.max(bump(spread + 0.13, 0.19) * straight, bump(spread - 0.13, 0.19) * bent, bump(spread, 0.22) * 0.21 * (1 - along * 0.6), lap) * falls;
-  const folds = Math.sin(along * 23 + spread * 7) * 0.006 + Math.sin(spread * 21 - along * 9) * 0.005 + Math.sin(along * 51 + Math.sin(spread * 12) * 2) * 0.0025;
-  const gathers = bump(along - 0.08, 0.13) * Math.sin(along * 70 + Math.sin(spread * 9) * 1.6) * 0.012;
-  const edge = 0.03 * bump(along - 0.012, 0.03); // the turned-down hem
-  return [lerp(HEAD, FOOT, along) + Math.sin(spread * 9) * 0.012, TOP + 0.028 + legs + folds + gathers + edge - beyond * 1.25, MIDDLE + Math.sign(spread) * Math.min(Math.abs(spread), HALF + beyond * 0.22) + folds * 2];
+/** One line of points across a layer: over which row of the net, how far beyond the hem, and how far off the net. */
+type Line = [row: number, beyond: number, off: number];
+const rows = (from: number, to: number, step: number, off: number): Line[] => Array.from({ length: Math.floor(Math.abs(to - from) / Math.abs(step)) + 1 }, (_, i) => [from + i * step, 0, off]);
+
+/** Thick wool: under, round its hem and over, pressed down where the sheet lies on it. */
+const WOOL: Line[] = [...rows(ROWS - 2, 0, -2, -0.005), [0, 0.001, 0], ...rows(0, 8, 1, -0.002), ...rows(9, ROWS - 1, 1, 0.005)];
+/** The sheet under it, turned down over the hem. */
+const LINEN: Line[] = [[0.6, 0, -0.004], [0, 0.007, -0.004], [0, 0.008, 0.006], ...rows(0, 9, 1, 0.0115), [9.3, 0, 0.003]];
+
+/** A layer of cloth that follows the net. */
+class Layer {
+  readonly mesh: THREE.Mesh;
+
+  constructor(private lines: Line[], material: THREE.Material) {
+    const shape = new THREE.BufferGeometry();
+    const count = lines.length * COLUMNS;
+    for (const [name, size] of [['position', 3], ['normal', 3], ['uv', 2]] as const) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(count * size), size));
+    let along = 0;
+    lines.forEach(([row], i) => {
+      if (i) along += Math.max(0.3, Math.abs(row - lines[i - 1][0]));
+      for (let c = 0; c < COLUMNS; c++) shape.attributes.uv.setXY(i * COLUMNS + c, (c / COLUMNS) * 1.6, along / ROWS);
+    });
+    const index: number[] = [];
+    for (let i = 0; i < lines.length - 1; i++) {
+      for (let c = 0; c < COLUMNS - 1; c++) {
+        const a = i * COLUMNS + c;
+        index.push(a, a + 1, a + COLUMNS, a + 1, a + COLUMNS + 1, a + COLUMNS);
+      }
+    }
+    shape.setIndex(index);
+    this.mesh = new THREE.Mesh(shape, material);
+    this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.frustumCulled = false;
+  }
+
+  follow(net: Float32Array, normals: Float32Array) {
+    const { position } = this.mesh.geometry.attributes;
+    const to = position.array as Float32Array;
+    this.lines.forEach(([row, beyond, off], i) => {
+      const from = Math.min(ROWS - 2, Math.floor(row));
+      const part = row - from;
+      for (let c = 0; c < COLUMNS; c++) {
+        const a = (from * COLUMNS + c) * 3;
+        const b = a + COLUMNS * 3;
+        // thin at its sides, so that over and under meet there
+        const thick = off * Math.min(1, c / 1.5, (COLUMNS - 1 - c) / 1.5);
+        for (let k = 0; k < 3; k++) {
+          const edge = beyond ? ((net[a + k] - net[b + k]) / 0.0146) * beyond : 0;
+          to[(i * COLUMNS + c) * 3 + k] = net[a + k] + (net[b + k] - net[a + k]) * part + normals[a + k] * thick + edge;
+        }
+      }
+    });
+    position.needsUpdate = true;
+    this.mesh.geometry.computeVertexNormals();
+  }
 }
 
-/** Thrown back to the far side of the bed as she got up, lying in heavy folds. */
-function aside(side: number, along: number): [number, number, number] {
-  const across = side * 0.5 + 0.5;
-  const spread = lerp(-0.12, HALF + 0.24, across) + 0.09 * Math.sin(along * 5 + 0.6) * (1 - across);
-  const beyond = Math.max(0, spread - HALF);
-  const heap = 0.1 * bump(across - 0.16, 0.16) * (0.7 + 0.3 * Math.sin(along * 7 + 1)) + 0.05 * bump(across - 0.5, 0.14);
-  const folds = Math.sin(across * 34 + Math.sin(along * 6) * 2.2) * 0.014 * (1 - across * 0.5) + Math.sin(along * 19 + across * 8) * 0.007;
-  const hem = smoothstep(across, 0, 0.07) * smoothstep(along, 0, 0.05) * (1 - smoothstep(along, 0.95, 1));
-  return [lerp(HEAD + 0.16, FOOT, along) + Math.sin(across * 11) * 0.03, TOP + 0.012 + (heap + Math.abs(folds) + 0.014) * hem - beyond * 1.25, MIDDLE + Math.min(spread, HALF + beyond * 0.22)];
-}
-
-/** A woollen blanket on her bed: over her legs, or thrown aside. */
+/** A woollen blanket and a sheet on her bed: over her, slid to her lap as she sits up, or thrown aside. */
 export class Blanket extends THREE.Group {
-  private shapes: Record<'over' | 'aside', THREE.Mesh>;
+  private moments: Partial<Record<Moment, Float32Array>> = {};
+  private net = new Float32Array(NET);
+  private normals = new Float32Array(NET);
+  private cloths: Layer[];
+  /** Seconds since she started to sit up. */
+  private slid = 0;
+  private way: 'over' | 'aside' = 'over';
 
   constructor(builder: Builder) {
     super();
-    const wool = createPhotoMaterial('wool', 3, 3, 0x5b6472);
-    wool.side = THREE.DoubleSide;
-    wool.roughness = 1;
-    const lay = (place: typeof over) => {
-      const shape = new THREE.PlaneGeometry(1, 1, 96, 80);
-      const at = shape.attributes.position;
-      for (let i = 0; i < at.count; i++) at.setXYZ(i, ...place(at.getX(i) * 2, 0.5 - at.getY(i)));
-      shape.computeVertexNormals();
-      const mesh = new THREE.Mesh(shape, wool);
-      mesh.castShadow = mesh.receiveShadow = true;
-      this.add(mesh);
-      return mesh;
-    };
-    this.shapes = { over: lay(over), aside: lay(aside) };
+    const wool = createPhotoMaterial('wool', 2.4, 2.4, 0x5b6472);
+    const linen = createPhotoMaterial('linen', 3, 3, 0xaeaaa2);
+    linen.map = null; // the weave only: the picture is of a blue one
+    for (const cloth of [wool, linen]) Object.assign(cloth, { side: THREE.DoubleSide, roughness: 1 });
+    this.cloths = [new Layer(WOOL, wool), new Layer(LINEN, linen)];
+    for (const { mesh } of this.cloths) this.add(mesh);
     builder.scene.add(this);
-    this.lie(null);
+    this.visible = false;
+    void this.load();
+  }
+
+  private async load() {
+    const file = new Int16Array(await (await fetch('models/bedding/blanket.bin')).arrayBuffer());
+    MOMENTS.forEach((moment, i) => (this.moments[moment] = Float32Array.from(file.subarray(i * NET, (i + 1) * NET), (n) => n * UNIT)));
+    this.lay();
   }
 
   lie(way: 'over' | 'aside' | null) {
     this.visible = way !== null;
-    this.shapes.over.visible = way === 'over';
-    this.shapes.aside.visible = way === 'aside';
+    if (!way) return;
+    this.way = way;
+    this.slid = 0;
+    this.lay();
+  }
+
+  /** She sits up: it slides from her chest to her lap. */
+  slide(dt: number) {
+    if (this.way !== 'over' || this.slid >= SLIDE[SLIDE.length - 1][0]) return;
+    this.slid += dt;
+    this.lay();
+  }
+
+  private lay() {
+    const next = Math.min(SLIDE.length - 1, Math.max(1, SLIDE.findIndex(([at]) => at >= this.slid)));
+    const isOver = this.slid >= SLIDE[SLIDE.length - 1][0];
+    const [[start, before], [end, after]] = [SLIDE[isOver ? SLIDE.length - 1 : next - 1], SLIDE[isOver ? SLIDE.length - 1 : next]];
+    const from = this.moments[this.way === 'aside' ? 'aside' : before];
+    const to = this.moments[this.way === 'aside' ? 'aside' : after];
+    if (!from || !to) return;
+    const t = end > start ? THREE.MathUtils.clamp((this.slid - start) / (end - start), 0, 1) : 1;
+    // it settles slowly at the end, once nothing pulls at it
+    const part = after === 'lap' ? 1 - (1 - t) ** 2 : t;
+    for (let i = 0; i < NET; i++) this.net[i] = from[i] + (to[i] - from[i]) * part;
+    this.face();
+    for (const layer of this.cloths) layer.follow(this.net, this.normals);
+  }
+
+  /** Which way the net faces at each point. */
+  private face() {
+    const [along, across] = [new THREE.Vector3(), new THREE.Vector3()];
+    const between = (to: THREE.Vector3, a: number, b: number) => to.set(this.net[b * 3] - this.net[a * 3], this.net[b * 3 + 1] - this.net[a * 3 + 1], this.net[b * 3 + 2] - this.net[a * 3 + 2]);
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLUMNS; c++) {
+        between(along, Math.max(0, r - 1) * COLUMNS + c, Math.min(ROWS - 1, r + 1) * COLUMNS + c);
+        between(across, r * COLUMNS + Math.max(0, c - 1), r * COLUMNS + Math.min(COLUMNS - 1, c + 1));
+        across.cross(along).normalize().toArray(this.normals, (r * COLUMNS + c) * 3);
+      }
+    }
   }
 }

@@ -8,6 +8,9 @@ import type { Scene } from '../film';
 import { RISE_SECONDS } from '../../player/rise';
 import { BEDSIDE, lieInBed, startAwake } from './bed';
 
+/** When she sits up. */
+const WAKES = 0.92;
+
 /** She wakes with a start, tells herself it was only a nightmare and gets up for a glass of water. */
 export function createFalseAwakening(crew: Crew): Scene {
   const { stage, actor, props, light, dread } = crew;
@@ -23,7 +26,7 @@ export function createFalseAwakening(crew: Crew): Scene {
     },
     cues: [
       [0.9, () => cutToBlack(false)],
-      [0.92, () => startAwake(crew)],
+      [WAKES, () => startAwake(crew)],
       [2.2, () => actor.feel(0.65)],
       [2.4, () => actor.look(window)],
       [3.4, () => say('nightmare')],
@@ -47,6 +50,9 @@ export function createFalseAwakening(crew: Crew): Scene {
     ],
     end() {
       props.blanket.lie(null);
+    },
+    update(t, dt) {
+      if (t > WAKES) crew.props.blanket.slide(dt);
     },
     shots: [
       [0, glide({ from: [0.1, 1.35, 1.8], to: [-0.35, 1.25, 1.5], look: [-1.75, 0.72, 0.95], lookTo: [-1.65, 1.12, 0.95], lens: 38, shake: 3 })],

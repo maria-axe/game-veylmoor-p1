@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { aim } from './carol-hands';
 import { tip } from './tip';
 
-/** What she only does in the film: lying on her back, sitting up in bed out of breath, down on one knee, and getting up from the bed. */
-export type FilmPose = Held | 'rise';
+/** What she only does in the film: lying on her back, sitting up in bed out of breath, down on one knee, getting up from the bed, and being pulled away. */
+export type FilmPose = Held | 'rise' | 'seized';
 /** The ones she stays in. */
 type Held = 'lie' | 'wake' | 'crouch';
 

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { HAIRLINE } from './hairline';
+import { nailPainter } from './nails';
 
 /*
  * Her eyes and lips, painted sharp over the skin by its shader. The skin is moved by the shapes of
@@ -17,6 +18,7 @@ const vec2 = ([x, y]: number[]) => `vec2(${x.toFixed(5)}, ${y.toFixed(5)})`;
 
 const shared = /* glsl */ `
   varying vec3 vRest;
+  varying vec3 vRestNormal;
   varying vec3 vMoved;
   varying vec3 vAside;
   varying vec3 vUpward;
@@ -87,13 +89,12 @@ const functions = /* glsl */ `
     float bow = 0.0070 * pow(round, 0.85) * (1.0 - 0.2 * exp(-x * x * 60.0)) + 0.0004;
     float full = 0.0098 * pow(max(0.0, 1.0 - x * x * 1.12), 0.75) + 0.0003;
     float soft = 0.0007 + fwidth(p.y);
-    // stretched round an open mouth they are as full at the sides
-    float wide = 0.0042 * smoothstep(0.4, 1.0, shock) * smoothstep(0.55, 0.95, abs(x));
-    bow += wide;
-    full += wide;
     float height = p.y - line;
     float share = height > 0.0 ? 1.0 - smoothstep(bow - soft, bow + soft * 0.4, height) : 1.0 - smoothstep(full - soft * 1.3, full + soft * 0.5, -height);
-    return share * smoothstep(1.05 + wide * 45.0, 0.96 + wide * 30.0, abs(x));
+    share *= smoothstep(1.05, 0.96, abs(x));
+    // stretched round an open mouth they go all the way about it
+    float ring = (length(vec2(p.x - 0.003 + lips.y, height)) + length(vec2(p.x - 0.003 - lips.y, height))) / (2.0 * lips.y);
+    return max(share, (1.0 - smoothstep(1.035, 1.055, ring)) * smoothstep(0.45, 0.9, shock));
   }
   void paintFace(inout vec3 colour) {
     eyeball = 0.0;
@@ -123,6 +124,11 @@ const functions = /* glsl */ `
     // round the mouth the skin is one tone: pieces of the texture meet there, and it would show as she speaks
     float near = (1.0 - smoothstep(0.8, 1.2, length((vRest.xy - vec2(0.003, 1.458)) / vec2(0.042, 0.030)))) * (1.0 - smoothstep(1.482, 1.489, vRest.y));
     colour = mix(colour, even, near);
+    // the fold from the nose to the corner of the mouth, deeper as it opens
+    vec2 fold = vec2(abs(vRest.x - 0.003), vRest.y);
+    float down = clamp((1.494 - fold.y) / 0.03, 0.0, 1.0);
+    float crease = (fold.x - mix(0.0185, 0.0335, pow(down, 0.8))) / 0.0034;
+    colour *= 1.0 - vec3(0.08, 0.12, 0.13) * exp(-crease * crease) * smoothstep(0.0, 0.2, down) * (1.0 - smoothstep(0.7, 1.0, down)) * smoothstep(0.4, 1.0, shock);
     float lip = lipShare(vRest.xy);
     if (lip > 0.0) {
       float height = vRest.y - lips.x + 1.6 * (vRest.x - 0.003) * (vRest.x - 0.003);
@@ -155,15 +161,16 @@ export function paintFace(skin: THREE.MeshStandardMaterial, line: number, half: 
       .replace('#include <common>', `#include <common>\n${shared}`)
       .replace('#include <skinning_vertex>', /* glsl */ `
         vRest = position;
+        vRestNormal = normal;
         vMoved = transformed;
         #include <skinning_vertex>
         vAside = normalMatrix * (skinMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
         vUpward = normalMatrix * (skinMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
       `);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${functions}`)
-      .replace('#include <map_fragment>', '#include <map_fragment>\n  paintFace(diffuseColor.rgb);')
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(roughnessFactor, 0.42, lipstick), 0.13, eyeball);')
+      .replace('#include <common>', `#include <common>\n${functions}\n${nailPainter}`)
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  paintFace(diffuseColor.rgb);\n  paintNails(diffuseColor.rgb);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(mix(mix(roughnessFactor, 0.42, lipstick), 0.36, nailed), 0.13, eyeball);')
       // the wet round of the eye
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n  if (eyeball > 0.0) normal = normalize(normal + (normalize(vAside) * bulge.x + normalize(vUpward) * bulge.y) * eyeball * 1.1);');
   };

@@ -172,6 +172,8 @@ export class Builder {
       const depth = 0.13 + random() * 0.05;
       const lean = random() < 0.07 ? 0.25 : 0;
       if (lean) at += height * 0.12;
+      // never beyond the end of the row: something may stand there
+      if (at + thick + (lean ? height * 0.13 : 0) > width / 2) break;
       const settle = (geometry: THREE.BufferGeometry) =>
         geometry.rotateZ(lean).translate(at + thick / 2, y + height / 2, (random() - 0.5) * 0.02).rotateY(turn).translate(x, 0, z);
       add(this.bookMaterials[Math.floor(random() * this.bookMaterials.length)], settle(new THREE.BoxGeometry(thick, height, depth)));

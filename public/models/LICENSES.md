@@ -33,3 +33,5 @@ sandstone_blocks_08, brick_wall_10, brick_wall_09, brick_wall_02, red_bricks_04)
 
 `hands/left.glb`, `hands/right.glb`: generic hand of `@webxr-input-profiles/assets` 1.0.20, copyright Amazon, MIT
 (`hands/LICENSE.txt`). The claws, skin and arms are added in the game.
+
+`bedding/blanket.bin`: made for the game, the shapes of the blanket from a cloth simulation.

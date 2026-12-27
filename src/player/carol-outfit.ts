@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { FACE_CUTS, partLips } from './carol-face';
-import { createHairline, edge } from './hairline';
+import { createHairMaterial, flowAlong, flowFromParting } from './hair-material';
+import { createHairline, edge, measure, VOLUME } from './hairline';
 import { CHAINS, LINKS, moveHair } from './hair-physics';
+import { measureShoulders, type Shoulders } from './shoulders';
 
 /*
  * The model is one piece with her clothes painted on. This dresses it: each garment is a copy of
@@ -461,13 +463,30 @@ function dye(body: Body) {
 }
 
 /** One colour for all her hair, on top and hanging. */
-const HAIR = 0x54321f;
+export const HAIR = 0x422d23;
 
-/** Her hair is parted on her left, this far from the middle. */
-const PART = 0.034;
+/** Her hair is parted in the middle: where that is on the model. */
+const PART = 0.007;
 
 /** The skull under her hair, as the file was made. */
-const SKULL = { centre: new THREE.Vector3(0.004, 1.565, 0), x: 0.09, y: 0.114, z: 0.112 };
+const SKULL = { centre: new THREE.Vector3(0.004, 1.565, 0), x: 0.086, y: 0.114, z: 0.106 };
+
+/**
+ * In the file her head goes on widening above the ears and is too high for her face, to carry the bun: with
+ * hair over it, it looked like a helmet. The eyes of a head are half way up it.
+ */
+function lowerCrown(mesh: THREE.SkinnedMesh) {
+  const { position } = mesh.geometry.attributes;
+  const { smoothstep } = THREE.MathUtils;
+  const { centre } = SKULL;
+  for (let i = 0; i < position.count; i++) {
+    const [x, y, z] = [position.getX(i), position.getY(i), position.getZ(i)];
+    if (y < 1.555 || Math.abs(x) > 0.15) continue;
+    const high = smoothstep(y, 1.555, 1.635);
+    const over = Math.max(0, y - 1.592);
+    position.setXYZ(i, centre.x + (x - centre.x) * (1 - 0.17 * high), y - over * 0.27 * smoothstep(over, 0, 0.03), z * (1 - (z < 0 ? 0.05 : 0.03) * high));
+  }
+}
 
 /** Her ears lie flat under the hair that falls over them, or their tips would show from the front. */
 function tuckEars(mesh: THREE.SkinnedMesh) {
@@ -526,42 +545,50 @@ function strands(random: () => number, ground?: string) {
 /** How far back her back reaches at each height, under the hair. */
 const BACK: [number, number][] = [[1.14, -0.09], [1.2, -0.11], [1.26, -0.117], [1.32, -0.112], [1.38, -0.084], [1.44, -0.07], [1.5, -0.1], [1.56, -0.113]];
 
-/** Lit by the way each lock was told to face, whichever side of it is seen. */
-function lockMaterial(random: () => number) {
-  const material = new THREE.MeshLambertMaterial({ map: strands(random), color: HAIR, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide });
-  material.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal *= faceDirection;');
-  };
-  return material;
-}
+/** Loose locks: their edges fade with the smoothing of the picture instead of being cut out. */
+const lockMaterial = (random: () => number) => createHairMaterial({ map: strands(random), color: HAIR, vertexColors: true, alphaTest: 0.35, alphaToCoverage: true, side: THREE.DoubleSide });
 
-/** Loose straight hair, parted on her left, falling down her back and beside her face. */
-function hair(mesh: THREE.SkinnedMesh) {
+/** Fine hairs that stray from the rest, and their locks: how many of each. */
+const [LOCKS, STRAYS] = [520, 130];
+
+/** Loose straight hair, parted in the middle, falling down her back and beside her face. */
+function hair(mesh: THREE.SkinnedMesh, under: THREE.BufferGeometry[], shoulders: Shoulders) {
+  const reach = measure(under, SKULL.centre);
   let seed = 11;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const { bones } = mesh.skeleton;
   const head = bones.findIndex((one) => one.name === 'Head');
   const chest = bones.findIndex((one) => one.name === 'Spine');
-  const data = { position: [] as number[], uv: [] as number[], color: [] as number[], strand: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
+  const data = { position: [] as number[], flow: [] as number[], uv: [] as number[], color: [] as number[], strand: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
   const index: number[] = [];
-  const locks = 480;
-  const steps = 22;
+  const steps = 28;
+  const point = new THREE.Vector3();
   const { centre } = SKULL;
   const { smoothstep, lerp } = THREE.MathUtils;
   const sums = Array.from({ length: CHAINS * LINKS }, () => ({ at: new THREE.Vector3(), count: 0 }));
 
-  for (let lock = 0; lock < locks; lock++) {
-    // round the head from one temple to the other, the face left clear; more of it grows
-    // the long way, across the top from the parting on her left
-    const side = random() < 0.4 ? 1 : -1;
+  for (let lock = 0; lock < LOCKS + STRAYS; lock++) {
+    // round the head from one temple to the other, the face left clear
+    const side = random() < 0.49 ? 1 : -1;
     const around = lerp(1.32, Math.PI, random());
     const layer = random();
-    const out = 1.015 + layer * 0.08;
+    const isStray = lock >= LOCKS;
+    const lift = 0.0015 + layer * 0.0055 + (isStray ? 0.002 + random() * 0.004 : 0);
+    // neighbours gather together, each a little in its own way
+    const clump = Math.floor(around * 7) * side;
+    const phase = clump * 1.1 + random() * 0.5;
+    const wave = (isStray ? 0.006 : 0.0015) * (0.6 + random() * 0.7);
+    const gather = isStray ? 0 : ((Math.floor(around * 7) + 0.5) / 7 - around) * 0.35;
+    // fuller at the sides than behind
+    const puff = VOLUME * (0.25 + 0.75 * layer) * (0.35 + 0.65 * Math.sin(around));
+    const beside = puff + reach(new THREE.Vector3(Math.sin(around) * side, 0, Math.cos(around)));
     const start = 0.08 + random() * 0.5;
-    const end = 1.21 + random() * 0.12;
+    const end = 1.05 + random() ** 1.5 * 0.15 + 0.012 * Math.sin(clump * 3.1);
     // some locks catch more light than others
     const tone = 0.85 + random() ** 2 * 0.4;
-    const width = 0.012 + random() * 0.016;
+    const width = isStray ? 0.0012 + random() * 0.0014 : 0.009 + random() * 0.015;
+    // a stray one takes a few strands of the texture, not all of them squeezed
+    const [thread, threads] = isStray ? [0.1 + random() * 0.7, 0.09] : [0, 1];
     const first = data.position.length / 3;
     for (let step = 0; step <= steps; step++) {
       const t = step / steps;
@@ -576,30 +603,34 @@ function hair(mesh: THREE.SkinnedMesh) {
         parting.y = Math.sqrt(Math.max(0.05, 1 - parting.x ** 2 - parting.z ** 2));
         const wide = new THREE.Vector3(Math.sin(angle) * side, 0, Math.cos(angle));
         const on = parting.normalize().lerp(wide, t / 0.4).normalize();
-        x = on.x * SKULL.x * out + centre.x;
-        y = on.y * SKULL.y * out + centre.y;
-        // the forehead reaches a little further than the skull
-        z = on.z * SKULL.z * out * (on.z > 0 ? 1.18 : 1) + centre.z;
+        const far = reach(on) + lift + puff * smoothstep(t, 0.1, 0.36);
+        x = on.x * far + centre.x;
+        y = on.y * far + centre.y;
+        z = on.z * far + centre.z;
       } else {
         // then hanging, swept behind the shoulders
         const fall = (t - 0.4) / 0.6;
         y = lerp(centre.y, end, fall);
-        angle = lerp(around, Math.PI - (Math.PI - around) * 0.85, smoothstep(fall, 0.05, 0.6));
-        const spread = out * (1 - 0.16 * smoothstep(fall, 0.3, 1));
-        x = Math.sin(angle) * SKULL.x * spread * side + centre.x ;
-        z = Math.cos(angle) * SKULL.z * out + centre.z;
+        angle = lerp(around, Math.PI - (Math.PI - around) * 0.85, smoothstep(fall, 0.05, 0.45)) + gather * smoothstep(fall, 0.5, 1);
+        const wide = beside + lift;
+        x = Math.sin(angle) * wide * (1 + 0.2 * smoothstep(fall, 0.2, 0.7)) * side + centre.x;
+        z = Math.cos(angle) * wide + centre.z;
         const next = Math.max(1, BACK.findIndex(([at]) => at >= y));
         const [[a, near], [b, far]] = [BACK[next - 1], BACK[next]];
         const skin = lerp(near, far, THREE.MathUtils.clamp((y - a) / (b - a), 0, 1));
-        z = lerp(z, Math.min(z, skin - 0.01 - layer * 0.02), smoothstep(fall, 0.1, 0.45));
+        z = lerp(z, Math.min(z, skin - 0.01 - layer * 0.02), 1 - smoothstep(y, 1.39, 1.555));
+        const sway = wave * smoothstep(fall, 0.3, 0.85);
+        x += Math.cos(angle) * side * sway * Math.sin(fall * 9 + phase);
+        z -= sway * 0.7 * (1 + Math.sin(fall * 8 + phase * 1.7));
+        if (y < 1.42) z = shoulders(point.set(x, y, z), false, 0.006 + layer * 0.016).z;
       }
       const half = (width / 2) * (1 - 0.85 * smoothstep(t, 0.65, 1));
-      // a soft band of shine across the crown, and another lower down
-      const shine = tone * (1 + 0.7 * Math.exp(-(((t - 0.24) / 0.08) ** 2)) + 0.45 * Math.exp(-(((t - 0.68) / 0.11) ** 2)));
+      // darker at the roots and underneath, lighter towards the tips
+      const shine = tone * lerp(0.72, 1.12, smoothstep(t, 0, 0.75)) * (1 - 0.25 * (1 - layer) * smoothstep(t, 0.3, 0.6));
       const low = 1 - smoothstep(y, 1.36, 1.5);
       for (const edge of [-1, 1]) {
         data.position.push(x + Math.cos(angle) * side * edge * half, y, z - Math.sin(angle) * edge * half);
-        data.uv.push((edge + 1) / 2, t);
+        data.uv.push(thread + ((edge + 1) / 2) * threads, isStray ? t * 0.7 : t);
         data.color.push(shine, shine, shine);
         // which chains and which of their points carry it
         const chain = THREE.MathUtils.clamp((side * (Math.PI - around)) / 1.82 / 2 + 0.5, 0, 1) * (CHAINS - 1);
@@ -614,6 +645,7 @@ function hair(mesh: THREE.SkinnedMesh) {
         data.skinWeight.push(1 - low, low, 0, 0);
       }
     }
+    flowAlong(data.position, first, data.flow);
     for (let step = 0; step < steps; step++) {
       const a = first + step * 2;
       index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -623,6 +655,7 @@ function hair(mesh: THREE.SkinnedMesh) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(data.color, 3));
+  geometry.setAttribute('flow', new THREE.Float32BufferAttribute(data.flow, 3));
   geometry.setAttribute('strand', new THREE.Float32BufferAttribute(data.strand, 2));
   geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex, 4));
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
@@ -633,7 +666,6 @@ function hair(mesh: THREE.SkinnedMesh) {
     new THREE.Vector3(data.position[i] - centre.x, Math.max(0, data.position[i + 1] - centre.y), data.position[i + 2] - centre.z).normalize().toArray(normal, i);
   }
   geometry.setAttribute('normal', new THREE.BufferAttribute(normal, 3));
-  // without gloss: seen edge on, it turned the outer locks into a grey veil
   const material = lockMaterial(random);
   const piece = dress(mesh, geometry, material);
   const points = sums.map((sum) => sum.at.divideScalar(sum.count));
@@ -873,26 +905,38 @@ function collar(body: Body, hems: THREE.Vector3[]) {
   band(body, line, 0.018, 0.012, ribbed());
 }
 
-/** Scalp seen between the hairs: ragged at its sides, crossed by a few stray ones. */
+/**
+ * Scalp seen between the hairs. A real parting is no ruled line: it is widest at the forehead, wanders
+ * a little, and the hair comes out of it on either side in small uneven bunches, dark at the roots.
+ */
 function scalp() {
   const canvas = document.createElement('canvas');
-  [canvas.width, canvas.height] = [64, 512];
+  const [wide, long] = [128, 1024];
+  [canvas.width, canvas.height] = [wide, long];
   const paint = canvas.getContext('2d')!;
   let seed = 31;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  paint.fillStyle = '#75523f';
-  for (let y = 0; y < 512; y += 4) {
-    const [left, right] = [6 + random() * 16, 58 - random() * 16];
-    paint.fillRect(left, y, right - left, 5);
+  const wander = (y: number) => 5 * Math.sin(y * 0.013) + 3 * Math.sin(y * 0.041 + 1);
+  // skin, in the shade of the hair at either side and fading under it
+  for (let y = 0; y < long; y++) {
+    const half = 30 + 5 * Math.sin(y * 0.05) + 4 * Math.sin(y * 0.17 + 2) + 3 * Math.sin(y * 0.43);
+    const middle = wide / 2 + wander(y);
+    const skin = paint.createLinearGradient(middle - half, 0, middle + half, 0);
+    for (const [at, colour] of [[0, 'rgba(60, 38, 29, 0)'], [0.16, 'rgba(78, 51, 40, 1)'], [0.36, 'rgb(164, 131, 118)'], [0.5, 'rgb(186, 156, 144)'], [0.64, 'rgb(164, 131, 118)'], [0.84, 'rgba(78, 51, 40, 1)'], [1, 'rgba(60, 38, 29, 0)']] as const) skin.addColorStop(at, colour);
+    paint.fillStyle = skin;
+    paint.fillRect(middle - half, y, half * 2, 1);
   }
-  // the roots, each side leaning away from the middle
-  paint.strokeStyle = '#4a2b1d';
-  paint.lineWidth = 1.6;
-  for (let i = 0; i < 90; i++) {
-    const [y, side] = [random() * 512, i % 2 ? 1 : -1];
+  // each hair out of its own root, lifting away to its side; they come in bunches, and a few cross
+  for (let i = 0; i < 1500; i++) {
+    const side = i % 2 ? 1 : -1;
+    const y = random() * long;
+    const bunch = 6 * Math.sin(y * 0.09 + side) + 5 * Math.sin(y * 0.27 + side * 2);
+    const from = wide / 2 + wander(y) + side * (random() < 0.04 ? -6 : 15 + bunch * 0.8 + random() ** 0.7 * 15);
+    paint.strokeStyle = `rgba(${44 + random() * 30}, ${28 + random() * 20}, ${20 + random() * 15}, ${0.75 + random() * 0.25})`;
+    paint.lineWidth = 0.7 + random() * 1.3;
     paint.beginPath();
-    paint.moveTo(32 + side * (4 + random() * 10), y);
-    paint.lineTo(32 + side * 34, y - 6 - random() * 22);
+    paint.moveTo(from, y);
+    paint.quadraticCurveTo(from + side * 12, y + 3, from + side * 64, y + 8 + random() * 22);
     paint.stroke();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -901,7 +945,7 @@ function scalp() {
   return texture;
 }
 
-/** The thin line of scalp that shows where the hair parts. */
+/** The line of scalp that shows where the hair parts. */
 function parting(body: Body, under: THREE.BufferGeometry[]) {
   const hit = probe(under);
   const data = { position: [] as number[], normal: [] as number[], uv: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
@@ -914,9 +958,11 @@ function parting(body: Body, under: THREE.BufferGeometry[]) {
     const from = new THREE.Vector3(x, SKULL.centre.y, SKULL.centre.z).addScaledVector(towards, 0.3);
     return 0.3 - Math.min(...hit(from, towards.clone().negate()));
   };
-  const at = (t: number) => THREE.MathUtils.lerp(0.02, 1.17, t);
+  const at = (t: number) => THREE.MathUtils.lerp(-0.12, 1.17, t);
+  /** It bends a little to the middle as it goes back. */
+  const place = (t: number) => PART - 0.003 * (1 - t) ** 2;
   // on top of whatever hair is there, evened out so the line runs clean
-  const raw = Array.from({ length: steps + 1 }, (_, i) => reach(PART, at(i / steps)));
+  const raw = Array.from({ length: steps + 1 }, (_, i) => reach(place(i / steps), at(i / steps)));
   if (!raw.every(Number.isFinite)) return;
   const high = raw.map((_, i) => Math.max(...raw.slice(Math.max(0, i - 1), i + 2)));
   const far = high.map((_, i) => {
@@ -925,11 +971,11 @@ function parting(body: Body, under: THREE.BufferGeometry[]) {
   });
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
-    // broad at the forehead, thinning away towards the crown
-    const half = 0.0017 * Math.min(1, t * 2.2 + 0.15);
-    const radius = far[i] + 0.0012;
+    // open at the forehead, closing within a few centimetres
+    const half = 0.0062 * THREE.MathUtils.smoothstep(t, 0.42, 1) + 0.0005;
+    const radius = far[i] + 0.0019;
     for (const edge of [-1, 1]) {
-      data.position.push(PART + edge * half, SKULL.centre.y + Math.cos(at(t)) * radius, SKULL.centre.z + Math.sin(at(t)) * radius);
+      data.position.push(place(t) + edge * half, SKULL.centre.y + Math.cos(at(t)) * radius, SKULL.centre.z + Math.sin(at(t)) * radius);
       data.normal.push(0, Math.cos(at(t)), Math.sin(at(t)));
       data.uv.push((edge + 1) / 2, t);
       data.skinIndex.push(head, 0, 0, 0);
@@ -947,7 +993,7 @@ function parting(body: Body, under: THREE.BufferGeometry[]) {
   geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(data.uv, 2));
   geometry.setIndex(index);
-  dress(body.mesh, geometry, new THREE.MeshLambertMaterial({ map: scalp(), color: 0x6e6460, alphaTest: 0.5, side: THREE.DoubleSide }));
+  dress(body.mesh, geometry, new THREE.MeshLambertMaterial({ map: scalp(), color: 0xd6cbc6, alphaTest: 0.4, alphaToCoverage: true, side: THREE.DoubleSide }));
 }
 
 /**
@@ -1010,6 +1056,7 @@ export function dressCarol(model: THREE.Object3D) {
     );
   };
   undoBun(mesh);
+  lowerCrown(mesh);
   tuckEars(mesh);
   cinch(readBody(mesh));
   // where the hair begins over her forehead: a clean arch, coming down at the temples over
@@ -1057,23 +1104,26 @@ export function dressCarol(model: THREE.Object3D) {
   let seed = 23;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const crown = put({
-    material: new THREE.MeshLambertMaterial({ map: strands(random, '#bdbdbd'), color: HAIR }),
+    material: createHairMaterial({ map: strands(random, '#8f8f8f'), color: HAIR }),
     // and the whole of the top, over the middle parting painted there
     field: (b, i, p) => {
       if (p.z > 0.02 && p.y > 1.56 && Math.abs(p.x) < 0.085) return THREE.MathUtils.clamp(hairline(b, i, p) * 300, -1, 1);
       return isHair(i, p) || (p.y > 1.63 && p.z <= 0.02) ? 1 : -1;
     },
-    gap: 0.004,
+    gap: 0.0025,
     smoothing: 1,
     // flowing from the parting down round the head
     tile: (p) => [p.z * 9, (Math.abs(p.x - PART) + (1.69 - p.y)) * 3],
   });
+  flowFromParting(crown.geometry, PART);
   collar(body, sweater.hems);
   cuffs(body, sweater.hems, ribbed());
-  const locks = hair(mesh);
+  const shoulders = measureShoulders(sweater.geometry);
+  const locks = hair(mesh, [mesh.geometry, crown.geometry], shoulders);
   const bone = (name: string) => mesh.skeleton.bones.findIndex((one) => one.name === name);
-  dress(mesh, createHairline([mesh.geometry, crown.geometry], SKULL.centre, PART, bone('Head'), bone('Spine')), lockMaterial(random));
-  parting(body, [mesh.geometry, crown.geometry, locks.geometry]);
+  const front = createHairline([mesh.geometry, crown.geometry], shoulders, SKULL.centre, PART, bone('Head'), bone('Spine'));
+  const frontPiece = dress(mesh, front, lockMaterial(random));
+  parting(body, [mesh.geometry, crown.geometry, locks.geometry, front]);
   dye(body);
 
   // and the feet are inside the shoes, the waist under top, jeans and belt
@@ -1090,5 +1140,5 @@ export function dressCarol(model: THREE.Object3D) {
   skin.roughnessMap = null;
   skin.normalMap = null;
   skin.envMapIntensity = 0.5;
-  return { skin: mesh, hair: locks };
+  return { skin: mesh, hair: [locks, frontPiece] };
 }

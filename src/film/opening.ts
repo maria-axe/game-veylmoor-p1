@@ -38,7 +38,7 @@ export function createOpening(stage: Stage, carol: Carol, { renderer, scene, cam
       crew.actor.update(dt);
       moveWorld(dt, carol.position);
     },
-    (isHidden) => carol.hideHead(isHidden),
+    (isHidden) => carol.seeAsHer(isHidden),
     () => {
       crew.wrap();
       stage.setGloom(0);

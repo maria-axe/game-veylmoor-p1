@@ -25,7 +25,12 @@ export function moveHair(piece: THREE.SkinnedMesh, material: THREE.Material, res
   material.onBeforeCompile = (shader, renderer) => {
     before(shader, renderer);
     Object.assign(shader.uniforms, motion);
-    const head = `attribute vec2 strand;\nuniform vec3 uOffsets[${CHAINS * LINKS}];\nuniform float uTime;\nuniform float uStir;\n`;
+    const head = `attribute vec2 strand;\nuniform vec3 uOffsets[${CHAINS * LINKS}];\nuniform float uTime;\nuniform float uStir;
+    vec3 bendOf(int chain, int link, float t) {
+      int at = chain * ${LINKS};
+      vec3 a = uOffsets[at + max(link - 1, 0)], b = uOffsets[at + link], c = uOffsets[at + link + 1], d = uOffsets[at + min(link + 2, ${LINKS - 1})];
+      return 0.5 * (2.0 * b + (c - a) * t + (2.0 * a - 5.0 * b + 4.0 * c - d) * t * t + (3.0 * b - a - 3.0 * c + d) * t * t * t);
+    }\n`;
     shader.vertexShader =
       head +
       shader.vertexShader.replace(
@@ -36,8 +41,9 @@ export function moveHair(piece: THREE.SkinnedMesh, material: THREE.Material, res
         int link = int(min(floor(strand.y), ${LINKS - 2}.0));
         float across = strand.x - float(chain);
         float along = strand.y - float(link);
-        int at = chain * ${LINKS} + link;
-        transformed += mix(mix(uOffsets[at], uOffsets[at + 1], along), mix(uOffsets[at + ${LINKS}], uOffsets[at + ${LINKS + 1}], along), across);
+        // rounded from one point to the next, or the hair would break in angles
+        across = across * across * (3.0 - 2.0 * across);
+        transformed += mix(bendOf(chain, link, along), bendOf(chain + 1, link, along), across);
         // and a light ripple through the tips while she moves
         transformed.x += sin(uTime * 6.0 - position.y * 18.0 + position.x * 25.0) * 0.006 * uStir * strand.y / ${LINKS - 1}.0;`,
       );
@@ -88,7 +94,8 @@ export function moveHair(piece: THREE.SkinnedMesh, material: THREE.Material, res
 
     points.forEach((p, i) => {
       offsets[i].copy(p.now).sub(targets[i]).applyMatrix3(back[rest.chest[i] > 0.5 ? 1 : 0]);
-      offsets[i].clampLength(0, 0.11);
+      // near the skull it hardly leaves it
+      offsets[i].clampLength(0, [0, 0.016, 0.042, 0.07, 0.095][i % LINKS]);
       // her back is behind it: it may swing out, not in
       offsets[i].z = Math.min(offsets[i].z, 0.008);
     });

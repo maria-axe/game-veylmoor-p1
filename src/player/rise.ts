@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aim } from './carol-hands';
+import { bendLimb } from './limb';
 import { tip } from './tip';
 
 /** Seconds she sits on the edge of the bed, and seconds she takes to get up. */
@@ -32,19 +33,7 @@ export function createRiseClip(model: THREE.Object3D) {
     toes: place(`${side}ToeBase`).sub(place(`${side}Foot`)),
   }));
 
-  /** Bends a limb of two bones so that its end comes to a spot, the joint between them pointing one way. */
-  const reach = (root: string, joint: string, end: string, spot: THREE.Vector3, way: THREE.Vector3) => {
-    const [a, b, c] = [place(root), place(joint), place(end)];
-    const [upper, lower] = [a.distanceTo(b), b.distanceTo(c)];
-    const line = spot.clone().sub(a);
-    const far = Math.min(line.length(), (upper + lower) * 0.999);
-    line.normalize();
-    const along = (upper ** 2 + far ** 2 - lower ** 2) / (2 * far);
-    const aside = way.clone().addScaledVector(line, -way.dot(line)).normalize();
-    const middle = line.clone().multiplyScalar(along).addScaledVector(aside, Math.sqrt(Math.max(0, upper ** 2 - along ** 2)));
-    aim(bone(root), bone(joint), middle.clone());
-    aim(bone(joint), bone(end), line.multiplyScalar(far).sub(middle));
-  };
+  const reach = (root: string, joint: string, end: string, spot: THREE.Vector3, way: THREE.Vector3) => bendLimb(bone(root), bone(joint), bone(end), spot, way);
 
   const count = Math.round(RISE_SECONDS * PER_SECOND);
   const times = Array.from({ length: count + 1 }, (_, i) => i / PER_SECOND);

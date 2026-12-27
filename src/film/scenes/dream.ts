@@ -5,11 +5,14 @@ import { cutToBlack } from '../../ui/film-screen';
 import { along, glide, watch, type Spot } from '../camera';
 import type { Crew } from '../crew';
 import type { Scene } from '../film';
+import { pulledBy } from '../../player/seized';
 
 const { smoothstep, lerp } = THREE.MathUtils;
 const WEST = Math.PI / 2;
 /** When the door starts to open by itself, how long it takes, and when the hands come. */
 const [CREAK, OPENING, SEIZED] = [13.4, 7.5, 37.1];
+/** Seconds until the dark has her. */
+const GONE = 1.55;
 
 /** The cabin by the lake: the door opens, something calls her twice, and dark hands pull her in. */
 export function createDream({ stage, actor, props, light, dread }: Crew): Scene {
@@ -21,7 +24,6 @@ export function createDream({ stage, actor, props, light, dread }: Crew): Scene 
   const palms = [new THREE.Vector3(), new THREE.Vector3()];
   const face = new THREE.Vector3(...from(0, 1.35, 0));
   let heart: Heard | null = null;
-  let pulled = 0;
   /** The night in the woods: wind, and crickets until the door moves. */
   let [wind, crickets]: (Heard | null)[] = [null, null];
 
@@ -41,25 +43,24 @@ export function createDream({ stage, actor, props, light, dread }: Crew): Scene 
       if (!strike) return;
       // and then both leap at her
       const { position } = actor;
-      // at the camera while it sees through her eyes, then on her shoulders
+      // at the camera while it sees through her eyes, then on both sides of her waist
       const isSeen = t < SEIZED + 0.06;
-      const shoulder = new THREE.Vector3(position.x - (isSeen ? 0.34 : 0), position.y + (isSeen ? 1.45 : 1.36), position.z - side * (isSeen ? 0.11 : 0.2));
-      wrists[i].lerp(shoulder.clone().add(new THREE.Vector3(-0.27, 0.05, -side * 0.06)), strike);
-      tips[i].lerp(shoulder.clone().add(new THREE.Vector3(0.05, 0.03, 0)), strike);
-      palms[i].lerp(new THREE.Vector3(-0.1, -0.5, side * 0.8), strike);
+      const hold = isSeen ? new THREE.Vector3(position.x - 0.34, position.y + 1.45, position.z - side * 0.11) : new THREE.Vector3(position.x, position.y + 1.04, position.z - side * 0.19);
+      wrists[i].lerp(hold.clone().add(new THREE.Vector3(isSeen ? -0.27 : -0.2, isSeen ? 0.05 : 0.02, -side * 0.05)), strike);
+      tips[i].lerp(hold.clone().add(new THREE.Vector3(0.05, isSeen ? 0.03 : 0, side * (isSeen ? 0 : 0.03))), strike);
+      palms[i].lerp(new THREE.Vector3(-0.1, isSeen ? -0.5 : 0, side * 0.8), strike);
     });
     props.claws.reach(wrists, tips, palms, strike ? 0.15 + 0.75 * smoothstep(t, SEIZED - 0.06, SEIZED + 0.12) : 0.32 + 0.12 * Math.sin(t * 2.3));
   };
 
   return {
     name: 'dream',
-    seconds: SEIZED + 1.55,
+    seconds: SEIZED + GONE + 0.93,
     exposure: 1.9,
     start() {
       cutToBlack(true);
       stage.dream(0);
       stage.setGloom(0.6);
-      pulled = 0;
       actor.tread = 0.42;
       actor.stand(door.x + 13.4, door.z, WEST);
       actor.walk([[door.x + 8, door.z + 0.1], [door.x + 3.1, door.z]], 0.86);
@@ -104,22 +105,21 @@ export function createDream({ stage, actor, props, light, dread }: Crew): Scene 
       [SEIZED - 3.15, () => playSound('swell', { volume: 0.75 })],
       [SEIZED - 0.3, () => actor.feel(1, 0.8)],
       [SEIZED - 0.1, () => playSound('grab', { volume: 1 })],
-      [SEIZED + 0.62, () => cutToBlack(true)],
-      [SEIZED + 0.6, () => heart?.stop(0.2)],
-      [SEIZED + 0.6, () => wind?.stop(0.3)],
-      [SEIZED + 0.6, () => dread(0, 0.4)],
+      [SEIZED, () => actor.look(null)],
+      [SEIZED, () => actor.act('seized')],
+      [SEIZED + 0.04, () => playSound('cloth', { volume: 0.9 })],
+      [SEIZED + 0.76, () => playSound('cloth', { volume: 0.7, pace: 0.8 })],
+      [SEIZED + GONE, () => heart?.stop(0.2)],
+      [SEIZED + GONE, () => wind?.stop(0.3)],
+      [SEIZED + GONE, () => dread(0, 0.4)],
+      [SEIZED + GONE + 0.02, () => cutToBlack(true)],
     ],
-    update(t, dt) {
+    update(t) {
       props.mist.drift(t);
       const open = smoothstep(t, CREAK, CREAK + OPENING);
       // it sticks and gives, like an old hinge
       stage.dream(THREE.MathUtils.clamp(open + Math.sin(t * 5) * 0.012 * Math.sin(open * Math.PI), 0, 1));
-      const pull = Math.max(0, t - SEIZED - 0.1);
-      if (pull) {
-        pulled += pull * 26 * dt;
-        actor.position.x = door.x + 1.12 - pulled;
-        actor.position.y = door.y + Math.min(0.12, pulled * 0.12);
-      }
+      if (t > SEIZED) actor.position.x = door.x + 1.12 - pulledBy(t - SEIZED);
       claws(t);
     },
     end() {
@@ -150,7 +150,9 @@ export function createDream({ stage, actor, props, light, dread }: Crew): Scene 
       [33.4, watch(actor, { from: from(0.5, 1.72, 1.7), to: from(0.32, 1.62, 1.42), look: [-0.55, 1.42, 0.75], lookTo: [-0.3, 1.42, 0.5], lens: 42, shake: 0.6 })],
       [34.8, along(actor, { from: [0.06, 1.5, 0.2], to: [0, 1.48, 0.26], look: [0, 1.38, 3], lens: 48, lensTo: 58, shake: 2 })],
       // seen from the side as they take her
-      [SEIZED + 0.06, glide({ from: from(1.7, 1.35, -1.9), to: from(1.2, 1.35, -1.6), look: from(0.7, 1.25, 0), lookTo: from(-0.6, 1.15, 0), lens: 44, shake: 5 })],
+      [SEIZED + 0.06, glide({ from: from(1.8, 1.15, -2.75), to: from(1.4, 1.05, -2.35), look: from(1.0, 0.84, 0), lookTo: from(0.6, 0.82, 0), lens: 50, shake: 2 })],
+      // and low behind her: her feet are the last to go
+      [SEIZED + 1.0, glide({ from: from(3.1, 0.55, 0.35), to: from(2.5, 0.45, 0.25), look: from(0, 0.93, 0), lookTo: from(-0.4, 0.75, 0), lens: 46, shake: 4 })],
     ],
   };
 }

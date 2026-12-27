@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playSound, type Heard } from '../../audio/film-sounds';
 import { playSwitch } from '../../audio/sound-effects';
 import { say } from '../../audio/voice';
-import { KNUCKLES, ROUND } from '../../player/carol-hands';
+import { KNUCKLES, PINCH, ROUND } from '../../player/carol-hands';
 import { cutToBlack } from '../../ui/film-screen';
 import { along, glide, through, watch } from '../camera';
 import type { Crew } from '../crew';
@@ -10,10 +10,10 @@ import type { Scene } from '../film';
 import { BOOK } from '../props/things';
 
 const { smoothstep, smootherstep, lerp } = THREE.MathUtils;
-/** Where the book lies, and its place on the shelf: at the free end of the row. */
+/** Where the book lies, and its place on the shelf: beyond the last of the row, with room for her thumb. */
 const FLOOR = new THREE.Vector3(-2.06, BOOK.thick / 2 + 0.004, -9.14);
-const SHELF = new THREE.Vector3(-2.7, 1.28 + BOOK.high / 2, -9.0);
-const STAND: [number, number] = [-2.22, -8.92];
+const SHELF = new THREE.Vector3(-2.7, 1.28 + BOOK.high / 2, -9.066);
+const STAND: [number, number] = [-2.08, -8.91];
 const SCREEN = new THREE.Vector3(0.7, 1.12, -12.12);
 /** When her hand is on the book, when it is back in its place, and when the set turns on. */
 const [TAKEN, PLACED, ON] = [6, 13.1, 13.65];
@@ -30,8 +30,14 @@ const GLIMPSES: { at: number; lasts: number; tall: number; top: number; isNear?:
 ];
 const UPWARDS = new THREE.Vector3(0, 1, 0);
 
-/** Where the wrist is on the book as she holds it: the palm on its side, the fingers over the edge of the pages. */
-const WRIST = new THREE.Vector3(BOOK.thick / 2 + 0.017, 0, BOOK.deep / 2 + 0.035);
+/** Where the wrist is as she holds the book by its spine: the thumb on the cover before her, the fingers hidden behind the other. */
+const WRIST = new THREE.Vector3(PINCH.middle, 0, BOOK.deep / 2 + PINCH.edge);
+/** The edge of its pages that lies on the floor. */
+const HINGE = new THREE.Vector3(BOOK.thick / 2, 0, -BOOK.deep / 2);
+/** How far she tips it up from the floor, her fingers going in under it. */
+const TIPPED = 0.72;
+/** How far her fingers reach under it, and how thick they are. */
+const [UNDER, FINGER] = [0.1, 0.012];
 
 /** The book on the floor; the set that turns itself on; and who comes towards her in the picture. */
 export function createTelevisionScene({ stage, actor, props, light, dread }: Crew): Scene {
@@ -39,9 +45,15 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
   const { television } = stage;
   const turned = (x: THREE.Vector3, z: THREE.Vector3) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new THREE.Vector3().crossVectors(z, x), z));
   // on its side, the spine towards her
-  const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 1.0, Math.PI / 2, 'YXZ'));
+  const flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.35, -Math.PI / 2, 'YXZ'));
+  const tipped = flat.clone().premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0).applyQuaternion(flat), -TIPPED));
+  /** Turned about the edge of its pages, which stays on the floor. */
+  const hinge = HINGE.clone().applyQuaternion(flat).add(FLOOR);
+/** The lower edge of its spine, where her fingers go in. */
+  const brim = new THREE.Vector3(BOOK.thick / 2, 0, BOOK.deep / 2);
+  const [turn, grip] = [new THREE.Quaternion(), new THREE.Vector3()];
   const upright = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2, 0));
-  const before = SHELF.clone().add(new THREE.Vector3(0.14, 0.012, 0));
+  const before = SHELF.clone().add(new THREE.Vector3(0.37, 0.014, 0));
   const [seenAt, seenTurn] = [new THREE.Vector3(), new THREE.Quaternion()];
   const [point, ahead, inward] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let hiss: Heard | null = null;
@@ -61,26 +73,35 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
   /** The book goes its way from the floor to the shelf, and the hand goes with it. */
   const handle = (t: number) => {
     lookedAt();
-    const up = smootherstep(t, TAKEN + 0.25, TAKEN + 1.9);
-    const over = smootherstep(t, 10.9, 12.2);
+    const tip = smootherstep(t, TAKEN - 0.95, TAKEN + 0.1);
+    const up = smootherstep(t, TAKEN + 0.15, TAKEN + 2);
+    // in front of its place first, clear of the shelves, and only then in
+    const over = smootherstep(t, 10.4, 11.9);
     // turned over in her hand and back: she cannot tell what it is doing there
-    const wonder = Math.sin(smootherstep(t, TAKEN + 2.1, 10.5) * Math.PI);
-    const back = smoothstep(t, 12.2, PLACED);
-    book.position.lerpVectors(FLOOR, seenAt, up).lerp(before, over).lerp(SHELF, back);
-    book.quaternion.slerpQuaternions(flat, seenTurn, up);
-    book.quaternion.premultiply(tilt.setFromAxisAngle(UPWARDS, -0.62 * wonder)).slerp(upright, over);
+    const wonder = Math.sin(smootherstep(t, TAKEN + 2.1, 10.4) * Math.PI);
+    const back = smootherstep(t, 11.8, PLACED);
+    turn.slerpQuaternions(flat, tipped, tip);
+    // the edge of its pages stays where it is while she tips it
+    grip.copy(HINGE).applyQuaternion(turn);
+    book.position.copy(hinge).sub(grip).lerp(seenAt, up).lerp(before, over).lerp(SHELF, back);
+    book.quaternion.slerpQuaternions(turn, seenTurn, up);
+    book.quaternion.premultiply(tilt.setFromAxisAngle(UPWARDS, -0.5 * wonder)).slerp(upright, over);
     // no further than her arm goes: what she holds never leaves her hand
-    if (t > TAKEN && t < 12.2) book.position.add(actor.within(point.copy(WRIST).applyQuaternion(book.quaternion).add(book.position)));
-    if (t < TAKEN - 1.6 || t > PLACED + 0.5) return;
-    // down onto it, and out along the side of it once it stands
-    const above = 0.2 * (1 - smootherstep(t, TAKEN - 1.2, TAKEN - 0.15));
-    const out = smootherstep(t, PLACED + 0.1, PLACED + 0.7);
-    const closed = 0.06 + 0.24 * smoothstep(t, TAKEN - 0.25, TAKEN + 0.15) * (1 - smoothstep(t, PLACED - 0.05, PLACED + 0.2));
-    ahead.set(0, 0, -1).applyQuaternion(book.quaternion);
-    inward.set(-1, 0, 0).applyQuaternion(book.quaternion);
-    point.copy(WRIST).applyQuaternion(book.quaternion).add(book.position);
-    point.addScaledVector(ahead, KNUCKLES - 0.16 * out).addScaledVector(inward, ROUND - above - 0.035 * out);
-    actor.grasp(point, ahead, inward, closed);
+    if (t > TAKEN && t < 11.8) book.position.add(actor.within(point.copy(WRIST).applyQuaternion(book.quaternion).add(book.position)));
+    if (t < TAKEN - 2 || t >= PLACED + 0.5) return;
+    // the hand comes to it as it will hold it, and slides on; and off again once it stands
+    const isDown = t < TAKEN + 0.12;
+    const held = isDown ? tipped : book.quaternion;
+    // her fingertips tip it up by the brim, and go in under it only as far as there is room for them
+    const room = (BOOK.deep * Math.sin(TIPPED * tip) - FINGER) / Math.sin(TIPPED);
+    const under = isDown ? THREE.MathUtils.clamp(room, 0, UNDER) : UNDER;
+    const away = UNDER - under + 0.14 * (1 - smootherstep(t, TAKEN - 1.65, TAKEN - 0.85)) + 0.18 * smootherstep(t, PLACED + 0.05, PLACED + 0.6);
+    const pinch = 1.45 - 0.45 * smoothstep(t, TAKEN - 0.25, TAKEN + 0.12) * (1 - smoothstep(t, PLACED - 0.05, PLACED + 0.15));
+    ahead.set(0, 0, -1).applyQuaternion(held);
+    inward.set(-1, 0, 0).applyQuaternion(held);
+    point.copy(WRIST).sub(brim).applyQuaternion(held).add(grip.copy(brim).applyQuaternion(book.quaternion)).add(book.position);
+    point.addScaledVector(ahead, KNUCKLES - away).addScaledVector(inward, ROUND);
+    actor.grasp(point, ahead, inward, pinch);
   };
 
   return {
@@ -113,15 +134,15 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
         light(1, [1.6, 1.9, -8.0], 0xffc58a, 0, 6);
         stage.setGloom(0.85);
         dread(0.8, 1);
-        actor.feel(0.3);
-        actor.express('doubt', 1);
+        actor.feel(0.5);
+        actor.express('worry', 0.8);
       }],
       [ON + 0.55, () => actor.look(SCREEN)],
       [ON + 1.1, () => actor.face(SCREEN.x, SCREEN.z)],
       [16.8, () => actor.walk([[-1.0, -9.75], [-0.62, -10.7]], 0.6, () => actor.face(SCREEN.x, SCREEN.z))],
       [20, () => hiss?.to(0.35, 5)],
       [23.2, () => actor.express('worry', 0.9)],
-      [23.2, () => actor.feel(0.45)],
+      [23.2, () => actor.feel(0.6)],
       [26.2, () => say('callTv')],
       [27, () => (heart = playSound('heart', { volume: 0.55, isLoop: true, rise: 2 }))],
       [27.1, () => actor.feel(0.75)],
@@ -169,7 +190,7 @@ export function createTelevisionScene({ stage, actor, props, light, dread }: Cre
       // the book in front, her coming in behind it
       [0, glide({ from: [-2.4, 0.2, -9.75], to: [-2.3, 0.26, -9.6], look: [-1.3, 0.62, -8.3], lookTo: [-1.5, 0.66, -8.6], lens: 60, shake: 0.4 })],
       // through her eyes from here on: up to the book, picked up, looked at, and back into the free place in the row
-      [EYES, through(actor, (t) => seen.lerpVectors(book.position, SHELF, smoothstep(t + EYES, 10.4, 11.6)), {
+      [EYES, through(actor, (t) => seen.lerpVectors(book.position, SHELF, smoothstep(t + EYES, 10.6, 12.6)), {
         back: (t) => 0.06 * smootherstep(t + EYES, TAKEN - 1.75, TAKEN - 1.2) * (1 - smootherstep(t + EYES, TAKEN + 0.2, TAKEN + 1.2)),
         // her head on one side as she wonders at it
         roll: (t) => 0.11 * Math.sin(smootherstep(t + EYES, TAKEN + 1.9, 10.6) * Math.PI),

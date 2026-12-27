@@ -17,6 +17,8 @@ export interface Grip {
   elbow?: THREE.Vector3;
   /** How far the fingers close on it, 1 when not said: round a wheel. */
   closed?: number;
+  /** Instead of closing round it, how far she holds it flat between the thumb and the fingers. */
+  pinch?: number;
 }
 export type Grips = Record<Side, Grip>;
 
@@ -24,6 +26,21 @@ export type Grips = Record<Side, Grip>;
 export const KNUCKLES = 0.085;
 export const ROUND = 0.029;
 const MOST = 3.3;
+/** Something flat in her right hand: from the wrist to its edge, and from the bone to its middle, on the side of the palm. */
+export const PINCH = { edge: 0.082, middle: 0.021 };
+
+const { smoothstep } = THREE.MathUtils;
+/** The thumb comes over to the side of the palm, leaving room for a book between it and the fingers, which lie nearly straight. */
+function pinch(along: number, across: number, depth: number, move: THREE.Vector3) {
+  const thumb = smoothstep(across, 0.028, 0.037) * smoothstep(along, 0.045, 0.075);
+  const tip = smoothstep(along, 0.045, 0.1);
+  // x: along the fingers, y: across the hand towards the thumb, z: to the side of the palm
+  move.set(-0.012 * tip, -0.012 * tip, 0.036 * tip).multiplyScalar(thumb);
+  const fingers = (1 - thumb) * smoothstep(along, 0.09, 0.18);
+  move.z += fingers * -0.004;
+  // the ball of the thumb makes room for the edge
+  if (depth > 0.004) move.z -= (depth - 0.004) * 0.8 * (1 - thumb) * smoothstep(along, 0.07, 0.085);
+}
 
 interface Hand {
   bone: THREE.Object3D;
@@ -36,6 +53,8 @@ interface Hand {
 export class CarolHands {
   private hands = {} as Record<Side, Hand>;
   private meshes: THREE.SkinnedMesh[] = [];
+  /** Her skin, which alone has the shape of holding something flat. */
+  private pinching: THREE.SkinnedMesh | null = null;
   private isHolding = false;
   /** How far the fingers of each hand are closed, from 0 to 1. */
   private closed: Record<Side, number> = { Left: 0, Right: 0 };
@@ -88,6 +107,22 @@ export class CarolHands {
         palm: palm.clone().applyQuaternion(inBone),
       };
 
+      if (side === 'Right') {
+        const over = new THREE.Vector3().crossVectors(fingers, palm).normalize();
+        const flat = new Float32Array(position.count * 3);
+        const move = new THREE.Vector3();
+        for (const [i, share, p] of shares) {
+          const from = p.clone().sub(wrist);
+          pinch(from.dot(fingers), from.dot(over), from.dot(palm), move);
+          const { x, y, z } = move;
+          move.set(0, 0, 0).addScaledVector(fingers, x).addScaledVector(over, y).addScaledVector(palm, z);
+          move.multiplyScalar(share).applyMatrix4(back).toArray(flat, i * 3);
+        }
+        moved.push(flat);
+        turned.push(new Float32Array(position.count * 3));
+        this.pinching = mesh;
+      }
+
       const knuckle = wrist.clone().addScaledVector(fingers, KNUCKLES);
       const axis = new THREE.Vector3().crossVectors(fingers, palm).normalize();
       for (const [i, share, p] of shares) {
@@ -128,12 +163,17 @@ export class CarolHands {
     for (const mesh of this.meshes) mesh.morphTargetInfluences![SIDES.indexOf(side)] = share;
   }
 
+  private flatten(share: number) {
+    if (this.pinching) this.pinching.morphTargetInfluences![SIDES.length] = share;
+  }
+
   /** Holds what she carries over whatever her arms are doing; the share of each grows to 1 as she takes hold. */
   carry(grips: Grips, shares: Record<Side, number>) {
     this.isHolding = true;
     for (const side of SIDES) {
       const share = shares[side];
       this.close(side, share * (grips[side].closed ?? 1));
+      if (side === 'Right') this.flatten(share * (grips.Right.pinch ?? 0));
       if (share < 0.01) {
         const { bone, rest } = this.hands[side];
         bone.quaternion.copy(rest);
@@ -156,6 +196,7 @@ export class CarolHands {
     for (const side of SIDES) this.close(side, this.closed[side] * Math.exp(-12 * dt));
     if (!this.isHolding) return;
     this.isHolding = false;
+    this.flatten(0);
     // the clips do not move the wrists, so nothing else would turn them back
     for (const hand of Object.values(this.hands)) hand.bone.quaternion.copy(hand.rest);
   }

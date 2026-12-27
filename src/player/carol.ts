@@ -10,6 +10,7 @@ import { CarolAnimation, type Pose } from './carol-animation';
 import { CarolFace } from './carol-face';
 import type { Expression } from './expressions';
 import { KNUCKLES, ROUND, type Grip } from './carol-hands';
+import { OwnEyes } from './own-eyes';
 import { Carrying } from './carrying';
 import { FollowCamera } from './follow-camera';
 import { floorHeight, groundHeight } from '../world/shared/ground';
@@ -34,6 +35,8 @@ export interface Stance {
   /** Where her feet are or, seated, her hips on the cushion. */
   position: THREE.Vector3;
   heading: number;
+  /** How far her whole body leans forward (x) and to her left (y). */
+  tilt: THREE.Vector2;
   pose: Pose;
   isSeated: boolean;
   /** Metres a second she is walking at. */
@@ -54,6 +57,7 @@ export class Carol {
   private collider: RAPIER.Collider;
   private controller: RAPIER.KinematicCharacterController;
   private animation?: CarolAnimation;
+  private ownEyes: OwnEyes | null = null;
   private face?: CarolFace;
   private fall = 0; // vertical speed
   private velocity = new THREE.Vector3();
@@ -64,7 +68,7 @@ export class Carol {
   /** How the player last chose to be in the car. */
   private isFirstPerson = true;
   private head?: THREE.Object3D;
-  private hair?: THREE.Object3D;
+  private hair: THREE.Object3D[] = [];
   /** Seconds since the player last moved the view. */
   private unlooked = 0;
   /** How far the drawn body still is from the capsule after getting up. */
@@ -96,6 +100,7 @@ export class Carol {
     this.hair = hair;
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);
     this.face = new CarolFace(body, skin);
+    this.ownEyes = new OwnEyes(body);
     this.head = body.getObjectByName('Head');
     body.rotation.y = Math.PI; // the file faces +z; the game walks towards -z
     body.position.y = -(HALF + RADIUS);
@@ -263,10 +268,10 @@ export class Carol {
   }
 
   /** Moves her as the film says, through no walls and under no gravity: the film knows its way. */
-  perform(dt: number, { position, heading, pose, isSeated, speed, gaze, hand, share }: Stance) {
+  perform(dt: number, { position, heading, tilt, pose, isSeated, speed, gaze, hand, share }: Stance) {
     this.model.position.copy(position);
     this.model.position.y = isSeated ? this.seatedHeight(position.y) : position.y + HALF + RADIUS;
-    this.model.rotation.y = heading;
+    this.model.rotation.set(tilt.x, heading, tilt.y, 'YXZ');
     this.animation?.setPose(pose);
     this.animation?.setPace(speed);
     this.animation?.update(dt, hand ? { Left: hand, Right: hand } : undefined, hand ? { Left: 0, Right: share } : undefined);
@@ -298,7 +303,8 @@ export class Carol {
 
   /** Gives her back to the player after a film. */
   release() {
-    this.hideHead(false);
+    this.seeAsHer(false);
+    this.model.rotation.set(0, this.model.rotation.y, 0);
     this.showFear(0, 0, true);
     this.face?.update(0);
     this.animation?.setPace(WALK_SPEED, RUN_SPEED);
@@ -333,7 +339,18 @@ export class Carol {
   /** Through her eyes the head itself is not drawn, or her hair would fill the view. */
   hideHead(isHidden: boolean) {
     this.head?.scale.setScalar(isHidden ? 0.001 : 1);
-    if (this.hair) this.hair.visible = !isHidden;
+    for (const piece of this.hair) piece.visible = !isHidden;
+  }
+
+  /** The film sees through her eyes, or stops doing so. */
+  seeAsHer(isHers: boolean) {
+    this.hideHead(isHers);
+    this.ownEyes?.show(isHers);
+  }
+
+  /** Which foot she has put down last. */
+  get foot() {
+    return this.animation?.foot ?? 0;
   }
 
   /** Where her eyes are, facing this way. */

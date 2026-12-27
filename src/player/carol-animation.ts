@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { aim, CarolHands, type Grips, type Side } from './carol-hands';
 import { createRiseClip } from './rise';
+import { createSeizedClip } from './seized';
 import { createFilmClip, type FilmPose } from './film-poses';
 import { Gaze } from './gaze';
 import { tip } from './tip';
@@ -55,22 +56,49 @@ function freeWaist(model: THREE.Object3D) {
   });
 }
 
-/** The file has no idle animation: lower the arms of the bind pose and breathe. */
+/** Metres a second at which the feet of the walk stay where they are put down. */
+const WALKED = 1.48;
+
+const IDLE_SECONDS = 12;
+
+/**
+ * The file has no idle animation: lower the arms of the bind pose, the elbows a little bent and never
+ * alike, and breathe. She does not stand like a post: the trunk drifts, and the head goes against it.
+ */
 function createIdleClip(model: THREE.Object3D) {
   const bone = (name: string) => model.getObjectByName(name)!;
   for (const [side, x] of [['Left', 1], ['Right', -1]] as const) {
-    aim(bone(`${side}Arm`), bone(`${side}ForeArm`), new THREE.Vector3(x * 0.16, -1, 0));
-    aim(bone(`${side}ForeArm`), bone(`${side}Hand`), new THREE.Vector3(x * 0.08, -1, 0.12));
+    aim(bone(`${side}Arm`), bone(`${side}ForeArm`), new THREE.Vector3(x * 0.15, -1, x > 0 ? -0.1 : -0.04));
+    aim(bone(`${side}ForeArm`), bone(`${side}Hand`), new THREE.Vector3(x * 0.02, -1, x > 0 ? 0.2 : 0.27));
   }
   const tracks: THREE.KeyframeTrack[] = [];
+  const moving = new Map(['Spine02', 'Spine01', 'neck', 'Head', 'LeftArm', 'RightArm'].map((name) => [name, { rest: bone(name).quaternion.clone(), values: [] as number[] }]));
+  const times = Array.from({ length: IDLE_SECONDS * 4 + 1 }, (_, i) => i / 4);
+  for (const t of times) {
+    const round = (turns: number, late = 0) => Math.sin((t / IDLE_SECONDS) * Math.PI * 2 * turns - late);
+    for (const [name, { rest }] of moving) bone(name).quaternion.copy(rest);
+    const breath = (1 - Math.cos((t / 4) * Math.PI * 2)) / 2;
+    const [aside, turn] = [0.014 * round(1) + 0.006 * round(2, 1), 0.03 * round(1, 0.8)];
+    tip(bone('Spine02'), 0, 0, 1, aside);
+    tip(bone('Spine02'), 0, 1, 0, turn);
+    tip(bone('Spine01'), 1, 0, 0, -0.022 * breath);
+    tip(bone('neck'), 0, 0, 1, -aside * 0.8);
+    tip(bone('neck'), 1, 0, 0, 0.014 * breath + 0.012 * round(2, 2));
+    tip(bone('Head'), 0, 1, 0, -turn * 0.9 + 0.035 * round(1, 2.5));
+    for (const [side, late] of [['Left', 0.6], ['Right', 1.5]] as const) tip(bone(`${side}Arm`), 1, 0, 0, 0.018 * round(3, late));
+    for (const [name, { values }] of moving) values.push(...bone(name).quaternion.toArray());
+  }
+  for (const [name, { rest, values }] of moving) {
+    bone(name).quaternion.copy(rest);
+    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values));
+  }
+  model.updateMatrixWorld(true);
   model.traverse((node) => {
     if (!(node as THREE.Bone).isBone) return;
-    const rest = node.quaternion;
-    const inhale = node.name === 'Spine01' ? rest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.025)) : rest;
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, [0, 2, 4], [...rest.toArray(), ...inhale.toArray(), ...rest.toArray()]));
+    if (!moving.has(node.name)) tracks.push(new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, [0], node.quaternion.toArray()));
     tracks.push(new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()));
   });
-  return new THREE.AnimationClip('idle', 4, tracks);
+  return new THREE.AnimationClip('idle', IDLE_SECONDS, tracks);
 }
 
 const SIT_SECONDS = 12;
@@ -171,19 +199,25 @@ export class CarolAnimation {
   private pose: Pose = 'idle';
   private hands: CarolHands;
   private from: Pose = 'idle';
+  /** Standing, mixed into the walk to shorten its steps. */
+  private still: THREE.AnimationAction;
+  private stride = 1;
   private gaze: Gaze;
   /** How high the hips are above the feet when standing. */
   readonly hipHeight: number;
 
   constructor(gltf: GLTF, walkSpeed: number, runSpeed: number) {
+    const home = gltf.scene.getObjectByName('Hips')!.position.toArray();
     const clip = (name: string) => {
       const found = THREE.AnimationClip.findByName(gltf.animations, name)!;
       // the hips must not drag the body away: the game does the moving
       for (const track of found.tracks) {
         if (track.name !== 'Hips.position') continue;
-        for (let i = 0; i < track.values.length; i += 3) {
-          track.values[i] = track.values[0];
-          track.values[i + 2] = track.values[2];
+        const keys = track.values.length / 3;
+        for (const k of [0, 2]) {
+          const middle = track.values.reduce((sum, value, i) => (i % 3 === k ? sum + value / keys : sum), 0);
+          // walking, her weight goes from one foot over the other and back
+          for (let i = k; i < track.values.length; i += 3) track.values[i] = home[k] + (name === 'walk' ? track.values[i] - middle : 0);
         }
       }
       closeLoop(found);
@@ -197,7 +231,7 @@ export class CarolAnimation {
     gltf.scene.updateMatrixWorld(true);
     this.hipHeight = gltf.scene.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3()).y;
     this.mixer = new THREE.AnimationMixer(gltf.scene);
-    // the clips were made for 1.37 m/s (walk) and 4.34 m/s (run); following the
+    // the run was made for 4.34 m/s; following the
     // real speed keeps the feet from sliding
     this.actions = {
       idle: this.mixer.clipAction(idle),
@@ -212,10 +246,13 @@ export class CarolAnimation {
       wake: this.mixer.clipAction(createFilmClip(gltf.scene, 'wake')),
       crouch: this.mixer.clipAction(createFilmClip(gltf.scene, 'crouch')),
       rise: this.mixer.clipAction(createRiseClip(gltf.scene)).setLoop(THREE.LoopOnce, 1),
+      seized: this.mixer.clipAction(createSeizedClip(gltf.scene)).setLoop(THREE.LoopOnce, 1),
     };
-    this.actions.rise.clampWhenFinished = true;
+    this.actions.rise.clampWhenFinished = this.actions.seized.clampWhenFinished = true;
     this.gaze = new Gaze(gltf.scene);
     this.actions.idle.play();
+    this.still = this.mixer.clipAction(idle.clone()).setEffectiveWeight(0).play();
+    this.setPace(walkSpeed, runSpeed);
   }
 
   setPose(pose: Pose) {
@@ -236,13 +273,21 @@ export class CarolAnimation {
     const isStart = this.from === 'lie';
     // the film cuts to her already sitting there
     if (pose === 'rise') return void from.stop();
-    from.crossFadeTo(to, pose === 'jump' ? 0.1 : isStart ? 0.32 : isSlow ? 0.8 : isSeat ? 0.55 : 0.25, false);
+    from.crossFadeTo(to, pose === 'jump' || pose === 'seized' ? 0.1 : isStart ? 0.32 : isSlow ? 0.8 : isSeat ? 0.55 : 0.25, false);
   }
 
   /** Walks and runs at another speed, in metres a second, without the feet sliding. */
   setPace(walking: number, running = walking) {
-    this.actions.walk.timeScale = walking / 1.37;
+    // who walks slowly takes shorter steps as well as fewer: the clip merely slowed down looked like a machine
+    this.stride = THREE.MathUtils.clamp(Math.sqrt(walking / WALKED), 0.45, 1);
+    this.actions.walk.timeScale = walking / WALKED / this.stride;
     this.actions.run.timeScale = running / 4.34;
+  }
+
+  /** Which foot she has put down last while walking: 0 or 1. */
+  get foot() {
+    const { time } = this.actions.walk;
+    return time > 0.3 && time < 0.8 ? 0 : 1;
   }
 
   /** Call after update: turns her head to a spot in the world; null looks ahead again. */
@@ -261,6 +306,10 @@ export class CarolAnimation {
   update(dt: number, grips?: Grips, carrying?: Record<Side, number>) {
     this.hands.lower();
     this.gaze.release();
+    const { walk } = this.actions;
+    const share = walk.weight ? walk.getEffectiveWeight() / walk.weight : 0;
+    walk.weight = this.stride;
+    this.still.weight = walk.isRunning() || walk.paused ? share * (1 - this.stride) : 0;
     this.mixer.update(dt);
     if (grips && carrying) this.hands.carry(grips, carrying);
     else if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));

@@ -52,5 +52,5 @@ reference.
 - `gasp.mp3`: Chatterbox Turbo with the Piper Kristin reference
 
 `nightmare`, `who_is_it`, `silly`: Carol, Chatterbox Turbo (MIT; inaudible watermark) with the Piper Kristin reference.
-`sorry`: her grandmother, the same with the Piper Cori voice as reference (Cori Samuel, LibriVox recordings in the public domain; dataset Hi-Fi TTS, CC BY 4.0, https://www.openslr.org/109/), slowed a little, with a slight echo.
+`sorry`: her grandmother, the same with reader 4800 (Mary Herndon Bell) of the Piper libritts_r voice as reference (LibriVox recordings; dataset LibriTTS-R, CC BY 4.0, https://www.openslr.org/141/), slowed, with an old woman's slight tremble and a slight echo.
 `call_tv`: `call` as heard through a television.

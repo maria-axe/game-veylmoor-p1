@@ -3,7 +3,7 @@ import type { Crew } from '../crew';
 
 /** She lies with her head to the wall, looking down the bed, to +x. */
 export const DOWN_THE_BED = -Math.PI / 2;
-const [HIPS, SIDE, MATTRESS] = [-1.52, 0.95, 0.445];
+const [HIPS, SIDE, MATTRESS] = [-1.58, 0.95, 0.445];
 
 /** Lying asleep, the blanket over her; lit by the moon and the lamp on the desk. */
 export function lieInBed({ stage, actor, props, light }: Crew) {
