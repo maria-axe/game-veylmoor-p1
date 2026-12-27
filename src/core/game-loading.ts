@@ -12,13 +12,13 @@ export async function loadGame(screen: LoadingScreen, assets: Promise<unknown>[]
   // files have been arriving since the menu; the bar still fills slowly
   screen.fill(0.85, 3.5);
   await Promise.all(assets).catch((error) => console.error('Could not load the game', error));
-  screen.say('Preparando a casa...');
+  screen.say('Preparing the game...');
   screen.fill(0.96, 6);
   // let the screen draw the message before the game freezes for a moment
   await nextFrames();
   await enterGame(); // the first frame is drawn still under the loading screen
   await nextFrames();
-  screen.say('Pronto');
+  screen.say('Ready');
   screen.fill(1, 0.5);
   await wait(0.7);
   screen.hide();

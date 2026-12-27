@@ -5,15 +5,15 @@ It has to flow like a film: she goes on acting while the camera moves and cuts, 
 
 ## Script
 1. **Dream** (`dream`): she walks up to a sinister cabin, close by, in the dark and the mist, with the wind, crickets
-   and an owl. The crickets stop, and the door opens slowly, creaking. It is black inside. Something calls her twice; she asks who it is. By the door, dark clawed hands take her by the waist and pull her in:
+   and an owl. The crickets stop, and the door opens slowly, creaking. It is black inside. Her grandmother's voice calls her twice; she asks who it is. By the door, dark clawed hands take her by the waist and pull her in:
    hips first, head and arms thrown back, her feet dragging behind.
 2. **False waking** (`bedroom`): she wakes frightened, says it was only a nightmare and that she needs a glass of water,
    and tells herself to stop being silly: that is what horror films before bed do. She raises her hand to the door and opens it by the knob
    (only in the dream; in the game doors open without her hand).
 3. **Kitchen** (`kitchen`): still dreaming, she takes a glass from the drying rack by the sink and drinks. Something falls in the living room.
 4. **Television** (`television`): a book on the floor. She puts it back, and the television turns on, hissing. A cabin
-   grows sharper on it, and the voice, the villain's, calls her through it. The set dies: dark and silence. She looks round the room, nobody;
-   she looks back, and her grandmother stands right before her face. Cut to black. Her grandmother says nothing (changed 2026-12-27).
+   grows sharper on it, and her grandmother's voice calls her through it. The set dies: dark and silence. She looks round the room, nobody;
+   she looks back, and her grandmother stands right before her face. Cut to black. Standing there, she says nothing (changed 2026-12-27).
 5. **Waking** (`awake`): she wakes frightened, this time for real. The game begins by the bed.
 
 The drink and the book, from walking up to it, are seen through her eyes; everything else from outside.
@@ -33,7 +33,7 @@ The drink and the book, from walking up to it, are seen through her eyes; everyt
 - Through her eyes only her right arm is drawn (`player/own-eyes.ts`). The book is tipped up by its spine: her fingers go in
   under it as far as there is room, and the thumb stays on top. Its place is beyond the end of the row, which `bookRow` never passes.
 - `player/face-relief.ts` lights each shape of the face as it bends; `player/nails.ts` paints her nails, bare.
-- The one who calls Carol is the villain; her grandmother is not. The two voices must never be taken for each other.
+- The one who calls Carol, in the dream and through the television, is "her grandmother", always with the same voice (changed 2026-12-27).
 - Her hair is long and very dark brown, parted in the middle, straight, over both shoulders. The
   front falls to the sides, never combed back (`player/hairline.ts`); `player/shoulders.ts` keeps it on top of her clothes and
   `player/hair-material.ts` makes it shine softly along its strands, never oily. The line of the parting is pale only at the forehead.

@@ -1,0 +1,97 @@
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+import { createAdaptiveResolution } from './core/adaptive-resolution';
+import { createRenderer, createScene } from './core/create-renderer';
+import { createDrawFrame } from './core/draw-frame';
+import { createFrameLimit, TOUCH_FPS } from './core/frame-limit';
+import { loadGame } from './core/game-loading';
+import type { Checkpoint } from './core/save';
+import { createGameFrame } from './core/game-loop';
+import { createOpening } from './film/opening';
+import { Input } from './input/input';
+import { Carol } from './player/carol';
+import { openFilmScreen } from './ui/film-screen';
+import { interactButton, showGadgetHint, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
+import { LoadingScreen } from './ui/loading-screen';
+import { createPerformanceMeter } from './ui/performance-meter';
+import { createWorld } from './world/create-world';
+import { seeEverything } from './world/shared/layers';
+import { breathe } from './world/shared/prepare-graphics';
+import { isTouchDevice } from './core/settings';
+
+/** Builds the whole game, which holds the page up for a while, and gets it ready behind the intro and the menu. */
+export async function createGame() {
+  await RAPIER.init();
+
+  const renderer = createRenderer();
+  const scene = createScene(renderer);
+  // the graphics card gets this over with now, while the film is still coming out of the dark
+  await breathe(renderer);
+  const camera = seeEverything(new THREE.PerspectiveCamera(60, 1, 0.05, 50));
+  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const level = createWorld(scene, world);
+  const carol = new Carol(scene, world);
+  const input = new Input(renderer.domElement, touchControls);
+  const draw = createDrawFrame(renderer, scene, camera, level.cull);
+  const opening = createOpening(level.stage, carol, { renderer, scene, camera }, (dt, viewer) => void level.update(dt, viewer));
+  const gameFrame = createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint, showGadgetHint });
+
+  let isPlaying = false;
+
+  const resize = () => {
+    renderer.setSize(innerWidth, innerHeight);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+  };
+  addEventListener('resize', resize);
+  resize();
+
+  let warmed: Promise<void> | undefined;
+  /** The player has left the menu and waits. */
+  let isHurried = false;
+  /** Gets pictures and shaders ready and draws all there is once, by parts that hold the page up for a moment each; asked for again, it goes on with the same. */
+  const warmUp = () => (warmed ??= Promise.all([level.ready, carol.ready]).then(() => level.warmUp(renderer, () => isHurried)));
+
+  /** Loads and enters the game: from the beginning, or from where a saved one stopped. onEnter: the first picture is about to be seen. */
+  async function play(from: Checkpoint | null, onEnter: () => void) {
+    isHurried = true;
+    // a new game opens with the film; a saved one goes straight on
+    await loadGame(new LoadingScreen(), [level.ready, carol.ready, ...(from ? [] : [opening.prepare()])], async () => {
+      await warmUp();
+      await level.rehearse(renderer);
+      if (from) level.resume(from, carol);
+      else openFilmScreen();
+      isPlaying = true;
+      onEnter();
+    });
+    if (from) return showControls();
+    opening.play(showControls);
+  }
+
+  function showControls() {
+    const { jump, moveStick, lookStick } = touchControls;
+    jump.hidden = moveStick.hidden = lookStick.hidden = !isTouchDevice();
+  }
+
+  const adaptResolution = createAdaptiveResolution(renderer);
+  const timer = new THREE.Timer();
+  const performanceMeter = createPerformanceMeter(renderer);
+  // phones only: a computer draws as fast as its screen
+  const isDue = isTouchDevice() ? createFrameLimit(TOUCH_FPS) : () => true;
+  renderer.setAnimationLoop((now) => {
+    // until then the menu has its own pictures
+    if (!isPlaying || !isDue(now)) return;
+    timer.update();
+    performanceMeter.update();
+    const dt = Math.min(timer.getDelta(), 0.05);
+    adaptResolution(timer.getDelta());
+    if (opening.isPlaying) {
+      opening.update(timer.getDelta());
+      return draw(carol.position, opening.exposure, opening.render);
+    }
+    showObjective(level.objective(carol.position));
+    gameFrame(dt);
+  });
+
+  return { play, warmUp };
+}

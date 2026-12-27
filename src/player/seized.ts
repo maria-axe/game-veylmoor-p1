@@ -74,6 +74,7 @@ export function createSeizedClip(model: THREE.Object3D) {
     side,
     out: side === 'Left' ? 1 : -1,
     ankle: place(`${side}Foot`),
+    level: place(`${side}ToeBase`).y,
     toes: place(`${side}ToeBase`).sub(place(`${side}Foot`)),
   }));
   const across = new THREE.Vector3(1, 0, 0);
@@ -108,6 +109,9 @@ export function createSeizedClip(model: THREE.Object3D) {
       aim(bone(`${side}Arm`), bone(`${side}ForeArm`), UPPER(late).multiply(outwards).add(new THREE.Vector3(0, side === 'Left' ? 0.12 : 0, 0)));
       aim(bone(`${side}ForeArm`), bone(`${side}Hand`), FORE(late - 0.05).multiply(outwards));
     }
+    // bent low, no toe may go through the floor
+    const sunk = Math.max(...sides.map(({ side, level }) => level - place(`${side}ToeBase`).y));
+    if (sunk > 0) hips.position.copy(hips.parent!.worldToLocal(place('Hips').setY(place('Hips').y + sunk)));
     bones.forEach((node, i) => turns[i].push(...node.quaternion.toArray()));
     places.push(...hips.position.toArray());
   }

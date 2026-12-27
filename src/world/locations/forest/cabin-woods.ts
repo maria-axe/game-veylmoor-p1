@@ -4,8 +4,8 @@ import { groundHeight } from '../../shared/ground';
 import { keepOutOfMirrors } from '../../shared/layers';
 import { thins } from '../../shared/undergrowth';
 import { createRandom as createOwnRandom } from '../../shared/random';
-import { createWeeds } from './grass';
-import { createDebris, createForestFloor, heightOn, withSpill, type Fallen } from './forest-floor';
+import { createLawn, createWeeds } from './grass';
+import { createDebris, createForestFloor, heightOn, type Fallen } from './forest-floor';
 import { barked, createBark, createNeedles, createTrunkShape, crown } from './pines';
 import { createForestStones } from './stones';
 import { createBushes } from './track';
@@ -29,38 +29,8 @@ export function growWoods(parent: THREE.Object3D, front: number, z: number, rand
     points.setY(i, up(x, at) + 0.004);
   }
   ground.computeVertexNormals();
-  // litter spilt over the edges of the sand of the yard, which reaches from 5 behind the front wall to 19
-  // before it and 17 to either side, its corners rounded off
-  const [back, fore] = [front - 5, front + 19];
-  /** How wide the spill is, and how round the corners. */
-  const [wide, round] = [0.9, 2.5];
-  const corners = [[back, -17], [fore, -17], [fore, 17], [back, 17]].map(([x, at]) => new THREE.Vector2(x, at));
-  const within = new THREE.Box2(corners[0].clone(), corners[2].clone()).expandByScalar(-(wide + round));
-  const spill: [THREE.Vector2, THREE.Vector2][][] = [[]];
-  // only the deck and the trail break it
-  const isDeck = (p: THREE.Vector2) => p.x > fore - 0.01 && Math.abs(p.y) < 2.6;
-  /**
-   * The trail comes in over the north side alone, well short of the water. isTaken answers within 6.5 of it
-   * and its sand reaches 4.4: the sand is where all that is 2.5 round about is taken, the strip lapping it a little.
-   */
-  const isWayIn = (p: THREE.Vector2) =>
-    p.y < -16.99 && p.x < front + 10 && Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).every((turn) => isTaken(p.x + 2.5 * Math.cos(turn), p.y + 2.5 * Math.sin(turn)));
-  corners.forEach((from, i) => {
-    const to = corners[(i + 1) % 4];
-    const steps = Math.ceil(from.distanceTo(to) * 2);
-    for (let k = 0; k <= steps; k++) {
-      const outer = from.clone().lerp(to, k / steps);
-      if (isDeck(outer) || isWayIn(outer)) {
-        spill.push([]);
-        continue;
-      }
-      const core = within.clampPoint(outer, new THREE.Vector2());
-      const inner = outer.clone().sub(core).setLength(round).add(core);
-      spill[spill.length - 1].push([inner, outer.clone().addScaledVector(outer.clone().sub(inner).normalize(), 0.05)]);
-    }
-  });
   const height = heightOn(ground);
-  const floor = new THREE.Mesh(withSpill(ground, spill, z), createForestFloor());
+  const floor = new THREE.Mesh(ground, createForestFloor());
   floor.receiveShadow = true;
   parent.add(floor);
 
@@ -104,6 +74,17 @@ export function growWoods(parent: THREE.Object3D, front: number, z: number, rand
   parent.add(createBushes(random, scatter(2.4, (x, at) => isFree(x, at, 0.6) && random() < 0.75).map(([x, at]) => [x, up(x, at) + 0.2, z + at, 0.45 + random() * 0.6]), 0.6));
   const grass = createWeeds(random, scatter(0.75, (x, at) => isFree(x, at)).map(([x, at]) => [x, up(x, at), z + at, 0.2 + random() * 0.45]));
 
+  // and a closed lawn under the trees, by numbers of its own
+  const own = createOwnRandom(229);
+  const lawn: [number, number, number, number][] = [];
+  for (let i = 0; i < 24000; i++) {
+    const [x, at] = [front - 26 + own() * 49, (own() - 0.5) * 56];
+    // the yard has its own
+    if ((x > front - 4.5 && Math.abs(at) < 17) || (x > front - 8 && x < front && Math.abs(at) < 4.8) || isTaken(x, at)) continue;
+    lawn.push([x, height(x, z + at) - 0.01, z + at, 0.1 + own() * 0.08]);
+  }
+  const sward = createLawn(own, lawn);
+
   const stones = scatter(4.5, (x, at) => isFree(x, at) && random() < 0.6);
   const { mesh: rocks, coarse } = createForestStones(157, stones.length, (item, i) => {
     const [x, at] = stones[i];
@@ -140,6 +121,6 @@ export function growWoods(parent: THREE.Object3D, front: number, z: number, rand
   });
   thins(rocks, { least: 0.3, gone: 120, coarse });
   // behind the house and low on the ground: the lake never shows them
-  for (const low of [grass, rocks, fallen]) keepOutOfMirrors(low);
-  parent.add(grass, rocks, fallen);
+  for (const low of [grass, sward, rocks, fallen]) keepOutOfMirrors(low);
+  parent.add(grass, sward, rocks, fallen);
 }

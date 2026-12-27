@@ -1,3 +1,4 @@
+import { penOf } from '../../../../core/pen';
 import * as THREE from 'three';
 import { say } from '../../../../audio/voice';
 import { hold } from '../../../../core/hold';
@@ -93,7 +94,7 @@ export function buildShop(builder: Builder, z: number, site: Site, look: Materia
   const screenTexture = new THREE.CanvasTexture(screen);
   screenTexture.colorSpace = THREE.SRGBColorSpace;
   const write = (top: string, bottom: string) => {
-    const draw = screen.getContext('2d')!;
+    const draw = penOf(screen);
     draw.fillStyle = '#06120c';
     draw.fillRect(0, 0, 256, 160);
     draw.fillStyle = '#7dffb0';

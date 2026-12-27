@@ -4,7 +4,7 @@ import type { Carol } from '../player/carol';
 import type { Mood } from '../player/expressions';
 import type { Pose } from '../player/carol-animation';
 import { playSound } from '../audio/film-sounds';
-import { groundHeight } from '../world/shared/ground';
+import { floorHeight, groundHeight } from '../world/shared/ground';
 
 type Way = [x: number, z: number][];
 /** Metres run from one footfall to the next. */
@@ -55,7 +55,7 @@ export class Actor {
 
   /** Puts her somewhere at once, for the start of a scene. */
   stand(x: number, z: number, heading: number, pose: Pose = 'idle') {
-    this.position.set(x, groundHeight(x, z), z);
+    this.position.set(x, floorHeight(x, z, groundHeight(x, z)), z);
     this.seat = this.way = this.gaze = this.goal = null;
     this.heading = heading;
     this.speed = this.spin = this.tilted = 0;
@@ -171,7 +171,8 @@ export class Actor {
       const share = way.gone / way.length;
       const spot = way.path.getPointAt(share);
       const ahead = way.path.getTangentAt(share);
-      position.set(spot.x, groundHeight(spot.x, spot.z), spot.z);
+      // up onto a floor in one easy step
+      position.set(spot.x, THREE.MathUtils.damp(position.y, floorHeight(spot.x, spot.z, position.y), 14, dt), spot.z);
       this.goal = Math.atan2(-ahead.x, -ahead.z);
       turning = 7;
       pose = way.pose;

@@ -23,7 +23,7 @@ import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
 import { bringBack, leaveOut, seeEverything } from './shared/layers';
 import type { Location } from './shared/location';
-import { prepareGraphics } from './shared/prepare-graphics';
+import { breathe, drawByParts, drawWhole, prepareGraphics } from './shared/prepare-graphics';
 import { skipHidden } from './shared/skip-hidden';
 import { RoomVisibility } from './shared/room-visibility';
 
@@ -137,16 +137,23 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const leaveOutGarage = leftOut(scene, street.parts, (box) => box.max.z < streetZ + HALF + 1);
   // far down the avenue the fog has long swallowed her building and all in it
   const leaveOutFarOff = leftOut(scene, street.parts, (box) => box.min.x > -8.5 && box.min.z <= streetZ + 15);
-  let prepared: Promise<void> | undefined;
-  /** Gets textures and shaders ready, without drawing. Safe to call while the menu shows. */
-  const prepare = (renderer: THREE.WebGLRenderer) => {
-    const mirrorTarget = (builder.mirrors[0] as Reflector).getRenderTarget();
-    return (prepared ??= ready.then(() => prepareGraphics(renderer, scene, [null, mirrorTarget])));
+
+  const rehearse = async (renderer: THREE.WebGLRenderer) => {
+    const eye = seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    eye.position.set(0, 2, 1);
+    drawWhole(renderer, scene, eye);
+    for (const mirror of builder.mirrors) {
+      await breathe(renderer);
+      mirror.visible = true;
+      eye.position.set(0, 0, 1.2).applyQuaternion(mirror.quaternion).add(mirror.position);
+      eye.lookAt(mirror.position);
+      renderer.render(scene, eye);
+    }
   };
 
   return {
     interactables,
-    prepare,
     get gadget() {
       return garage.carolCar.trunk.flashlight;
     },
@@ -199,26 +206,18 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     /** Resolves when all the furniture has arrived. */
     ready,
 
-    /** Draws everything and each mirror once, so nothing stutters the first time. */
-    async warmUp(renderer: THREE.WebGLRenderer) {
-      const eye = seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200));
-      await prepare(renderer);
+    /** Draws everything a little at a time behind the menu, so that there is less to wait for later, until isHurried says the player is waiting. */
+    async warmUp(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
+      await ready;
+      await prepareGraphics(renderer, scene, [null, (builder.mirrors[0] as Reflector).getRenderTarget()], isHurried);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      // one frame without culling sends every texture and shape to the graphics card
-      const culled: THREE.Object3D[] = [];
-      scene.traverse((object) => {
-        if (object.frustumCulled) culled.push(object);
-        object.frustumCulled = false;
-      });
-      eye.position.set(0, 2, 1);
-      renderer.render(scene, eye);
-      culled.forEach((object) => (object.frustumCulled = true));
-      for (const mirror of builder.mirrors) {
-        mirror.visible = true;
-        eye.position.set(0, 0, 1.2).applyQuaternion(mirror.quaternion).add(mirror.position);
-        eye.lookAt(mirror.position);
-        renderer.render(scene, eye);
-      }
+      await drawByParts(renderer, scene, seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200)), isHurried);
+      if (!isHurried()) await rehearse(renderer);
+    },
+
+    /** Draws everything and each mirror just before the game shows, so nothing stutters the first time. Needed even after warmUp: the driver keeps some of its work for then. */
+    async rehearse(renderer: THREE.WebGLRenderer) {
+      await rehearse(renderer);
       skipHidden();
     },
 

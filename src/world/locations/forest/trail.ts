@@ -1,3 +1,4 @@
+import { penOf } from '../../../core/pen';
 import * as THREE from 'three';
 import type { Builder } from '../../shared/builder';
 import { groundHeight } from '../../shared/ground';
@@ -6,12 +7,11 @@ import { board } from '../outside/paint';
 import { keepOutOfMirrors } from '../../shared/layers';
 import { createRandom } from '../../shared/random';
 import { thins } from '../../shared/undergrowth';
-import { beside, ribbon, type Sample } from '../outside/road';
-import { createWeeds } from './grass';
+import { beside, type Sample } from '../outside/road';
+import { createLawn, createWeeds } from './grass';
 import { createDebris, type Fallen } from './forest-floor';
 import { barked, createBark } from './pines';
 import { createForestStones } from './stones';
-import { createSand } from './track';
 
 /** The signs on the way, each at a share of it: words, the board and the ink. */
 const SIGNS: [number, string, string, string][] = [
@@ -24,10 +24,9 @@ const SIGNS: [number, string, string, string][] = [
 ];
 
 /**
- * What makes the dirt road a trail through old woods: its signs, the ruts and the grass between
- * them, and stones, stumps and fallen trunks along its sides.
+ * What makes the way a trail through old woods: its signs, the grass about the ruts, and stones, stumps and fallen trunks along its sides.
  */
-export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sample[], z: number, isOpen: (x: number, at: number) => boolean, surface: (x: number, z: number) => number) {
+export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sample[], z: number, isOpen: (x: number, at: number) => boolean, isDry: (x: number, at: number) => boolean, surface: (x: number, z: number) => number) {
   const { random } = builder;
   const up = (x: number, at: number) => groundHeight(x, z + at);
   // the trail proper, past its mouth at the road
@@ -43,7 +42,7 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
     builder.box([1.9, 0.92, 0.07], wood, [0, 1.75, 0], sign).castShadow = false;
     const picture = board(words, 512, 240, ground, ink);
     // weathered: stains, scratches and a shot or two through it
-    const paint = picture.image.getContext('2d')!;
+    const paint = penOf(picture.image);
     for (let i = 0; i < 260; i++) {
       paint.fillStyle = `rgba(${30 + random() * 40}, ${22 + random() * 25}, 10, ${random() * 0.3})`;
       paint.fillRect(random() * 512, random() * 240, 2 + random() * 20, 1 + random() * 6);
@@ -58,13 +57,6 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
     const face = new THREE.MeshStandardMaterial({ map: picture, emissive: 0xffffff, emissiveMap: picture, emissiveIntensity: 0.16, roughness: 0.9 });
     builder.mesh(new THREE.PlaneGeometry(1.8, 0.84), face, [0, 1.75, 0.045], sign).castShadow = false;
   }
-
-  // two ruts worn by wheels, darker than the sand about them
-  const rut = createSand(random).clone();
-  rut.color.setHex(0x8a7c68);
-  rut.polygonOffset = true;
-  rut.polygonOffsetFactor = -1;
-  for (const offset of [-1.05, 1.05]) ribbon(trail, offset - 0.3, offset + 0.3, 0.014, z, rut, group, 0.25, false, up);
 
   const tufts: [number, number, number, number][] = [];
   const stones: [number, number, number][] = [];
@@ -96,7 +88,28 @@ export function dressTrail(builder: Builder, group: THREE.Object3D, samples: Sam
       }
     }
   });
-  // twigs, cones and leaves along both sides, off the sand, by numbers of their own
+  // a closed lawn past the fences on both sides, torn and trodden low about the ruts, by numbers of its own
+  const short = createRandom(223);
+  const lawn: [number, number, number, number][] = [];
+  for (const sample of trail) {
+    for (let k = 0; k < 640; k++) {
+      const offset = (short() - 0.5) * 15;
+      // how near the wheels it is: none in the ruts themselves, little between and beside them
+      const near = Math.abs(Math.abs(offset) - 1.05);
+      if (near < 0.42 + short() * 0.25) continue;
+      const isTrodden = Math.abs(offset) < 2.2;
+      if (isTrodden && short() < 0.55) continue;
+      const spot = beside(sample, offset);
+      const along = (short() - 0.5) * 4.2;
+      const [x, at] = [spot.x - sample.nz * along, spot.y + sample.nx * along];
+      if (!isDry(x, at)) continue;
+      lawn.push([x, surface(x, z + at) - 0.01, z + at, isTrodden ? 0.045 + short() * 0.04 : 0.1 + short() * 0.07]);
+    }
+  }
+  const carpet = createLawn(short, lawn);
+  keepOutOfMirrors(carpet);
+  group.add(carpet);
+  // twigs, cones and leaves along both sides, off the way, by numbers of their own
   const chance = createRandom(149);
   const bits: Fallen[] = [];
   for (const sample of trail) {

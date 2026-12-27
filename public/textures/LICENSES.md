@@ -1,5 +1,7 @@
 # Textures
 
+Made for the game by script: `lawn.webp`, green blades of grass; `cobweb.webp`, old tangle webs.
+
 CC0, from Poly Haven, 1k:
 
 - `sidewalk_*`: https://polyhaven.com/a/concrete_tiles_02

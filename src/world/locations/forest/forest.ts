@@ -23,7 +23,7 @@ import { createForestSky } from './forest-sky';
 import { windTime } from '../../shared/sway';
 import { passage } from '../../shared/passage';
 import { buildTrack } from './track';
-import { createForestFloor, heightOn, mark, withSpill } from './forest-floor';
+import { createForestFloor, heightOn, wear } from './forest-floor';
 import { createFarPine } from './pines';
 import { dressTrail } from './trail';
 import { createAsphalt, createRoadPaint } from '../outside/asphalt';
@@ -91,13 +91,13 @@ export class Forest extends Location {
     this.buildRoad();
     this.plantTrees();
     this.plantShores();
-    dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7), this.surface);
+    dressTrail(builder, this.group, TRACK, this.z, (x, at) => at > 14 && !isLake(x, at, 3) && !inClearing(x, at) && !onRoad(x, at) && !onTrack(x, at, 3.7), (x, at) => at > 12 && !isLake(x, at, 3) && !inClearing(x, at), this.surface);
     this.water = buildLake(builder, this.group, this.z, this.sky.haze, this.sky.starlight);
     this.station = this.buildStation();
     const middle = (LOT.from + LOT.to) / 2;
     const shack: Room = { x: [middle - SHACK.WIDE, middle + SHACK.WIDE], z: [this.z + SHACK.BACK, this.z + SHACK.FRONT], walls: WALLS.boards, door: [middle, this.z + SHACK.FRONT] };
     this.rooms = [cabinRoom(this.z), shack];
-    this.cabin = buildCabin(builder, this.group, this.z, car.trunk.luggage, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
+    this.cabin = buildCabin(builder, this.group, this.z, car.trunk.luggage, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5), (x, at) => isLake(x, at, 0.7));
     this.interactables.push(...this.cabin.interactables);
     this.group.add(this.sky.mesh);
   }
@@ -275,18 +275,14 @@ export class Forest extends Location {
     // what she sees underfoot: the hill, or round the cabin the finer floor laid over it
     const onHill = heightOn(hill);
     this.surface = (x, at) => (x < FRONT + 24 && Math.abs(at - z - CABIN_AT) < 29 ? Math.max(onHill(x, at), groundHeight(x, at) + 0.004) : onHill(x, at));
-    // litter spilt over both edges of the dirt road, as far as the clearing
-    const spill = [-1, 1].map((side) =>
-      TRACK.filter((sample) => sample.at >= 14 && !inClearing(sample.x, sample.at)).map((sample): [THREE.Vector2, THREE.Vector2] => [beside(sample, side * 3.5), beside(sample, side * 4.45)]),
-    );
-    builder.mesh(withSpill(hill, spill, z), ground, [0, 0, 0], group).castShadow = false;
+    builder.mesh(hill, ground, [0, 0, 0], group).castShadow = false;
     ribbon(PATH, -EDGE, EDGE, -0.01, z, asphalt, group);
     // the verges: worn to earth by the asphalt, the litter creeping back over them
     for (const [from, to, atRoad] of [[-EDGE - 2.5, -EDGE, 1], [EDGE, EDGE + 2.5, 0]] as const) {
       const before = group.children.length;
       ribbon(PATH, from, to, -0.02, z, ground, group);
       // the points of a ribbon come in pairs: one at from, one at to
-      for (const piece of group.children.slice(before)) mark((piece as THREE.Mesh).geometry, 'bare', (i) => (i % 2 === atRoad ? 1 : 0));
+      for (const piece of group.children.slice(before)) wear((piece as THREE.Mesh).geometry, (i) => (i % 2 === atRoad ? 1 : 0));
     }
     ribbon(PATH, -0.07, 0.07, -0.003, z, yellow, group, 0.25, true);
     for (const side of [-1, 1]) ribbon(PATH, side * (EDGE - 0.4) - 0.06, side * (EDGE - 0.4) + 0.06, -0.003, z, white, group);

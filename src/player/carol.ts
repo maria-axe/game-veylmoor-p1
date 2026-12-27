@@ -77,6 +77,10 @@ export class Carol {
   /** How far the drawn body still is from the capsule after getting up. */
   private settle = new THREE.Vector3();
 
+  /** Told each time a foot of hers comes down. */
+  onStep?: (isRunning: boolean) => void;
+  private tread: number | null = null;
+
   private carrying = new Carrying(this.model);
   /** Where she is going by herself, what for, and for how long already. */
   private errand: { to: THREE.Vector3; then: () => void; seconds: number } | null = null;
@@ -238,6 +242,9 @@ export class Carol {
     this.carrying.update(dt, Math.hypot(moved.x, moved.z) / Math.max(dt, 1e-4), this.camera.yaw, this.camera.pitch);
     this.animation?.update(dt, this.carrying.worldGrips ?? undefined, this.carrying.shares, this.carrying.stoop);
     this.carrying.hang(dt);
+    const tread = this.animation?.tread ?? null;
+    if (tread !== null && this.tread !== null && tread !== this.tread) this.onStep?.(isRunning);
+    this.tread = tread;
   }
 
   /** One step of an errand, or its end. */

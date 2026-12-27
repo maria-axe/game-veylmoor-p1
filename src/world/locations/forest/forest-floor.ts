@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { groundHeight } from '../../shared/ground';
 import { keepOutOfMirrors } from '../../shared/layers';
 import { createPhotoMaterial } from '../../shared/materials';
 import { createRandom } from '../../shared/random';
@@ -18,13 +17,15 @@ const [OTHER, SHARPEN] = [SPAN * 1.31, -0.5];
 
 let floor: THREE.MeshStandardMaterial | undefined;
 
+/** The grass over it: metres to one copy of its picture, and how light it is beside the litter. */
+const [LAWN, LAWN_LIGHT] = [2.3, 1.5];
+
 /**
- * The floor of these woods: needles, small dead leaves and twigs, with patches of bare damp earth and a little
- * moss. One for all of the ground, laid by where it is in the world, so that pieces meet without a seam. The
+ * The floor of these woods: green grass, worn by the asphalt to needles, small dead leaves, damp earth and a
+ * little moss. One for all of the ground, laid by where it is in the world, so that pieces meet without a seam. The
  * picture lies twice, turned and at another size, so that it is never seen to repeat.
  *
- * Two marks a geometry may carry, both 0 where it has none. ragged: from 0 to 1, how much of it is torn away,
- * for litter lying over the edge of the sand. bare: how far the litter is worn to earth, for the verge.
+ * A geometry may be marked bare, 0 where it is not: how far it is worn to earth, for the verge and the ruts of wheels.
  */
 export function createForestFloor() {
   if (floor) return floor;
@@ -32,28 +33,29 @@ export function createForestFloor() {
   material.color.copy(TINT);
   material.map!.anisotropy = material.normalMap!.anisotropy = 16;
   material.roughness = 1;
+  const lawn = createPhotoMaterial('grass', 1, 1);
+  lawn.map!.anisotropy = 16;
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.lawnMap = { value: lawn.map };
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float ragged;\nattribute float bare;\nvarying vec2 groundAt;\nvarying vec2 worn;')
+      .replace('#include <common>', '#include <common>\nattribute float bare;\nvarying vec2 groundAt;\nvarying float worn;')
       .replace(
         '#include <uv_vertex>',
         `#include <uv_vertex>
         vec3 groundPlace = (modelMatrix * vec4(position, 1.0)).xyz;
         groundAt = vec2(groundPlace.x, -groundPlace.z);
-        worn = vec2(ragged, bare);
+        worn = bare;
         vMapUv = groundAt / ${SPAN.toFixed(2)};
         #ifdef USE_NORMALMAP
           vNormalMapUv = vMapUv;
         #endif`,
       );
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying vec2 groundAt;\nvarying vec2 worn;\n${VALUE_NOISE}`)
+      .replace('#include <common>', `#include <common>\nvarying vec2 groundAt;\nvarying float worn;\nuniform sampler2D lawnMap;\n${VALUE_NOISE}`)
       .replace(
         '#include <map_fragment>',
         /* glsl */ `
         vec2 p = groundAt;
-        // a torn edge: clumps of it, and crumbs
-        if (worn.x > 0.001 && valueNoise(p * 3.1) * 0.65 + valueNoise(p * 13.0) * 0.35 < worn.x) discard;
         vec2 turned = vec2(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8);
         vec3 one = texture2D(map, p / ${SPAN.toFixed(2)}, ${SHARPEN.toFixed(1)}).rgb;
         vec3 two = texture2D(map, turned / ${OTHER.toFixed(3)}, ${SHARPEN.toFixed(1)}).rgb;
@@ -63,17 +65,27 @@ export function createForestFloor() {
         float light = dot(litter, vec3(0.3333));
         // small patches of black earth, the paler needles still lying across them
         float patches = valueNoise(p / 1.1) * 0.65 + valueNoise(p / 0.4 + 17.0) * 0.35;
-        float earth = max(smoothstep(0.635, 0.715, patches), worn.y * smoothstep(0.1, 0.7, worn.y + patches - 0.5));
+        float earth = max(smoothstep(0.635, 0.715, patches), worn * smoothstep(0.1, 0.7, worn + patches - 0.5));
         earth *= 1.0 - smoothstep(0.2, 0.4, light);
-        litter = mix(litter, light * vec3(0.35, 0.27, 0.2), earth);
+        litter = mix(litter, light * mix(vec3(0.35, 0.27, 0.2), vec3(1.25, 0.92, 0.62), worn), earth);
         // a little dull moss, down in the gaps between the leaves
         float moss = smoothstep(0.75, 0.85, valueNoise(p / 0.9 + 31.0) * 0.7 + valueNoise(p * 7.0) * 0.3);
         moss *= (1.0 - smoothstep(0.05, 0.17, light)) * (1.0 - earth);
         litter = mix(litter, (light + 0.02) * vec3(0.9, 1.0, 0.35), 0.6 * moss);
+        // grass over all of it, but for the verge of the asphalt and where wheels pass
+        float lawn = 1.0 - smoothstep(0.35, 0.75, worn + (valueNoise(p / 0.75 + 9.0) - 0.5) * 0.5);
+        vec3 blades = mix(texture2D(lawnMap, turned / ${LAWN.toFixed(2)}, ${SHARPEN.toFixed(1)}).rgb, texture2D(lawnMap, p / ${(LAWN * 1.37).toFixed(3)}, ${SHARPEN.toFixed(1)}).rgb, smoothstep(0.35, 0.65, valueNoise(p / 3.7 + 3.0)));
+        // its picture has dead leaves in it: only its light and shade are kept
+        float sheen = dot(blades, vec3(0.3333));
+        sheen *= smoothstep(0.02, 0.32, sheen) * mix(0.8, 1.15, valueNoise(p / 1.7 + 13.0));
+        litter = mix(litter, sheen * vec3(0.5, 1.0, 0.08) * ${LAWN_LIGHT.toFixed(2)}, lawn);
+        earth *= 1.0 - lawn;
         // darker still out by the road, where there was only black earth
         float open = mix(0.3, 1.0, smoothstep(1150.0, 1240.0, -p.x));
         diffuseColor.rgb *= litter * open * (0.8 + 0.4 * valueNoise(p / 13.0));`,
       )
+      // grass throws nothing of the sky back, which would grey it
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n      material.specularColor *= 1.0 - max(lawn, worn) * 0.95;\n      material.specularColorBlended *= 1.0 - max(lawn, worn) * 0.95;\n      material.specularF90 *= 1.0 - max(lawn, worn) * 0.95;')
       // damp earth gleams a little under a lamp
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(0.95, 0.68, earth);')
       .replace(
@@ -92,10 +104,10 @@ export function createForestFloor() {
   return (floor = material);
 }
 
-/** Sets one of the floor's marks on a geometry, the same all over or vertex by vertex. */
-export function mark(geometry: THREE.BufferGeometry, name: 'ragged' | 'bare', value: number | ((i: number) => number)) {
+/** Marks how worn a geometry of the floor is, the same all over or vertex by vertex. */
+export function wear(geometry: THREE.BufferGeometry, value: number | ((i: number) => number)) {
   const values = Float32Array.from({ length: geometry.attributes.position.count }, (_, i) => (typeof value === 'number' ? value : value(i)));
-  geometry.setAttribute(name, new THREE.BufferAttribute(values, 1));
+  geometry.setAttribute('bare', new THREE.BufferAttribute(values, 1));
   return geometry;
 }
 
@@ -118,37 +130,6 @@ export function heightOn(plane: THREE.PlaneGeometry) {
     if (s + t <= 1) return at(0, 0) + s * (at(1, 0) - at(0, 0)) + t * (at(0, 1) - at(0, 0));
     return at(1, 1) + (1 - s) * (at(0, 1) - at(1, 1)) + (1 - t) * (at(1, 0) - at(1, 1));
   };
-}
-
-/**
- * Litter spilt over the edges of the sand, so that they are never straight lines: strips along each line of
- * points, from inner (torn away to nothing) to outer (whole, where it meets the litter beside the sand).
- * Returns the ground with them joined to it, drawn with it at no further cost.
- */
-export function withSpill(ground: THREE.BufferGeometry, edges: [inner: THREE.Vector2, outer: THREE.Vector2][][], z: number) {
-  const position: number[] = [];
-  const index: number[] = [];
-  for (const edge of edges) {
-    for (let i = 0; i < edge.length; i++) {
-      for (const point of edge[i]) position.push(point.x, groundHeight(point.x, z + point.y) + 0.022, z + point.y);
-      if (!i) continue;
-      const b = position.length / 3 - 2;
-      const a = b - 2;
-      // wound to face up, whichever way the line runs
-      const [from, to] = edge[i - 1];
-      const up = (to.y - from.y) * (edge[i][0].x - from.x) - (to.x - from.x) * (edge[i][0].y - from.y) > 0;
-      index.push(...(up ? [a, a + 1, b, a + 1, b + 1, b] : [a, b, a + 1, a + 1, b, b + 1]));
-    }
-  }
-  const strips = new THREE.BufferGeometry();
-  const count = position.length / 3;
-  strips.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  strips.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: count * 3 }, (_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  strips.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(count * 2), 2));
-  strips.setIndex(index);
-  mark(strips, 'ragged', (i) => (i % 2 ? 0 : 1));
-  mark(ground, 'ragged', 0);
-  return mergeGeometries([ground, strips]);
 }
 
 /** The colours of dead leaves, as those in the picture of the ground: dull brown to grey brown, the last rust. */

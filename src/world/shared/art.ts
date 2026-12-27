@@ -1,3 +1,4 @@
+import { penOf } from '../../core/pen';
 import * as THREE from 'three';
 import { createRandom } from './random';
 
@@ -8,7 +9,7 @@ export function drawTexture(width: number, height: number, draw: (ctx: CanvasRen
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  draw(canvas.getContext('2d')!);
+  draw(penOf(canvas));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

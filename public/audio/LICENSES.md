@@ -34,6 +34,10 @@ reference.
   https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg
 - `leaves-0.mp3` to `leaves-7.mp3`: eight short takes, the brush of foliage against Carol. "20 rustles (dry leaves)" by qubodup, CC0,
   https://opengameart.org/content/20-rustles-dry-leaves ; cut, filtered and levelled with ffmpeg to mono 32 kHz
+- `grass-0.mp3` to `grass-5.mp3`: Carol's steps on grass. "Fantozzi's Footsteps (Grass/Sand & Stone)" by Fantozzi, CC0,
+  https://opengameart.org/content/fantozzis-footsteps-grasssand-stone ; cut and levelled with ffmpeg
+- `wood-0.mp3` to `wood-7.mp3`: Carol's steps on boards. "footstep-wood.wav" by swuing (freesound), CC BY 3.0,
+  https://freesound.org/people/swuing/sounds/38876/ ; as cut in https://opengameart.org/content/footsteps-on-different-surfaces , filtered and levelled with ffmpeg
 
 `cabin/`, the records on the gramophone, all marked public domain at the source. Cut and levelled with ffmpeg, mono 32 kHz; slowed down in the game:
 
@@ -58,4 +62,10 @@ reference.
 - `breath.mp3`: made for the game by script
 
 `nightmare`, `who_is_it`, `silly`: Carol, Chatterbox Turbo (MIT; inaudible watermark) with the Piper Kristin reference.
+`call`: her grandmother, Chatterbox Turbo (MIT; inaudible watermark) with reader 4800 (Mary Herndon Bell) of the Piper libritts_r voice as reference
+(LibriVox recordings; dataset LibriTTS-R, CC BY 4.0, https://www.openslr.org/141/), slowed, with a slight echo.
 `call_tv`: `call` as heard through a television.
+
+`menu/song.mp3`, the song of the intro and the menu, made for the game: the words are the game's own, put into English;
+melody, voice and playing generated with ACE-Step 1.5 (MIT, https://github.com/ace-step/ACE-Step-1.5 ; its authors allow
+commercial use of what it makes). Two takes joined between the verses, with the wind of `forest/wind.wav` very low under them.

@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { groundHeight } from '../../shared/ground';
-import { createMaterial } from '../../shared/materials';
+import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import { paint } from '../outside/paint';
 import { sway } from '../../shared/sway';
+import { createBeam } from '../../shared/timber';
 import { thins } from '../../shared/undergrowth';
 import { beside, ribbon, type Sample } from '../outside/road';
+import { createForestFloor, wear } from './forest-floor';
 import { createBark, createNeedles, createTrunkShape, crown, foliageLook } from './pines';
 import { loadCutOut } from '../../shared/cut-out';
 
@@ -49,23 +51,27 @@ export function createSand(random: Random) {
 }
 
 /**
- * Where it leaves the asphalt: wide, with rounded corners and a ragged edge, in the same sand
- * so that no join shows.
+ * Where it leaves the asphalt: wide, with rounded corners and a wavering edge, worn to earth
+ * along the asphalt and where cars turn in, with grass on both sides.
  */
-function mouth(x: number, z: number, material: THREE.Material, random: Random) {
+function mouth(x: number, z: number, random: Random) {
   const [from, to, across] = [6.4, 11.6, 48];
   const position: number[] = [];
   const uv: number[] = [];
   const index: number[] = [];
+  const bare: number[] = [];
   const rows = 8;
   for (let row = 0; row <= rows; row++) {
     for (let i = 0; i <= across; i++) {
-      // the outer edge wavers gently, as sand spread by wheels does
+      // the outer edge wavers gently, as earth spread by wheels does
       const at = from + ((to - from) * row) / rows + (row ? 0 : Math.sin(i * 0.55) * 0.16 + Math.sin(i * 1.7) * 0.07 + (random() - 0.5) * 0.08);
       const half = 4.4 + 5.6 * Math.max(0, 1 - (at - from) / (to - from)) ** 2;
       const px = x + ((i / across) * 2 - 1) * half;
       position.push(px, 0.012, z + at);
       uv.push(px * 0.25, -(z + at) * 0.25);
+      const byRoad = 1 - THREE.MathUtils.smoothstep(at, from + 0.6, from + 2);
+      const byWheels = 1 - THREE.MathUtils.smoothstep(Math.abs(px - x), half * 0.3, half * 0.3 + 1);
+      bare.push(Math.max(byRoad, byWheels));
     }
   }
   for (let row = 0; row < rows; row++) {
@@ -80,17 +86,32 @@ function mouth(x: number, z: number, material: THREE.Material, random: Random) {
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geometry.setIndex(index);
   geometry.computeVertexNormals();
-  const mesh = new THREE.Mesh(geometry, material);
+  wear(geometry, (i) => bare[i]);
+  const mesh = new THREE.Mesh(geometry, createForestFloor());
   mesh.receiveShadow = true;
   return mesh;
 }
 
-/** The dirt road up to the cabin: sand, loose stones, a rail fence and tall pines on both sides. */
+/** Offsets across the way, and how far each is worn to earth: a rut for the wheels of either side, thin grass between them. */
+const WORN = [[-4.5, 0], [-2, 0], [-1.35, 1], [-0.75, 1], [-0.3, 0.42], [0.3, 0.42], [0.75, 1], [1.35, 1], [2, 0], [4.5, 0]] as const;
+
+/** Two ruts worn through the grass by wheels. */
+function layRuts(samples: Sample[], z: number, up: (x: number, at: number) => number, parent: THREE.Object3D) {
+  for (let i = 1; i < WORN.length; i++) {
+    const from = parent.children.length;
+    ribbon(samples, WORN[i - 1][0], WORN[i][0], 0.014, z, createForestFloor(), parent, 0.25, false, up);
+    // the points of a ribbon come in pairs: one at from, one at to
+    for (const piece of parent.children.slice(from)) wear((piece as THREE.Mesh).geometry, (k) => WORN[i - 1 + (k % 2)][1]);
+  }
+}
+
+/** The way up to the cabin: ruts in the grass, loose stones, a rail fence and tall pines on both sides. */
 export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number, random: Random, isOpen: (x: number, at: number) => boolean, isYard: (x: number, at: number) => boolean) {
+  // the sand of the lake's edge is painted here: all that grows after it is set out by the numbers that follow
+  createSand(random);
   const up = (x: number, at: number) => groundHeight(x, z + at);
-  const sand = createSand(random);
-  ribbon(samples.filter((sample) => sample.at >= 10), -4.4, 4.4, 0.008, z, sand, parent, 0.25, false, up);
-  parent.add(mouth(samples[0].x, z, sand, random));
+  layRuts(samples.filter((sample) => sample.at >= 10), z, up, parent);
+  parent.add(mouth(samples[0].x, z, random));
   const item = new THREE.Object3D();
   const tint = new THREE.Color();
   const put = (mesh: THREE.InstancedMesh, i: number, x: number, y: number, at: number) => {
@@ -99,12 +120,12 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
     mesh.setMatrixAt(i, item.matrix);
   };
 
-  const pebbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), createMaterial({ color: 0x9b9080, roughness: 1 }), 700);
+  const pebbles = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), createMaterial({ color: 0x6b6357, roughness: 1 }), 700);
   const beyond = samples.filter((sample) => sample.at >= 8);
   for (let i = 0; i < pebbles.count; i++) {
     const sample = beyond[Math.floor(random() * beyond.length)];
-    // more of them thrown to the edges than left where wheels pass
-    const offset = (random() < 0.5 ? -1 : 1) * (4.4 - random() ** 2 * 4.4);
+    // laid bare by the wheels
+    const offset = (random() < 0.5 ? -1 : 1) * (0.55 + random());
     const spot = beside(sample, offset);
     const size = 0.025 + random() ** 3 * 0.09;
     item.scale.set(size * (1 + random()), size * 0.7, size * (1 + random()));
@@ -128,10 +149,10 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
   item.rotation.set(0, 0, 0);
 
   // a fence of posts and two rails
-  const wood = createMaterial({ color: 0x4a3320, roughness: 0.95 });
+  const wood = createPhotoMaterial('oldwood', 1, 1, 0xc8a88a);
   const sides = [-5, 5].map((offset) => beyond.map((sample) => beside(sample, offset)));
-  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 1.15, 0.16), wood, beyond.length * 2);
-  const rails = new THREE.InstancedMesh(new THREE.BoxGeometry(0.06, 0.11, 1), wood, (beyond.length - 1) * 4);
+  const posts = new THREE.InstancedMesh(createBeam([0.16, 1.15, 0.16]), wood, beyond.length * 2);
+  const rails = new THREE.InstancedMesh(createBeam([0.06, 0.11, 1]), wood, (beyond.length - 1) * 4);
   // no fence across the yard of the cabin: there the posts are sunk out of sight
   sides.flat().forEach((spot, i) => put(posts, i, spot.x, isYard(spot.x, spot.y) ? -9 : 0.55, spot.y));
   let rail = 0;

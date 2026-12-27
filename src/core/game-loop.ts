@@ -1,3 +1,6 @@
+import { step } from '../audio/steps';
+import { underfoot } from '../world/shared/ground';
+import { FEET } from '../world/shared/passage';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Input } from '../input/input';
@@ -43,6 +46,12 @@ export function createGameFrame({ draw, world, level, carol, input, camera, inte
     const length = Math.max(0, direction.length() - 0.03);
     const ray = new RAPIER.Ray(eye, direction.normalize());
     return !world.castRay(ray, length, false, undefined, undefined, undefined, undefined, (other) => level.walls.has(other.handle));
+  };
+
+  carol.onStep = (isRunning) => {
+    const { x, y, z } = carol.position;
+    const kind = underfoot(x, y - FEET, z);
+    if (kind) step(kind, isRunning);
   };
 
   return (dt: number) => {

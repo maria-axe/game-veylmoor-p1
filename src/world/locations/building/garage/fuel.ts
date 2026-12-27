@@ -1,3 +1,4 @@
+import { penOf } from '../../../../core/pen';
 import * as THREE from 'three';
 import { say } from '../../../../audio/voice';
 import { showSubtitle } from '../../../../ui/hud';
@@ -67,7 +68,7 @@ export class Tank {
     const state = `${lit} ${isLow} ${isBlinking} ${this.isFilling}`;
     if (state === this.shown) return;
     this.shown = state;
-    const draw = this.canvas.getContext('2d')!;
+    const draw = penOf(this.canvas);
     draw.fillStyle = '#05080a';
     draw.fillRect(0, 0, 340, 100);
     const ink = isLow ? '#ffab1f' : '#8fe8ff';

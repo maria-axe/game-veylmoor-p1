@@ -1,3 +1,4 @@
+import { penOf } from '../../core/pen';
 import * as THREE from 'three';
 import type { Builder } from '../../world/shared/builder';
 import { createMaterial, createPhotoMaterial } from '../../world/shared/materials';
@@ -9,7 +10,7 @@ export const BOOK = { thick: 0.036, high: 0.205, deep: 0.135 };
 function createTooling() {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [320, 512];
-  const paint = canvas.getContext('2d')!;
+  const paint = penOf(canvas);
   paint.strokeStyle = '#fff';
   for (const [inset, width] of [[16, 5], [27, 2], [50, 2]]) {
     paint.lineWidth = width;

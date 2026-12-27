@@ -36,8 +36,27 @@ let tuft: THREE.BufferGeometry | undefined;
 let farTuft: THREE.BufferGeometry | undefined;
 let blades: THREE.MeshLambertMaterial | undefined;
 
-/** Tufts of dry wild grass, one at each of the spots [x, y, z, height]. */
-export function createWeeds(random: Random, spots: [number, number, number, number][]) {
+type Spot = [x: number, y: number, z: number, height: number];
+
+/** One of the shape at each of the spots: its breadth from its height, its tint from a chance of 0 to 1. */
+function strew(random: Random, shape: THREE.BufferGeometry, look: THREE.Material, spots: Spot[], breadth: (height: number) => number, tone: (tint: THREE.Color, chance: number) => void) {
+  const mesh = new THREE.InstancedMesh(shape, look, spots.length);
+  const item = new THREE.Object3D();
+  const tint = new THREE.Color();
+  spots.forEach(([x, y, z, height], i) => {
+    item.position.set(x, y, z);
+    item.rotation.y = random() * Math.PI * 2;
+    item.scale.set(breadth(height) * (1 + random() * 0.5), height, breadth(height) * (1 + random() * 0.5));
+    item.updateMatrix();
+    mesh.setMatrixAt(i, item.matrix);
+    tone(tint, random());
+    mesh.setColorAt(i, tint);
+  });
+  return mesh;
+}
+
+/** Tufts of wild grass, one at each of the spots. */
+export function createWeeds(random: Random, spots: Spot[]) {
   blades ??= foliageLook(
     { map: loadCutOut('grass-tufts'), color: new THREE.Color().setScalar(0.75), alphaTest: 0.35 },
     (plain) => sway(plain, 0.14, 'position.y * position.y', { kind: 'blade' }),
@@ -46,16 +65,36 @@ export function createWeeds(random: Random, spots: [number, number, number, numb
   // 24 triangles near her, 6 further off
   tuft ??= createTuft([0, 1.65, 3.2, 4.85], [0, 0.34, 0.68, 1]);
   farTuft ??= createTuft([0, 2.1, 4.2], [0, 1]);
-  const mesh = new THREE.InstancedMesh(tuft, blades, spots.length);
-  const item = new THREE.Object3D();
-  const tint = new THREE.Color();
-  spots.forEach(([x, y, z, height], i) => {
-    item.position.set(x, y, z);
-    item.rotation.y = random() * Math.PI * 2;
-    item.scale.set(height * (1 + random() * 0.5), height, height * (1 + random() * 0.5));
-    item.updateMatrix();
-    mesh.setMatrixAt(i, item.matrix);
-    mesh.setColorAt(i, tint.setScalar(0.3 + random() * 0.3));
+  const tone = (tint: THREE.Color, chance: number) => {
+    const light = 0.44 + chance * 0.3;
+    tint.setRGB(light * 0.5, light * 1.15, light * 0.16);
+  };
+  return thins(strew(random, tuft, blades, spots, (height) => height, tone), { least: 0.35, coarse: farTuft });
+}
+
+let lawn: { shape: THREE.BufferGeometry; far: THREE.BufferGeometry; look: THREE.MeshLambertMaterial } | undefined;
+
+/** Cards of dense upright blades, crossed, one broad and one high, lit from above as the ground is. */
+function createSward(count: number) {
+  const cards = Array.from({ length: count }, (_, n) => {
+    const card = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+    const { position, normal } = card.attributes;
+    for (let i = 0; i < position.count; i++) {
+      position.setZ(i, (n - (count - 1) / 2) * 0.22 + position.getY(i) * 0.12);
+      normal.setXYZ(i, 0, 0.96, 0.29);
+    }
+    return card.rotateY((n * Math.PI) / count);
   });
-  return thins(mesh, { least: 0.35, coarse: farTuft });
+  return mergeGeometries(cards);
+}
+
+/** A closed lawn of green blades: thousands of small swards, so many that no ground shows between them. Further off the ground is as green, and few are drawn. */
+export function createLawn(random: Random, spots: Spot[]) {
+  lawn ??= {
+    shape: createSward(3),
+    far: createSward(2),
+    look: foliageLook({ map: loadCutOut('lawn'), alphaTest: 0.35 }, (plain) => sway(plain, 0.1, 'position.y * position.y', { kind: 'blade' }), VARIANTS),
+  };
+  const tone = (tint: THREE.Color, chance: number) => tint.setRGB(1.3, 0.92, 1.5).multiplyScalar(0.6 + chance * 0.36);
+  return thins(strew(random, lawn.shape, lawn.look, spots, () => 0.42, tone), { least: 0.2, gone: 45, cell: 12, span: [5, 36], coarse: lawn.far });
 }

@@ -1,3 +1,4 @@
+import { penOf } from '../../../core/pen';
 import { WALLS, type Room } from '../../../audio/indoors';
 import * as THREE from 'three';
 import { say } from '../../../audio/voice';
@@ -11,17 +12,19 @@ import { keepOutOfMirrors } from '../../shared/layers';
 import { corners, isOnScreen } from '../../shared/room-visibility';
 import { addFloor, HILL } from '../../shared/ground';
 import { paint } from '../outside/paint';
+import { cobwebLook, createCobweb } from '../../shared/cobweb';
 import { buildOmens } from './omens';
 import { furnish } from './cabin-furniture';
 import { growWoods } from './cabin-woods';
 import { createLogLook, Woodpile } from './firewood';
-import { createWeeds } from './grass';
+import { createRandom } from '../../shared/random';
+import { createLawn, createWeeds } from './grass';
 import { Hearth } from './hearth';
 import type { Luggage } from '../../props/luggage';
 import { dusty } from './dust';
 import { barked, createBark } from './pines';
 import { plantTallPines, type TallPine } from './tall-pines';
-import { createBushes, createSand } from './track';
+import { createBushes } from './track';
 
 /** Where the road ends in a crossroads, along x. */
 export const ROAD_END = -1180;
@@ -58,7 +61,7 @@ export const inClearing = (x: number, at: number) => x > FRONT - 18 && x < FRONT
  * The end of the road: a cabin without a light in it, that can be walked into. She has to
  * fetch firewood and light the hearth herself; what happens after that is not written yet.
  */
-export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: number, luggage: Luggage, isTaken: (x: number, at: number) => boolean) {
+export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: number, luggage: Luggage, isTaken: (x: number, at: number) => boolean, isWater: (x: number, at: number) => boolean) {
   const { random } = builder;
   // everything is built as on flat ground and lifted to the top of the hill
   const z = forestZ + CABIN_AT;
@@ -92,7 +95,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
       }
     }
   });
-  const moss = shingles.image.getContext('2d')!;
+  const moss = penOf(shingles.image);
   for (let i = 0; i < 260; i++) {
     moss.fillStyle = `hsla(${70 + random() * 40}, 30%, ${10 + random() * 16}%, ${0.25 + random() * 0.5})`;
     moss.beginPath();
@@ -136,10 +139,6 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   const deep = FRONT - BACK;
 
   // room to leave the car before the house, and the woods closing in round the clearing
-  const yard = new THREE.PlaneGeometry(24, 34).rotateX(-Math.PI / 2).translate(FRONT + 7, 0.012, z);
-  const spot = yard.attributes.position;
-  for (let i = 0; i < spot.count; i++) yard.attributes.uv.setXY(i, spot.getX(i) * 0.25, -spot.getZ(i) * 0.25);
-  builder.mesh(yard, createSand(random), [0, 0, 0], group).castShadow = false;
   // the yard runs down to the lake; on the north side it is left open for the trail
   solid([36, 1.4, 0.4], [FRONT + 2, 0.7, z + 17]);
   solid([14, 1.4, 0.4], [FRONT - 9, 0.7, z - 17]);
@@ -378,6 +377,11 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   box([0.35, 3.4, 1.2], bricks, BACK + 0.25, UPSTAIRS + 1.7, 0);
   solid([0.45, 2, 1.2], [BACK + 0.3, UPSTAIRS + 1, z]);
   for (const at of [-2.7, WINDOW]) pane(darkGlass, FRONT - 0.13, TALL + 1.45, at, -Math.PI / 2);
+  // the boards indoors and those of the porch, as far as the walk to the lake, lie a little over the ground
+  addFloor((x, atZ) => {
+    if (Math.abs(atZ - z) > HALF + 0.15 || x < BACK || x > FRONT + Math.max(deck, 2.75)) return null;
+    return lift + (x > FRONT ? 0.09 : 0.06);
+  });
   addFloor((x, atZ) => {
     const at = atZ - z;
     if (x < BACK || x > FRONT || Math.abs(at) > HALF) return null;
@@ -434,32 +438,15 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
 
   const omens = buildOmens(builder, group, FRONT, z, TALL);
 
+  // the numbers drawn here before keep every tree and bush after them where it was
+  for (let r = 14; r < 124; r += 9 + random() * 8) for (let i = 0; i <= 7; i++) random();
   // cobwebs in the corners of the porch and of the room
-  const web = paint(128, 128, (draw) => {
-    draw.strokeStyle = 'rgba(215, 215, 205, 0.55)';
-    draw.lineWidth = 1;
-    for (let i = 0; i <= 7; i++) {
-      draw.beginPath();
-      draw.moveTo(0, 0);
-      draw.lineTo(Math.cos((i / 7) * 1.57) * 128, Math.sin((i / 7) * 1.57) * 128);
-      draw.stroke();
-    }
-    for (let r = 14; r < 124; r += 9 + random() * 8) {
-      draw.beginPath();
-      for (let i = 0; i <= 7; i++) {
-        const far = r * (0.9 + random() * 0.14);
-        draw[i ? 'lineTo' : 'moveTo'](Math.cos((i / 7) * 1.57) * far, Math.sin((i / 7) * 1.57) * far);
-      }
-      draw.stroke();
-    }
-  });
-  const silk = new THREE.MeshBasicMaterial({ map: web, transparent: true, depthWrite: false, side: THREE.DoubleSide, color: 0x77776e });
-  const cobweb = (x: number, y: number, at: number, size: number, turn: number, isLeft: boolean) => {
-    const sheet = builder.mesh(new THREE.PlaneGeometry(size, size), silk, [x, y - size / 2, z + at], group);
+  const cobweb = (x: number, y: number, at: number, size: number, turn: number, isRight: boolean, kind: 0 | 1 = 0) => {
+    const sheet = builder.mesh(createCobweb(size, isRight, kind), cobwebLook(), [x, y - size / 2, z + at], group);
     sheet.rotation.y = turn;
-    if (isLeft) sheet.scale.x = -1;
+    sheet.castShadow = false;
   };
-  for (const at of [-HALF, -1.7, 1.7]) cobweb(FRONT + 2.32, TALL, at + 0.43, 0.7, Math.PI / 2, true);
+  [-HALF, -1.7, 1.7].forEach((at, i) => cobweb(FRONT + 2.32, TALL, at + 0.53, 0.9, Math.PI / 2, true, i === 1 ? 1 : 0));
   cobweb(BACK + 0.2, TALL - 0.1, -HALF + 0.65, 0.95, Math.PI / 2, true);
   cobweb(BACK + 0.2, TALL - 0.1, HALF - 0.65, 0.95, Math.PI / 2, false);
 
@@ -479,7 +466,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   for (let i = 0; i < 16; i++) ivy.push([BACK - 0.85 + random() * 0.3, 1 + random() * 9, z - 1 + random() * 0.3, 0.2 + random() * 0.25]);
   group.add(createBushes(random, ivy, 0.65));
   const tufts: [number, number, number, number][] = [];
-  for (let i = 0; i < 2600; i++) {
+  for (let i = 0; i < 1500; i++) {
     const [x, at] = [FRONT + 2.5 + random() * 16, (random() - 0.5) * 32];
     // none through the boards of the deck
     if (x > FRONT + 2.8 && Math.abs(at) < 1.7) continue;
@@ -490,6 +477,18 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   }
   // and up through the boards of the porch
   for (let i = 0; i < 90; i++) tufts.push([FRONT + 2.35 + random() * 0.25, 0, z + (random() - 0.5) * 9.4, 0.15 + random() * 0.25]);
+  // low grass all over the yard, by numbers of its own
+  const chance = createRandom(211);
+  const lawn: typeof tufts = [];
+  for (let i = 0; i < 12500; i++) {
+    const [x, at] = [FRONT - 4.5 + chance() * 23.5, (chance() - 0.5) * 34];
+    if (x < FRONT + 2.6 && Math.abs(at) < HALF + 0.3) continue;
+    if (x > FRONT + 2.4 && Math.abs(at) < 1.8) continue;
+    // none in the water
+    if (isWater(x, at + CABIN_AT)) continue;
+    lawn.push([x, -0.01, z + at, 0.09 + chance() * 0.07]);
+  }
+  group.add(createLawn(chance, lawn));
   group.add(createWeeds(random, tufts));
   group.position.y = lift;
   const { indoors, gramophone } = furnish(builder, group, { front: FRONT, back: BACK, half: HALF, z, lift, solid });

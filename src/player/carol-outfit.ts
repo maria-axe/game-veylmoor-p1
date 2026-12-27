@@ -1,3 +1,4 @@
+import { penOf } from '../core/pen';
 import * as THREE from 'three';
 import { FACE_CUTS, partLips } from './carol-face';
 import { createHairMaterial, flowAlong, flowFromParting } from './hair-material';
@@ -280,6 +281,45 @@ const heightAt = (t: number) => {
   return THREE.MathUtils.lerp(low, high, (t - a) / (b - a));
 };
 
+/** Between which heights a sock is seen or could be: from inside the shoe to well up the leg of the jeans. */
+const SOCK = [0.075, 0.2];
+
+/** A sock round the ankle, seen between shoe and jeans as the foot is lifted. */
+function sock(mesh: THREE.SkinnedMesh, side: number, ankle: number, leg: number) {
+  const { position } = mesh.geometry.attributes;
+  const skin = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i)).filter((p) => Math.sign(p.x) === side && p.y < SOCK[1] + 0.03);
+  const [rings, around] = [10, 20];
+  const data = { position: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
+  const index: number[] = [];
+  // the heel and the instep reach out below the ankle: no wider than the leg just above them
+  const ankleWide = new THREE.Box3().setFromPoints(skin.filter((p) => p.y > 0.115 && p.y < 0.145));
+  for (let i = 0; i <= rings; i++) {
+    const y = THREE.MathUtils.lerp(SOCK[0], SOCK[1], i / rings);
+    const slice = new THREE.Box3().setFromPoints(skin.filter((p) => Math.abs(p.y - Math.max(y, 0.13)) < 0.015));
+    const size = (y < 0.13 ? ankleWide : slice).getSize(new THREE.Vector3());
+    const middle = (y < 0.13 ? ankleWide : slice).getCenter(new THREE.Vector3());
+    const bent = THREE.MathUtils.smoothstep(y, 0.09, 0.16);
+    for (let k = 0; k <= around; k++) {
+      const angle = (k / around) * Math.PI * 2;
+      data.position.push(middle.x + Math.cos(angle) * (size.x / 2 + 0.001), y, middle.z + Math.sin(angle) * (size.z / 2 + 0.001));
+      data.skinIndex.push(ankle, leg, 0, 0);
+      data.skinWeight.push(1 - bent, bent, 0, 0);
+      if (i < rings && k < around) {
+        const a = i * (around + 1) + k;
+        const b = a + around + 1;
+        index.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(data.position, 3));
+  geometry.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(data.skinIndex, 4));
+  geometry.setAttribute('skinWeight', new THREE.Float32BufferAttribute(data.skinWeight, 4));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** A sneaker built round each foot: canvas over a rubber sole, with a rubber toe cap and laces. */
 function shoe(body: Body) {
   const { mesh } = body;
@@ -288,6 +328,7 @@ function shoe(body: Body) {
   const bone = (name: string) => bones.findIndex((one) => one.name === name);
   const cloth = new THREE.MeshStandardMaterial({ color: 0x17171a, roughness: 0.85, normalMap: grain(128, 0.9, 6) });
   const rubber = new THREE.MeshStandardMaterial({ color: 0xc9c6bb, roughness: 0.6 });
+  const knit = new THREE.MeshStandardMaterial({ color: 0x1c1c1f, roughness: 0.95, side: THREE.DoubleSide });
 
   for (const [side, name] of [[1, 'Left'], [-1, 'Right']] as const) {
     const foot = Array.from({ length: position.count }, (_, i) => new THREE.Vector3().fromBufferAttribute(position, i)).filter((p) => Math.sign(p.x) === side && p.y < 0.07);
@@ -303,27 +344,32 @@ function shoe(body: Body) {
       const k = THREE.MathUtils.clamp((t - a.t) / (b.t - a.t), 0, 1);
       // rounded off at both ends
       const round = (1 - Math.abs(2 * t - 1) ** 5) ** 0.4;
-      return { middle: THREE.MathUtils.lerp(a.middle, b.middle, k), half: THREE.MathUtils.lerp(a.half, b.half, k) * Math.max(0.002, round) };
+      return { middle: THREE.MathUtils.lerp(a.middle, b.middle, k), half: THREE.MathUtils.lerp(a.half, b.half, k) * round };
     };
 
     const [ankle, ball] = [bone(`${name}Foot`), bone(`${name}ToeBase`)];
     const bend = THREE.MathUtils.lerp(heel, toe, 0.68);
-    /** A tube of rings from heel to toe, between two heights of the cross section. */
+    /** A tube of rings from heel to toe, closed and rounded at both, between two heights of the cross section. */
     const part = (material: THREE.Material, from: number, to: number, floor: (top: number) => number, roof: (top: number) => number, wider: number) => {
       const rings = 28;
       const around = 24;
       const data = { position: [] as number[], uv: [] as number[], skinIndex: [] as number[], skinWeight: [] as number[] };
       const index: number[] = [];
       for (let i = 0; i <= rings; i++) {
-        const t = from + ((to - from) * i) / rings;
-        const z = THREE.MathUtils.lerp(heel, toe, t);
+        // closer together at the ends, where it curves in
+        const t = from + (to - from) * (0.5 - 0.5 * Math.cos((Math.PI * i) / rings));
+        // what is wider is longer too, so that the canvas stands within the sole
+        const z = THREE.MathUtils.lerp(heel, toe, 0.5 + (t - 0.5) * (1 + (wider - 1) * 0.35));
         const { middle, half } = sizeAt(t);
         const top = heightAt(t);
         const [y0, y1] = [floor(top), roof(top)];
         for (let k = 0; k <= around; k++) {
           const angle = (k / around) * Math.PI * 2;
           const square = (v: number) => Math.sign(v) * Math.abs(v) ** 0.6;
-          data.position.push(middle + square(Math.cos(angle)) * half * wider, (y0 + y1) / 2 + (square(Math.sin(angle)) * (y1 - y0)) / 2, z);
+          const y = (y0 + y1) / 2 + (square(Math.sin(angle)) * (y1 - y0)) / 2;
+          // drawn in round the ankle, under the hem of the jeans
+          const slim = 1 - 0.24 * THREE.MathUtils.smoothstep(y, 0.055, 0.1);
+          data.position.push(middle + square(Math.cos(angle)) * half * wider * slim, y, z);
           data.uv.push(k / around, t);
           const bent = THREE.MathUtils.smoothstep(z, bend - 0.02, bend + 0.02);
           data.skinIndex.push(ankle, ball, 0, 0);
@@ -346,9 +392,10 @@ function shoe(body: Body) {
       geometry.computeVertexNormals();
       dress(mesh, geometry, material);
     };
-    part(cloth, 0.01, 0.99, () => SOLE - 0.006, (top) => Math.max(top, SOLE), 1);
+    part(cloth, 0, 0.99, () => SOLE - 0.006, (top) => Math.max(top, SOLE), 1);
     part(rubber, 0, 1, () => 0, () => SOLE, 1.07);
     part(rubber, 0.78, 1, () => SOLE - 0.006, (top) => top + 0.002, 1.02);
+    dress(mesh, sock(mesh, side, ankle, bone(`${name}Leg`)), knit);
 
     const cotton = new THREE.MeshStandardMaterial({ color: 0xcfccc2, roughness: 0.9 });
     for (let t = 0.44; t < 0.76; t += 0.065) {
@@ -394,7 +441,7 @@ function paintedHair(mesh: THREE.SkinnedMesh) {
   const map = (mesh.material as THREE.MeshStandardMaterial).map!.image as HTMLImageElement;
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [map.width, map.height];
-  const paint = canvas.getContext('2d', { willReadFrequently: true })!;
+  const paint = penOf(canvas);
   paint.drawImage(map, 0, 0);
   const pixels = paint.getImageData(0, 0, map.width, map.height).data;
   const { uv } = mesh.geometry.attributes;
@@ -418,7 +465,7 @@ function dye(body: Body) {
   const image = map.image as HTMLImageElement;
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [image.width, image.height];
-  const paint = canvas.getContext('2d', { willReadFrequently: true })!;
+  const paint = penOf(canvas);
   paint.drawImage(image, 0, 0);
   const pixels = paint.getImageData(0, 0, canvas.width, canvas.height);
   const { data } = pixels;
@@ -519,7 +566,7 @@ function undoBun(mesh: THREE.SkinnedMesh) {
 function strands(random: () => number, ground?: string) {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [128, 512];
-  const paint = canvas.getContext('2d')!;
+  const paint = penOf(canvas);
   if (ground) {
     paint.fillStyle = ground;
     paint.fillRect(0, 0, 128, 512);
@@ -725,7 +772,7 @@ function band(body: Body, line: THREE.Vector3[], height: number, depth: number, 
 function studio() {
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [256, 128];
-  const paint = canvas.getContext('2d')!;
+  const paint = penOf(canvas);
   const sky = paint.createLinearGradient(0, 0, 0, 128);
   for (const [at, colour] of [[0, '#8890a0'], [0.45, '#e8ecf4'], [0.55, '#20222a'], [1, '#55504a']] as const) sky.addColorStop(at, colour);
   paint.fillStyle = sky;
@@ -913,7 +960,7 @@ function scalp() {
   const canvas = document.createElement('canvas');
   const [wide, long] = [128, 1024];
   [canvas.width, canvas.height] = [wide, long];
-  const paint = canvas.getContext('2d')!;
+  const paint = penOf(canvas);
   let seed = 31;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const wander = (y: number) => 5 * Math.sin(y * 0.013) + 3 * Math.sin(y * 0.041 + 1);
@@ -1126,10 +1173,10 @@ export function dressCarol(model: THREE.Object3D) {
   parting(body, [mesh.geometry, crown.geometry, locks.geometry, front]);
   dye(body);
 
-  // and the feet are inside the shoes, the waist under top, jeans and belt
+  // and the feet are inside shoes and socks, the waist under top, jeans and belt
   const height = mesh.geometry.attributes.position;
   const waist = (i: number) => Math.abs(height.getY(i) - 1.028) < 0.04 && body.share(i, /Arm|Hand/) < 0.1;
-  const index = body.triangles.filter((corners) => !hidden.has(corners) && !corners.every((i) => height.getY(i) < 0.092) && !corners.every(waist)).flat();
+  const index = body.triangles.filter((corners) => !hidden.has(corners) && !corners.every((i) => height.getY(i) < 0.17) && !corners.every(waist)).flat();
   mesh.geometry.setIndex(index);
 
   // skin is soft and smooth, never glossy

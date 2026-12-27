@@ -295,6 +295,14 @@ export class CarolAnimation {
     return time > 0.3 && time < 0.8 ? 0 : 1;
   }
 
+  /** The foot she stands on while walking or running, 0 or 1: another one than before is a step. Null in any other pose. */
+  get tread() {
+    if (this.pose === 'walk') return this.foot;
+    if (this.pose !== 'run') return null;
+    const { time } = this.actions.run;
+    return time > 0.19 && time < 0.5 ? 0 : 1;
+  }
+
   /** Call after update: turns her head to a spot in the world; null looks ahead again. */
   lookAt(dt: number, spot: THREE.Vector3 | null, heading: number) {
     this.gaze.update(dt, spot, heading);

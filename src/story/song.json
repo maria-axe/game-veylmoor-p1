@@ -1,0 +1,13 @@
+{
+  "audio": "audio/menu/song.mp3",
+  "lines": [
+    { "en": "The darkness folds around me", "pt": "A escuridão me envolve,", "from": 1.7, "to": 5.4 },
+    { "en": "Like arms that never mean to let me go", "pt": "como braços que nunca pretendem me soltar.", "from": 5.6, "to": 10.0 },
+    { "en": "The silence here knows all my secrets", "pt": "Aqui, o silêncio conhece meus segredos,", "from": 10.2, "to": 14.6 },
+    { "en": "And the shadows seem to know just who I am", "pt": "e as sombras parecem saber quem eu sou.", "from": 14.9, "to": 19.6 },
+    { "en": "This place has chosen me", "pt": "Este lugar me escolheu,", "from": 20.8, "to": 24.6 },
+    { "en": "And I have answered to its call", "pt": "e eu aceitei seu chamado.", "from": 25.0, "to": 29.2 },
+    { "en": "But the more I try to leave it", "pt": "Mas quanto mais tento escapar,", "from": 29.6, "to": 33.2 },
+    { "en": "I don't belong to the world at all", "pt": "mais percebo que já não pertenço ao mundo lá fora.", "from": 33.4, "to": 38.8 }
+  ]
+}

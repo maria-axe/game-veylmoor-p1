@@ -1,6 +1,6 @@
 #menu { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 6vh 16px; box-sizing: border-box; background: radial-gradient(ellipse at center, transparent 45%, #000c 100%); transition: opacity 0.8s; }
 #menu.leaving { opacity: 0; pointer-events: none; }
-h1 { margin: 0; color: #d8d2c8; font-weight: normal; font-size: clamp(40px, 11vw, 112px); letter-spacing: 0.22em; text-indent: 0.22em; text-shadow: 0 0 24px #8a1010, 0 2px 4px #000; }
+h1 { margin: 0; color: #d8d2c8; font-weight: normal; font-size: clamp(40px, 11vw, 112px); letter-spacing: 0.22em; text-indent: 0.22em; }
 nav { display: flex; flex-direction: column; gap: 12px; width: min(280px, 80vw); }
 nav button { padding: 12px; font-size: 20px; letter-spacing: 0.15em; text-transform: uppercase; background: #0b0808bb; cursor: pointer; }
 #menu { justify-content: flex-start; gap: 6vh; }
@@ -39,3 +39,5 @@ nav button:nth-child(even)::after { right: auto; left: -8px; }
 nav button:nth-child(3n)::after { display: none; }
 /* the blood sits above the button background and below the text */
 nav button { z-index: 0; }
+/* until it may be used it is only seen as the intro brings it in */
+#menu[inert] { opacity: 0; }

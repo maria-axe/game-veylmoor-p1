@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 import type { Builder } from '../../shared/builder';
 import { addFloor, HILL } from '../../shared/ground';
-import { createPhotoMaterial } from '../../shared/materials';
+import { createMaterial, createPhotoMaterial } from '../../shared/materials';
+import { createRandom } from '../../shared/random';
+import { createBeam, createPlank, createWeatheredWood, joinWood, shadeWood } from '../../shared/timber';
 import { barrier, beside, ribbon, samplePath } from '../outside/road';
 import { CABIN_AT, FRONT } from './cabin';
 import { isTouchDevice } from '../../../core/settings';
@@ -313,30 +315,22 @@ function buildDeck(builder: Builder, group: THREE.Group, z: number) {
   const middle = z + CABIN_AT;
   const top = HILL.height + 0.14;
   const from = FRONT + 2.7;
-  const wood = createPhotoMaterial('floor', 1, 1, 0x7a6e5c);
-  const dark = createPhotoMaterial('floor', 1, 1, 0x3e372c);
-  const item = new THREE.Object3D();
-  const tint = new THREE.Color();
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const lay = (material: THREE.Material, pieces: [number, number, number, number, number, number][]) => {
-    const mesh = new THREE.InstancedMesh(box, material, pieces.length);
-    pieces.forEach(([x, y, at, w, h, d], i) => {
-      item.position.set(x, y, at);
-      item.scale.set(w, h, d);
-      item.updateMatrix();
-      mesh.setMatrixAt(i, item.matrix);
-      mesh.setColorAt(i, tint.setScalar(0.65 + random() * 0.35));
-    });
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  };
+  // what is worn about each piece, by numbers of its own
+  const chance = createRandom(307);
 
-  const planks: [number, number, number, number, number, number][] = [];
-  for (let x = from; x < END; x += 0.3) {
-    const half = x < WIDENS ? WALK : WIDE;
-    planks.push([x + 0.15, top - 0.035, middle + (random() - 0.5) * 0.06, 0.27, 0.07, half * 2 + random() * 0.1]);
-  }
-  lay(wood, planks);
+  const planks: [number, number, number][] = [];
+  for (let x = from; x < END; x += 0.3) planks.push([x + 0.15, (random() - 0.5) * 0.06, (x < WIDENS ? WALK : WIDE) * 2 + random() * 0.1]);
+  const nails: THREE.Vector3[] = [];
+  const boards = planks.map(([x, at, length]) => {
+    const [width, y] = [0.272 + chance() * 0.014, top + (chance() - 0.5) * 0.007];
+    // two nails over each beam, not all of them left
+    for (const beam of [-1, 0, 1]) for (const side of [-1, 1]) if (chance() < 0.92) nails.push(new THREE.Vector3(x + side * 0.075 + (chance() - 0.5) * 0.02, y + 0.003, middle + beam * (length / 2 - 0.15) + (chance() - 0.5) * 0.03));
+    return createPlank(chance, width, 0.06, length, 0.65 + random() * 0.4).rotateZ((chance() - 0.5) * 0.014).translate(x, y, middle + at);
+  });
+  group.add(joinWood(boards, createWeatheredWood(0xb8a994)));
+  const heads = new THREE.InstancedMesh(new THREE.CircleGeometry(0.0085, 6).rotateX(-Math.PI / 2), createMaterial({ color: 0x1c1512, roughness: 0.6, metalness: 0.4 }), nails.length);
+  nails.forEach(({ x, y, z: at }, i) => heads.setMatrixAt(i, new THREE.Matrix4().makeTranslation(x, y, at)));
+  group.add(heads);
 
   const frame: [number, number, number, number, number, number][] = [];
   const rail = (x0: number, at0: number, x1: number, at1: number) => {
@@ -357,7 +351,8 @@ function buildDeck(builder: Builder, group: THREE.Group, z: number) {
     frame.push([(WIDENS + END) / 2, top - 0.13, middle + side * (WIDE - 0.1), END - WIDENS, 0.14, 0.14]);
   }
   rail(END, -WIDE, END, WIDE);
-  lay(dark, frame);
+  const beams = frame.map(([x, y, at, w, h, d]) => shadeWood(createBeam([w, h, d], Math.floor(chance() * 5), chance()).translate(x, y, at), 0.5 + random() * 0.35));
+  group.add(joinWood(beams, createWeatheredWood(0x9a8b78)));
 
   addFloor((x, atZ) => {
     const at = Math.abs(atZ - middle);

@@ -1,3 +1,4 @@
+import { penOf } from '../../core/pen';
 import * as THREE from 'three';
 import type { Builder } from '../../world/shared/builder';
 
@@ -6,7 +7,7 @@ function createPatch() {
   const size = 256;
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
-  const paint = canvas.getContext('2d')!;
+  const paint = penOf(canvas);
   let seed = 5;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 70; i++) {

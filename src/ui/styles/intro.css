@@ -1,0 +1,18 @@
+/* the film before the menu, and the house it comes to rest on, behind the menu */
+#intro { position: fixed; inset: 0; background: #000; overflow: hidden; }
+#intro video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+#intro-house { opacity: 0; }
+#intro-house.seen { opacity: 1; }
+#intro .corners { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, #0000 50%, #000b 100%); }
+#begin { position: absolute; inset: 0; width: 100%; background: #000; border: 0; border-radius: 0; color: #b9b1a5; font-size: clamp(15px, 2.4vw, 20px); letter-spacing: 0.25em; cursor: pointer; }
+#begin span { visibility: hidden; }
+#begin.asks span { visibility: visible; animation: breathe 3s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: 0.35; } }
+#skip { position: absolute; right: 4vw; bottom: 5vh; margin: 0; color: #cfc7ba; font-size: 13px; letter-spacing: 0.12em; opacity: 0; transition: opacity 1s; pointer-events: none; text-shadow: 0 0 4px #000; }
+.playing #skip { opacity: 0.45; transition-delay: 1.5s; }
+.arrived #skip { opacity: 0; transition-delay: 0s; }
+/* above the menu, which has the name and the buttons */
+#song-lines { position: fixed; left: 8%; right: 8%; bottom: 9%; z-index: 1; pointer-events: none; text-align: center; font-style: italic; color: #e4ddd0; font-size: clamp(15px, 2.2vw, 23px); text-wrap: balance; line-height: 1.35; text-shadow: 0 0 6px #000, 0 0 2px #000; }
+#song-lines p { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; opacity: 0; }
+/* wide screens have the buttons on the left: the words stay clear of them */
+@media (min-aspect-ratio: 1/1) { #song-lines { left: 27%; right: 27%; } }

@@ -1,3 +1,4 @@
+import { penOf } from '../../../../core/pen';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
@@ -13,7 +14,7 @@ function createExitSign() {
   const canvas = document.createElement('canvas');
   canvas.width = 256;
   canvas.height = 96;
-  const draw = canvas.getContext('2d')!;
+  const draw = penOf(canvas);
   draw.fillStyle = '#0d6b3a';
   draw.fillRect(0, 0, 256, 96);
   draw.fillStyle = '#eafff2';

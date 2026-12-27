@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { BROWN, GREY, type Kit, type Turn } from './kit';
+import { cobwebLook, createCobweb } from '../../../shared/cobweb';
 import type { Letter } from './lettering';
 import type { Materials } from './materials';
 import { BACK, COUNTER_AT, COUNTER_TOP, FRONT, INSIDE, TALL, WIDE } from './size';
@@ -13,7 +14,7 @@ export function buildStore(kit: Kit, look: Materials, letter: Letter) {
   buildSacks(kit, look);
   buildCoat(kit, look);
   // webs in the corners and under the beams
-  const web = (size: number, x: number, at: number, turn: number, flip = false, y = TALL - size / 2 - 0.05) => letter(kit, 'cobweb', size, size, x, y, at, [0, turn, flip ? -Math.PI / 2 : 0]);
+  const web = (size: number, x: number, at: number, turn: number, flip = false, y = TALL - size / 2 - 0.05) => kit.add(cobwebLook(), createCobweb(size, flip), x, y, at, [0, turn, 0]);
   web(1.1, -WIDE + 0.62, BACK + 0.11, 0);
   web(0.9, WIDE - 0.52, BACK + 0.11, 0, true);
   web(1, -WIDE + 0.11, BACK + 0.6, Math.PI / 2, true);

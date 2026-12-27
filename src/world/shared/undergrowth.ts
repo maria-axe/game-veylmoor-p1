@@ -6,6 +6,10 @@ export interface Thinning {
   /** The share of them left far off, the largest; none at all beyond gone metres. */
   least: number;
   gone?: number;
+  /** Where the sparing begins and ends, for what is too low to be missed sooner. */
+  span?: [near: number, far: number];
+  /** Side of its squares of ground, where those of CELL are too wide to tell near from far. */
+  cell?: number;
   /** A simpler shape for all but the nearest. */
   coarse?: THREE.BufferGeometry;
 }
@@ -51,12 +55,13 @@ export class Undergrowth {
     const matrix = new THREE.Matrix4();
     const color = new THREE.Color();
     const place = new THREE.Vector3();
+    const { cell = CELL } = whole.userData.thinning as Thinning;
     const squares = new Map<string, { index: number; size: number }[]>();
     for (let index = 0; index < whole.count; index++) {
       whole.getMatrixAt(index, matrix);
       const size = matrix.getMaxScaleOnAxis();
       place.setFromMatrixPosition(matrix).applyMatrix4(whole.matrixWorld);
-      const key = `${Math.floor(place.x / CELL)} ${Math.floor(place.z / CELL)}`;
+      const key = `${Math.floor(place.x / cell)} ${Math.floor(place.z / cell)}`;
       if (!squares.has(key)) squares.set(key, []);
       squares.get(key)!.push({ index, size });
     }
@@ -92,10 +97,11 @@ export class Undergrowth {
     if (this.last.distanceTo(viewer) < STEP) return;
     this.last.copy(viewer);
     for (const { mesh, area, total, fine, thinning } of this.cells) {
+      const [near, far] = thinning.span ?? [NEAR, FAR];
       const away = area.distanceToPoint(viewer);
       mesh.visible = away < (thinning.gone ?? Infinity);
-      mesh.count = Math.ceil(total * THREE.MathUtils.lerp(1, thinning.least, THREE.MathUtils.smoothstep(away, NEAR, FAR)));
-      if (thinning.coarse) mesh.geometry = away < NEAR ? fine : thinning.coarse;
+      mesh.count = Math.ceil(total * THREE.MathUtils.lerp(1, thinning.least, THREE.MathUtils.smoothstep(away, near, far)));
+      if (thinning.coarse) mesh.geometry = away < near ? fine : thinning.coarse;
     }
   }
 }

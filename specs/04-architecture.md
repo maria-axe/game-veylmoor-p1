@@ -8,7 +8,8 @@ menus and action prompts.
 ## Layout
 
     src/
-      main.ts                  only wires the parts together
+      main.ts                  the intro and the menu, which stand on their own; builds the game behind them
+      game.ts                  only wires the parts of the game together
       core/                    knows nothing about the apartment
         create-renderer.ts, game-loading.ts, game-loop.ts, interaction.ts, settings.ts,
         adaptive-resolution.ts, frame-limit.ts
@@ -43,11 +44,11 @@ menus and action prompts.
       film/                    the opening: film, actor, camera, lens, stage, crew, opening
         scenes/                one file for each scene
         props/                 claw-hands, bedding, things
-      audio/                   film-sounds, rain, sound-effects, voice
+      audio/                   film-sounds, sound-effects, voice
       ui/                      hud, loading-screen, floor-panel, performance-meter
-        menu/                  cover, panels, settings-panel
-        styles/                base, hud, menu, title, panels, loading (load order matters)
-      story/                   lines.json and, later, the script steps
+        menu/                  intro, blood, panels, settings-panel
+        styles/                base, hud, intro, menu, title, panels, loading (load order matters)
+      story/                   lines.json, song.json (the words of the song on the menu and when they are sung)
 
 ## Classes
 - A place is a class that extends `Location`: it builds itself in the constructor, fills `interactables`
@@ -89,6 +90,7 @@ menus and action prompts.
 - The pavements stay at zero and the roads lie `DROP` below them (`outside/road-height.ts`). Whatever stands on the road
   must be placed at `-DROP`; feet, wheels and cameras ask `groundHeight` in `shared/ground.ts`.
 - `outside/greenery/` has the trees, the plants (`Bed` joins a whole bed in one piece) and the planting of the median.
+- `shared/timber.ts` cuts old planks and beams (the pier, the fence); `shared/cobweb.ts` hangs old webs in corners (the cabin, the old station).
 - `shared/sway.ts` (wind) and `shared/cut-out.ts` (leaf pictures) serve the city and the forest alike.
 - `shared/sway.ts` has one wind for the whole world, with gusts that travel; each material says how it gives with `kind`.
 - `shared/passage.ts` holds Carol's body and the way she came, for the graphics card: boughs turn aside round the trunk and
@@ -96,6 +98,9 @@ menus and action prompts.
   `audio/foliage-sounds.ts` works out the same touch on the processor, for the rustle: change the measures in both.
 - `forest/forest-floor.ts` is the only ground of the woods, laid by place in the world, with what lies on it; put things on
   the drawn ground with `heightOn`. `forest/grass.ts` and `forest/stones.ts` are the only grass and stones there.
+  Wherever trees stand the ground is green grass: drawn by the shader of the floor, with blades standing on it near her (`createLawn`).
+  Only the ruts of the trail and the verge of the asphalt are worn to earth (`wear`); sand is left at the water's edge alone.
+  Her steps are heard on that grass and on the boards of the pier and the cabin (`underfoot`, `audio/steps.ts`), each as the foot of the clip comes down (`tread`).
 - `forest/pines.ts` is the only bark, needles and crown of the woods, near and far; `forest/tall-pines.ts` stands the tall
   ones round the cabin, clear of its roof.
 

@@ -1,3 +1,4 @@
+import { penOf } from '../../core/pen';
 import * as THREE from 'three';
 import { drawTexture } from '../shared/art';
 import type { Builder, Vec3 } from '../shared/builder';
@@ -17,7 +18,7 @@ export class Sign {
 
   write(text: string, color = '#e6c983') {
     const canvas = this.texture.image as HTMLCanvasElement;
-    const ctx = canvas.getContext('2d')!;
+    const ctx = penOf(canvas);
     ctx.fillStyle = '#17120e';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = color;

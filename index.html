@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="/src/ui/styles/base.css">
   <link rel="stylesheet" href="/src/ui/styles/hud.css">
   <link rel="stylesheet" href="/src/ui/styles/film.css">
+  <link rel="stylesheet" href="/src/ui/styles/intro.css">
   <link rel="stylesheet" href="/src/ui/styles/menu.css">
   <link rel="stylesheet" href="/src/ui/styles/title.css">
   <link rel="stylesheet" href="/src/ui/styles/touch-controls.css">
@@ -38,43 +39,51 @@
     <div id="floor-buttons"></div>
     <button id="close-floors">Fechar</button>
   </div>
-  <div id="loading" hidden role="status">
-    <p id="loading-title">Carregando</p>
+  <div id="loading" lang="en" hidden role="status">
+    <p id="loading-title">Loading</p>
     <div id="loading-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100">
       <div class="track"><div class="blood"><i></i></div></div>
       <div class="edge"><b></b><b></b><b></b></div>
     </div>
-    <p id="loading-text">Abrindo o apartamento...</p>
+    <p id="loading-text">Opening the game...</p>
   </div>
-  <div id="menu">
-    <h1>VEYLMOOR</h1>
+  <div id="intro" lang="en">
+    <video id="intro-film" muted playsinline preload="auto"></video>
+    <video id="intro-house" muted loop playsinline preload="auto"></video>
+    <div class="corners"></div>
+    <p id="skip"></p>
+    <button id="begin"><span></span></button>
+  </div>
+  <div id="menu" inert lang="en">
+    <h1 aria-label="VEYLMOOR"><span class="letters" aria-hidden="true"><span>V</span><span>E</span><span>Y</span><span>L</span><span>M</span><span>O</span><span>O</span><span>R</span></span></h1>
     <nav>
-      <button id="start" disabled>Carregando...</button>
-      <button id="continue" disabled>Continuar</button>
-      <button id="open-settings">Configurações</button>
-      <button data-open="controls">Controles</button>
-      <button data-open="credits">Créditos</button>
+      <button id="start" disabled>Loading...</button>
+      <button id="continue" disabled>Continue</button>
+      <button id="open-settings">Settings</button>
+      <button data-open="controls">Controls</button>
+      <button data-open="credits">Credits</button>
     </nav>
   </div>
-  <div id="settings" class="panel" role="dialog" aria-label="Configurações" hidden>
-    <h2>Configurações</h2>
+  <div id="song-lines"></div>
+  <div id="settings" class="panel" role="dialog" lang="en" aria-label="Settings" hidden>
+    <h2>Settings</h2>
     <label>Volume <input id="volume" type="range" min="0" max="1" step="0.05"></label>
-    <label>Sensibilidade da câmera <input id="sensitivity" type="range" min="0.3" max="2" step="0.1"></label>
-    <label>Legendas <input id="subtitles" type="checkbox"></label>
-    <label>Mostrar desempenho (F3) <input id="show-performance" type="checkbox"></label>
-    <button id="close-settings">Voltar</button>
+    <label>Camera sensitivity <input id="sensitivity" type="range" min="0.3" max="2" step="0.1"></label>
+    <label>Subtitles <input id="subtitles" type="checkbox"></label>
+    <label>Show performance (F3) <input id="show-performance" type="checkbox"></label>
+    <button id="close-settings">Back</button>
   </div>
-  <div id="controls" class="panel" role="dialog" aria-label="Controles" hidden>
-    <h2>Controles</h2>
-    <p><b>No computador</b><br>WASD: andar<br>Shift: correr<br>Espaço: pular<br>Mouse: olhar (clique na tela antes)<br>E: interagir<br>F: entrar e sair do carro<br>No carro: W/S ou setas aceleram e dão ré, A/D viram, Espaço freia<br>C: no carro, primeira pessoa ou vista de fora<br>L: guardar e acender a lanterna, depois de pôr a lenha na lareira</p>
-    <p><b>No celular</b><br>Analógico esquerdo: andar (empurre até o fim para correr)<br>Analógico direito: olhar (ou arraste o dedo na tela)<br>Botões à direita: interagir e pular<br>No carro: o analógico esquerdo dirige, o botão Frear freia e o Câmera troca a vista<br>Botão no alto à direita: guardar e acender a lanterna, depois de pôr a lenha na lareira</p>
-    <button data-close>Voltar</button>
+  <div id="controls" class="panel" role="dialog" lang="en" aria-label="Controls" hidden>
+    <h2>Controls</h2>
+    <p><b>On a computer</b><br>WASD: walk<br>Shift: run<br>Space: jump<br>Mouse: look (click the screen first)<br>E: interact<br>F: get in and out of the car<br>In the car: W/S or the arrows accelerate and reverse, A/D steer, Space brakes<br>C: in the car, first person or seen from outside<br>L: put away and light the flashlight, once the logs are in the fireplace</p>
+    <p><b>On a phone</b><br>Left stick: walk (push it all the way to run)<br>Right stick: look (or drag a finger over the screen)<br>Buttons on the right: interact and jump<br>In the car: the left stick drives, the "Frear" button brakes and "Câmera" changes the view<br>Button at the top right: put away and light the flashlight, once the logs are in the fireplace</p>
+    <button data-close>Back</button>
   </div>
-  <div id="credits" class="panel" role="dialog" aria-label="Créditos" hidden>
-    <h2>Créditos</h2>
-    <p>Veylmoor (nome provisório)<br>Um jogo de Maria Ferro</p>
-    <p>Foto da capa: Unsplash<br>Carro: "Soft-Top 4x4" de Vinish (CC BY 4.0), modificado<br>Vista da cidade: Joe Ravi (CC BY-SA 3.0)<br>Vento: dobroide (CC BY 3.0) · Grilos: Gravity Sound (CC BY 4.0)<br>Coruja: W.carter (CC BY 4.0) · sons modificados<br>Discos da vitrola: Pablo Casals, Frederic Lamond, Eddie Brown e Victor Concert Orchestra (domínio público)<br>Rock do rádio: "Riptide", Kevin MacLeod, incompetech.com (CC BY 4.0), encurtado<br>Atendente do posto: Microsoft Rocketbox (MIT), modificada<br>Feito com Three.js e Rapier</p>
-    <button data-close>Voltar</button>
+  <div id="credits" class="panel" role="dialog" lang="en" aria-label="Credits" hidden>
+    <h2>Credits</h2>
+    <p>Veylmoor (working title)<br>A game by Maria Ferro</p>
+    <p>Car: "Soft-Top 4x4" by Vinish (CC BY 4.0), modified<br>City view: Joe Ravi (CC BY-SA 3.0)<br>Wind: dobroide (CC BY 3.0) · Crickets: Gravity Sound (CC BY 4.0)<br>Owl: W.carter (CC BY 4.0) · Steps on wood: swuing (CC BY 3.0) · sounds modified<br>Gramophone records: Pablo Casals, Frederic Lamond, Eddie Brown and the Victor Concert Orchestra (public domain)<br>Rock on the radio: "Riptide", Kevin MacLeod, incompetech.com (CC BY 4.0), shortened<br>Gas station attendant: Microsoft Rocketbox (MIT), modified<br>Made with Three.js and Rapier</p>
+    <button data-close>Back</button>
   </div>
   <script type="module" src="/src/main.ts"></script>
 </body>

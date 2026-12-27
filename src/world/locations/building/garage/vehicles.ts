@@ -1,3 +1,4 @@
+import { penOf } from '../../../../core/pen';
 import * as THREE from 'three';
 import type { Builder } from '../../../shared/builder';
 import { HALF } from './size';
@@ -15,7 +16,7 @@ export const VEHICLES = {
 export function createShadowMaterial() {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 128;
-  const draw = canvas.getContext('2d')!;
+  const draw = penOf(canvas);
   draw.filter = 'blur(10px)';
   draw.fillStyle = '#000';
   draw.beginPath();

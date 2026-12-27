@@ -31,6 +31,14 @@ export function groundHeight(x: number, z: number) {
 /** Out in the woods and off the asphalt to the south: the dirt road and the yard at its end. */
 export const isDirt = (z: number) => z > forestZ + 9 && z < forestZ + 400;
 
+export type Underfoot = 'grass' | 'wood';
+
+/** What feet at that height stand on out in the woods: the grass of the trail and the yard, or boards laid over it (the pier, the cabin). Null elsewhere. */
+export function underfoot(x: number, feet: number, z: number): Underfoot | null {
+  if (!isDirt(z) || x >= -1172) return null;
+  return feet - groundHeight(x, z) < 0.045 ? 'grass' : 'wood';
+}
+
 /** A surface above the ground, a floor or a stair: its height at a spot, or null off it. */
 type Floor = (x: number, z: number) => number | null;
 const floors: Floor[] = [];

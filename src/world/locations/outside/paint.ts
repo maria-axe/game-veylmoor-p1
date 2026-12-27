@@ -1,3 +1,4 @@
+import { penOf } from '../../../core/pen';
 import * as THREE from 'three';
 
 /** A picture drawn by hand, for signs and windows. */
@@ -5,7 +6,7 @@ export function paint(width: number, height: number, draw: (context: CanvasRende
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  draw(canvas.getContext('2d')!);
+  draw(penOf(canvas));
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;

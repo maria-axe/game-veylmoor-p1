@@ -10,7 +10,6 @@ const PARTS = {
   yourName: [512, 512, 512, 218],
   pumpFace: [0, 300, 200, 200],
   dust: [200, 300, 300, 212],
-  cobweb: [500, 300, 212, 212],
   noSmoking: [400, 150, 360, 150],
 } as const;
 
@@ -160,29 +159,9 @@ export function createLettering(random: Random) {
         blot(x, y, 2 + random() * 10, 2 + random() * 6);
       }
     });
-    // a web hung in a corner, its spokes from the top left
-    within('cobweb', (w, h) => {
-      draw.strokeStyle = 'rgba(178, 172, 160, 0.34)';
-      draw.lineWidth = 0.8;
-      const spokes = Array.from({ length: 9 }, (_, i) => (i / 8) * (Math.PI / 2));
-      const reach = spokes.map(() => w * (0.62 + random() * 0.36));
-      spokes.forEach((angle, i) => {
-        draw.beginPath();
-        draw.moveTo(0, 0);
-        draw.lineTo(Math.cos(angle) * reach[i], Math.sin(angle) * reach[i]);
-        draw.stroke();
-      });
-      for (let ring = 0.14; ring < 0.95; ring += 0.05 + random() * 0.06) {
-        for (let i = 1; i < spokes.length; i++) {
-          if (random() < 0.18) continue;
-          const [a, b] = [i - 1, i].map((k) => [Math.cos(spokes[k]) * reach[k] * ring, Math.sin(spokes[k]) * reach[k] * ring]);
-          draw.beginPath();
-          draw.moveTo(a[0], a[1]);
-          draw.quadraticCurveTo(((a[0] + b[0]) / 2) * 0.88, ((a[1] + b[1]) / 2) * 0.88, b[0], b[1]);
-          draw.stroke();
-        }
-      }
-    });
+    // the numbers drawn here before keep all that is set out after them where it was
+    for (let i = 0; i < 9; i++) random();
+    for (let ring = 0.14; ring < 0.95; ring += 0.05 + random() * 0.06) for (let i = 1; i < 9; i++) random();
   });
   const material = new THREE.MeshStandardMaterial({ map: texture, roughness: 0.9, transparent: true, depthWrite: false, vertexColors: true, side: THREE.DoubleSide, emissive: 0xffffff, emissiveMap: texture, emissiveIntensity: 0.05 });
 
