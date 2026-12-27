@@ -192,6 +192,9 @@ function closeLoop(clip: THREE.AnimationClip) {
   }
 }
 
+/** Bending forward for something low: how far each part of her back does, her head staying up to look at it. */
+const STOOP: [string, number][] = [['Hips', 0.46], ['Spine02', 0.33], ['Spine01', 0.28], ['Spine', 0.16], ['neck', -0.25], ['Head', -0.25]];
+
 /** Idle, walk, run, jump and sitting, with soft transitions. */
 export class CarolAnimation {
   private mixer: THREE.AnimationMixer;
@@ -203,10 +206,12 @@ export class CarolAnimation {
   private still: THREE.AnimationAction;
   private stride = 1;
   private gaze: Gaze;
+  /** The bones she bent forward with, as the clips left them. */
+  private stooped: [THREE.Object3D, THREE.Quaternion][] = [];
   /** How high the hips are above the feet when standing. */
   readonly hipHeight: number;
 
-  constructor(gltf: GLTF, walkSpeed: number, runSpeed: number) {
+  constructor(private gltf: GLTF, walkSpeed: number, runSpeed: number) {
     const home = gltf.scene.getObjectByName('Hips')!.position.toArray();
     const clip = (name: string) => {
       const found = THREE.AnimationClip.findByName(gltf.animations, name)!;
@@ -302,15 +307,39 @@ export class CarolAnimation {
     }
   }
 
-  /** grips: where each hand holds a wheel, or what she carries when carrying (from 0 to 1 for each) is given. */
-  update(dt: number, grips?: Grips, carrying?: Record<Side, number>) {
+  /** Bends her forward from the hips, share from 0 to 1, her legs and her free arm still hanging straight. */
+  private stoop(share: number) {
+    if (share < 0.001) return;
+    const { scene } = this.gltf;
+    const across = new THREE.Vector3(1, 0, 0).applyQuaternion(scene.getWorldQuaternion(new THREE.Quaternion()));
+    const bend = (name: string, angle: number) => {
+      const bone = scene.getObjectByName(name)!;
+      this.stooped.push([bone, bone.quaternion.clone()]);
+      tip(bone, across.x, across.y, across.z, angle * share);
+    };
+    let all = 0;
+    for (const [name, angle] of STOOP) {
+      bend(name, angle);
+      if (angle > 0) all += angle;
+      if (name === 'Hips') for (const side of ['Left', 'Right']) bend(`${side}UpLeg`, -angle);
+    }
+    bend('LeftArm', -all * 0.9);
+  }
+
+  /**
+   * grips: where each hand holds a wheel, or what she carries when carrying (from 0 to 1 for each) is given;
+   * stoop: how far she bends down for something, from 0 to 1.
+   */
+  update(dt: number, grips?: Grips, carrying?: Record<Side, number>, stoop = 0) {
     this.hands.lower();
     this.gaze.release();
+    for (const [bone, turn] of this.stooped.splice(0)) bone.quaternion.copy(turn);
     const { walk } = this.actions;
     const share = walk.weight ? walk.getEffectiveWeight() / walk.weight : 0;
     walk.weight = this.stride;
     this.still.weight = walk.isRunning() || walk.paused ? share * (1 - this.stride) : 0;
     this.mixer.update(dt);
+    this.stoop(stoop);
     if (grips && carrying) this.hands.carry(grips, carrying);
     else if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));
     else this.hands.letGo(dt);

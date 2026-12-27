@@ -126,7 +126,10 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     }
   };
 
-  const ready = loadModels().then(() => rooms.merge());
+  const ready = loadModels().then(() => {
+    rooms.merge();
+    forest.settle();
+  });
   // all of it on the near side of the garage
   const leaveOutBuilding = leftOut(scene, street.parts, (box) => box.min.z > streetZ + 15);
   // and the other way about: from the house the mirrors would draw the garage, far as it is
@@ -143,6 +146,9 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   return {
     interactables,
     prepare,
+    get gadget() {
+      return garage.carolCar.trunk.flashlight;
+    },
     /** What the opening film may move about in the world. */
     stage: {
       builder,

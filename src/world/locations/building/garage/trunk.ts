@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { playCarDoor } from '../../../../audio/street-sounds';
 import type { Interactable } from '../../../../core/interaction';
 import { burden } from '../../../../player/burden';
-import { Flashlight, HEAD } from '../../../props/flashlight';
+import { Flashlight, STANDING } from '../../../props/flashlight';
 import { Luggage, SUITCASES } from '../../../props/luggage';
 import type { Builder } from '../../../shared/builder';
 import { createMaterial } from '../../../shared/materials';
@@ -15,11 +15,14 @@ export const FLOOR = 0.546;
 /** How wide it is inside, to either side of its middle, and where its floor begins and ends. */
 export const INSIDE = 0.85;
 const [FRONT, BACK] = [-0.82, -2.03];
+/** Where the flashlight stands, by the edge in the middle, and where she does to take it: her right arm in line with it. */
+const LIGHT = { x: 0.14, z: -2.01 };
+const BEFORE_IT = { x: 0.28, z: -2.72 };
 
 /** A flat floor from wall to wall, and the walls up to the windows. */
 function createLining(builder: Builder) {
   const lining = new THREE.Group();
-  const cloth = createMaterial({ color: 0x232427, roughness: 0.97 });
+  const cloth = createMaterial({ color: 0x4a4b4f, roughness: 0.97 });
   const [length, middle] = [FRONT - BACK, (FRONT + BACK) / 2];
   const [low, high] = [FLOOR - 0.03, 1.02];
   const sheets: [THREE.BoxGeometry, [number, number, number]][] = [
@@ -43,6 +46,8 @@ export class Trunk implements Interactable {
   private leaf;
   private spots = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   private aside = new THREE.Vector3();
+  private before = new THREE.Vector3();
+  private model?: THREE.Object3D;
 
   constructor(private builder: Builder) {
     this.flashlight = new Flashlight();
@@ -52,25 +57,27 @@ export class Trunk implements Interactable {
     this.leaf.setEnabled(false);
   }
 
-  /** Whether the flashlight is still in it. */
+  /** Whether the flashlight is still in it: she may have her hand out for it already. */
   get hasFlashlight() {
-    return burden.right !== this.flashlight.object;
+    return this.flashlight.parent === this.model;
   }
 
   arrive(model: THREE.Object3D) {
     this.door = model.getObjectByName('Tailgate')!;
-    this.flashlight.object.position.set(0.3, FLOOR + HEAD, -1.87);
-    this.flashlight.object.rotation.y = -1.9;
+    this.model = model;
+    this.flashlight.position.set(LIGHT.x, FLOOR + STANDING, LIGHT.z);
+    this.flashlight.rotation.set(-Math.PI / 2, 0, 0);
     model.add(createLining(this.builder));
-    model.add(this.flashlight.object, ...this.luggage.cases);
+    model.add(this.flashlight, ...this.luggage.cases.map(({ object }) => object));
     this.luggage.ready.then(() => this.settle());
   }
 
-  /** The suitcases stand one behind the other. */
+  /** The suitcases stand side by side against the right wall, clear of the flashlight, which is as dark as they are. */
   private settle() {
     this.luggage.cases.forEach((suitcase, i) => {
-      suitcase.position.set(i ? -0.1 : 0.06, FLOOR + this.luggage.height, i ? -1.33 : -1.58);
-      suitcase.rotation.y = Math.PI / 2 + (i ? 0.05 : -0.06);
+      const { object } = suitcase;
+      object.rotation.y = i ? 0.03 : -0.06;
+      suitcase.stand(object.position, new THREE.Vector3(i ? -0.7 : -0.45, FLOOR, i ? -1.4 : -1.5), object.quaternion);
     });
   }
 
@@ -78,7 +85,9 @@ export class Trunk implements Interactable {
   follow(model: THREE.Object3D, heading: number) {
     const at = (point: THREE.Vector3, x: number, y: number, z: number) => model.localToWorld(point.set(x, y, z));
     [0.64, 0.15, -0.4].forEach((x, i) => at(this.spots[i], x, 1.1, -2.62));
-    this.position.copy(this.spots[1]);
+    // she looks into it, not at its edge
+    at(this.position, 0.15, 1, -0.6);
+    at(this.before, BEFORE_IT.x, 1, BEFORE_IT.z);
     // beyond the reach of the door as it swings
     at(this.aside, 1.08, 1, -2.95);
     const leaf = at(new THREE.Vector3(), -0.8 + Math.cos(OPEN) * 0.8, 1.2, -2.1 - Math.sin(OPEN) * 0.8);
@@ -102,19 +111,21 @@ export class Trunk implements Interactable {
     switch (this.next) {
       case 'open': return 'Abrir o porta-malas';
       case 'flashlight': return 'Pegar a lanterna';
-      case 'suitcase': return `Pegar uma mala (${this.luggage.brought} de ${SUITCASES})`;
+      case 'suitcase': return `Pegar uma mala (${this.luggage.outOfCar} de ${SUITCASES})`;
       case 'shut': return 'Fechar o porta-malas';
     }
   }
 
   /** The door would sweep over her: she stands aside for it. */
   standAt() {
-    return this.next === 'open' || this.next === 'shut' ? this.aside : null;
+    const { next } = this;
+    if (next === 'flashlight') return this.before;
+    return next === 'open' || next === 'shut' ? this.aside : null;
   }
 
   use() {
     const { next } = this;
-    if (next === 'flashlight') burden.right = this.flashlight.object;
+    if (next === 'flashlight') burden.right = this.flashlight;
     else if (next === 'suitcase') this.luggage.take();
     else this.setOpen(next === 'open');
   }

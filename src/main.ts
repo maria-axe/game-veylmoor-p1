@@ -15,7 +15,7 @@ import { createOpening } from './film/opening';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
 import { openFilmScreen } from './ui/film-screen';
-import { interactButton, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
+import { interactButton, showGadgetHint, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
 import { LoadingScreen } from './ui/loading-screen';
 import { createCover } from './ui/menu/cover';
 import { setupPanels } from './ui/menu/panels';
@@ -35,7 +35,7 @@ const carol = new Carol(scene, world);
 const input = new Input(renderer.domElement, touchControls);
 const draw = createDrawFrame(renderer, scene, camera, level.cull);
 const opening = createOpening(level.stage, carol, { renderer, scene, camera }, (dt, viewer) => void level.update(dt, viewer));
-const gameFrame = createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint });
+const gameFrame = createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint, showGadgetHint });
 
 const rain = createRain();
 const cover = createCover(() => rain.thunder(0.6));

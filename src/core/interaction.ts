@@ -50,6 +50,17 @@ export interface Interactable {
   points?(): THREE.Vector3[];
   /** Where she must stand to do it: she walks there first. Null when she is well where she is. */
   standAt?(): THREE.Vector3 | null;
+  /** Set on what is only done when nothing else is meant: what it weighs against a distance and an angle, wherever it is. */
+  readonly weight?: number;
+  /** Told each frame where the player looks, for things that depend on it. from: the middle of her body. */
+  aim?(camera: THREE.Camera, from: THREE.Vector3): void;
+  /** Label of the action; null when there is nothing to do. */
+  prompt(): string | null;
+  use(): void;
+}
+
+/** Something she has with her that answers to a key of its own, wherever she is and whatever she looks at. */
+export interface Gadget {
   /** Label of the action; null when there is nothing to do. */
   prompt(): string | null;
   use(): void;
@@ -78,6 +89,12 @@ export function pickTarget(items: Interactable[], from: THREE.Vector3, view: THR
   for (const item of items) {
     if (item.prompt() === null) continue;
     const isCurrent = item === current;
+    if (item.weight !== undefined) {
+      if (item.weight >= bestScore) continue;
+      best = item;
+      bestScore = item.weight;
+      continue;
+    }
     for (const point of item.points?.() ?? [item.position]) {
       const x = point.x - from.x;
       const z = point.z - from.z;

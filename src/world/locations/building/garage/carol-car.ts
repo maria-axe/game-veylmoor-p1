@@ -201,6 +201,12 @@ export class CarolCar {
     this.follow();
   }
 
+  /** True under it, or close by its sides. */
+  isOver(at: THREE.Vector3) {
+    const { x, z } = this.model!.worldToLocal(at.clone());
+    return Math.abs(x) < 1.25 && Math.abs(z) < 2.6;
+  }
+
   get seatOfDriver() {
     return this.seat;
   }
@@ -233,6 +239,10 @@ export class CarolCar {
     // the lamp inside lights up with the door, and stays while she is in there
     const isIn = viewer.distanceTo(this.seat.position) < 0.8;
     this.cabinLight.isOn = this.isOpen || isIn || this.trunk.isOpen;
+    // with the back open it is the one over the trunk, bright enough to find a black flashlight by
+    const isAtTrunk = this.trunk.isOpen && !this.isOpen && !isIn;
+    this.cabinLight.intensity = isAtTrunk ? 5 : 1.6;
+    this.model!.localToWorld(this.cabinLight.position.set(0, isAtTrunk ? 1.68 : 1.75, isAtTrunk ? -2 : -0.3));
     this.trunk.update(dt);
     // the headlights come on with the door shut behind her
     this.shine(isIn);
@@ -252,7 +262,7 @@ export class CarolCar {
   /** The lamp is the car's while she is in it, and the flashlight's when she has it in hand. */
   private shine(isIn: boolean) {
     const { beam, trunk } = this;
-    const isFlashlightOn = !isIn && !trunk.hasFlashlight;
+    const isFlashlightOn = !isIn && !trunk.hasFlashlight && trunk.flashlight.isHeld;
     trunk.flashlight.isOn = isFlashlightOn;
     if (isFlashlightOn) return trunk.flashlight.light(beam);
     beam.color.set(0xfff0d4);
@@ -484,7 +494,6 @@ export class CarolCar {
     at(this.center, 0, 1.3, 0);
     this.trunk.follow(model, this.heading);
     this.seat.turn = this.heading;
-    this.cabinLight.position.copy(at(new THREE.Vector3(), 0, 1.75, -0.3));
     this.collider.setTranslation({ x: this.place.x, y: 1.05 + this.place.y, z: this.place.z });
     this.collider.setRotation(new THREE.Quaternion().setFromAxisAngle(UP, this.heading));
 

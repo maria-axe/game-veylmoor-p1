@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { say } from '../../../audio/voice';
-import { dropLog } from '../../../audio/fire-sounds';
 import { playCarDoor, sideOf } from '../../../audio/street-sounds';
 import type { Interactable } from '../../../core/interaction';
 import { saveCheckpoint } from '../../../core/save';
@@ -517,19 +516,11 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     },
   };
 
-  // her suitcases go against the wall by the hearth, clear of the way to the stair
-  const corner: Interactable = {
-    position: new THREE.Vector3(BACK + 1.4, lift + 0.9, z - HALF + 0.75),
-    prompt: () => (isInside && !isUp && luggage.isCarrying ? 'Deixar a mala' : null),
-    use: () => {
-      const { brought } = luggage;
-      luggage.leave(indoors, new THREE.Vector3(BACK + 1.1 + brought * 0.66, 0.06, z - HALF + 0.42 + brought * 0.05), Math.PI / 2 + 0.05 - brought * 0.12);
-      dropLog(0.35);
-    },
-  };
+  const isIndoors = ({ x, z: at }: THREE.Vector3) => x < FRONT && x > BACK && Math.abs(at - z) < HALF;
+  luggage.isHome = isIndoors;
 
   return {
-    interactables: [door, corner, pile, hearth, gramophone, gramophone.others] as Interactable[],
+    interactables: [door, luggage, ...luggage.cases, pile, hearth, gramophone, gramophone.others] as Interactable[],
     /** How far she is with the fire. */
     get firewood() {
       return { ...hearth.state, hasEntered };
@@ -538,6 +529,13 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
     doorstep: new THREE.Vector3(FRONT, lift, z),
     set dream(door: number | null) {
       dream = door;
+    },
+    /** True where a thing on the floor would stop the door or the way through it, or lie in the fire. */
+    isInTheWay({ x, y, z: at }: THREE.Vector3) {
+      if (y > lift + 2) return false;
+      const isUnderDoor = x > FRONT - DOOR * 2 - 0.3 && x <= FRONT && at > z - DOOR - 0.45 && Math.hypot(x - FRONT, at - (z - DOOR)) < DOOR * 2 + 0.3;
+      const isBeforeDoor = x > FRONT - 0.3 && x < FRONT + 1.1 && Math.abs(at - z) < DOOR + 0.2;
+      return isUnderDoor || isBeforeDoor || (y < lift + 0.8 && Math.hypot(x - BACK - 0.45, at - z) < 0.8);
     },
     /** True from the end of the road on. */
     isAt: (viewer: THREE.Vector3) => viewer.x < ROAD_END + 20,
@@ -556,7 +554,7 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
         saveCheckpoint('cabin');
         say('roadEnds');
       }
-      isInside = viewer.x < FRONT && viewer.x > BACK && Math.abs(viewer.z - z) < HALF;
+      isInside = isIndoors(viewer);
       hasEntered ||= isInside && dream === null;
       isUp = viewer.y > lift + 2;
       isInWay = Math.abs(viewer.x - FRONT) < 0.55 && Math.abs(viewer.z - z) < DOOR + 0.3;

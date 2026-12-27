@@ -14,6 +14,6 @@
 /* what the E key would do: small and faint, out of the way */
 #prompt { position: absolute; left: 50%; bottom: 15%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 14px; letter-spacing: 0.04em; color: #ddd6cc; opacity: 0.75; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
 #prompt kbd { font: 11px/1 sans-serif; padding: 4px 6px; border: 1px solid #ddd6cc88; border-radius: 4px; background: #0006; }
-#view-hint { position: absolute; left: 50%; bottom: calc(15% - 30px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: #ddd6cc; opacity: 0.55; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
-#view-hint[hidden] { display: none; }
-#view-hint kbd { font: 11px/1 sans-serif; padding: 4px 6px; border: 1px solid #ddd6cc88; border-radius: 4px; background: #0006; }
+#view-hint, #gadget-hint { position: absolute; left: 50%; bottom: calc(15% - 30px); transform: translateX(-50%); display: flex; align-items: center; gap: 8px; white-space: nowrap; font-size: 13px; color: #ddd6cc; opacity: 0.55; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
+#view-hint[hidden], #gadget-hint[hidden] { display: none; }
+#view-hint kbd, #gadget-hint kbd { font: 11px/1 sans-serif; padding: 4px 6px; border: 1px solid #ddd6cc88; border-radius: 4px; background: #0006; }

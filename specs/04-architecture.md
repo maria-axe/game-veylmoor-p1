@@ -17,10 +17,11 @@ menus and action prompts.
         carol.ts               movement and collision
         carol-animation.ts, follow-camera.ts
         burden.ts, carrying.ts what she holds (arms, left hand, right hand) and how she holds it
+        pendulum.ts            a weight on a cord: what hangs from her wrist
       world/
         create-world.ts        assembles every place and connects them
         shared/                builder, location, light-pool, materials, assets, art, random,
-                               room-visibility, merge-static, prepare-graphics, stars
+                               room-visibility, merge-static, prepare-graphics, stars, surfaces
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
                                sign, picture-frame, painting, ceiling-lamp, pleated-curtain, window-sky,
                                flashlight, luggage

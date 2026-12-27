@@ -11,6 +11,7 @@ export interface TouchControls {
   interact: HTMLElement;
   jump: HTMLElement;
   view: HTMLElement;
+  gadget: HTMLElement;
   moveStick: HTMLElement;
   lookStick: HTMLElement;
 }
@@ -24,15 +25,17 @@ export class Input {
   private jumpPressed = false;
   private vehiclePressed = false;
   private viewPressed = false;
+  private gadgetPressed = false;
   private brakeHeld = false;
   private moveStick: Stick;
   private lookStick: Stick;
   private lookTouch: { id: number; x: number; y: number } | null = null;
 
-  constructor(canvas: HTMLCanvasElement, { interact, jump, view, moveStick, lookStick }: TouchControls) {
+  constructor(canvas: HTMLCanvasElement, { interact, jump, view, gadget, moveStick, lookStick }: TouchControls) {
     this.moveStick = new Stick(moveStick);
     this.lookStick = new Stick(lookStick, true);
     view.addEventListener('pointerdown', () => (this.viewPressed = true));
+    gadget.addEventListener('pointerdown', () => (this.gadgetPressed = true));
     jump.addEventListener('pointerdown', () => {
       this.jumpPressed = true;
       this.brakeHeld = true;
@@ -43,6 +46,7 @@ export class Input {
       if (e.code === 'KeyE' && !e.repeat) this.interactPressed = true;
       if (e.code === 'Space' && !e.repeat) this.jumpPressed = true;
       if (e.code === 'KeyC' && !e.repeat) this.viewPressed = true;
+      if (e.code === 'KeyL' && !e.repeat) this.gadgetPressed = true;
       if (e.code === 'KeyF' && !e.repeat) this.vehiclePressed = true;
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
@@ -115,6 +119,13 @@ export class Input {
     const pressed = this.viewPressed;
     this.viewPressed = false;
     return pressed;
+  }
+
+  /** L: the flashlight, put away or lit again. */
+  takeGadget() {
+    const pressed = this.gadgetPressed;
+    this.gadgetPressed = false;
+    return pressed && !hold.isTalking;
   }
 
   /** dt: the stick turns the view for as long as it is pushed, the mouse and the finger only as far as they went. */

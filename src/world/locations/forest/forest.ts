@@ -7,7 +7,8 @@ import { saveCheckpoint } from '../../../core/save';
 import { fade } from '../../../ui/hud';
 import type { Builder } from '../../shared/builder';
 import { Location } from '../../shared/location';
-import { groundHeight, HILL, setForest } from '../../shared/ground';
+import { floorHeight, groundHeight, HILL, setForest } from '../../shared/ground';
+import { Surfaces } from '../../shared/surfaces';
 import { createMaterial } from '../../shared/materials';
 import type { CarolCar } from '../building/garage/carol-car';
 import { CITY_END } from '../outside/avenue-bend';
@@ -82,6 +83,22 @@ export class Forest extends Location {
     this.cabin = buildCabin(builder, this.group, this.z, car.trunk.luggage, (x, at) => isLake(x, at, 4) || TRACK.some((other) => Math.hypot(other.x - x, other.at - at) < 6.5));
     this.interactables.push(...this.cabin.interactables);
     this.group.add(this.sky.mesh);
+  }
+
+  /** Once all of it has arrived: learns the shapes about the cabin, so that her suitcases can stand on them. */
+  settle() {
+    const surfaces = new Surfaces(
+      (x, z, from) => floorHeight(x, z, from - 0.4),
+      // from the bank out there is only the deck to stand on
+      (x, z) => floorHeight(x, z, HILL.height) > groundHeight(x, z) || !isLake(x, z - this.z),
+    );
+    const middle = new THREE.Vector3(FRONT + 12, HILL.height + 4, this.z + CABIN_AT);
+    this.water.removeFromParent();
+    surfaces.learn(this.group, new THREE.Box3().setFromCenterAndSize(middle, new THREE.Vector3(60, 12, 44)));
+    this.group.add(this.water);
+    const { luggage } = this.car.trunk;
+    luggage.isInTheWay = (at) => this.cabin.isInTheWay(at) || this.car.isOver(at);
+    luggage.settleIn(surfaces, this.group);
   }
 
   /** True while the woods are only dreamt of: nothing of the story happens in them. */
@@ -185,8 +202,11 @@ export class Forest extends Location {
     this.sky.mesh.position.set(viewer.x, 0, viewer.z);
     this.station.update(dt, viewer);
     this.cabin.update(dt, viewer);
+    this.car.trunk.luggage.update(dt, viewer);
     this.car.trunk.isOffered = this.isAtCabin(this.car.position as THREE.Vector3);
-    this.car.trunk.isTimeForLuggage = this.cabin.firewood.isLit;
+    const { firewood } = this.cabin;
+    this.car.trunk.isTimeForLuggage = firewood.isLit;
+    this.car.trunk.flashlight.canBePutAway = firewood.laid >= firewood.needed;
     // back by the car, what has just happened sinks in
     if (this.hasTalked && !this.hasCommented && Math.hypot(viewer.x - this.car.position.x, viewer.z - this.car.position.z) < 5) {
       this.hasCommented = true;

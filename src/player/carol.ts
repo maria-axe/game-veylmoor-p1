@@ -27,6 +27,9 @@ const RADIUS = 0.23; // narrow enough to pass between the furniture
 /** Height of the body centre when she stands on the floor. */
 const REST = HALF + RADIUS + 0.02;
 
+/** How far forward that takes her, past where she stops when walking. */
+const LEANING = 0.15;
+
 /** She gives up walking to where something is done from after so many seconds, and does it all the same. */
 const PATIENCE = 1.6;
 
@@ -123,7 +126,7 @@ export class Carol {
 
   /** True while she does what she was told and cannot be told anything else. */
   get isBusy() {
-    return this.errand !== null;
+    return this.errand !== null || this.carrying.isReaching;
   }
 
   get isSitting() {
@@ -159,7 +162,7 @@ export class Carol {
     if (!this.seat) return;
     this.seat = null;
     this.carrying.isVisible = true;
-    this.head?.scale.setScalar(1);
+    this.hideHead(false);
     const p = this.body.translation();
     this.settle.set(this.model.position.x - p.x, this.model.position.y - p.y, this.model.position.z - p.z);
     this.animation?.setPose('idle');
@@ -193,7 +196,7 @@ export class Carol {
     // through her eyes she turns her head, not all the way round
     if (this.seat?.car && this.isFirstPerson) this.camera.keepNear(this.seat.turn + Math.PI, 1.15);
 
-    const move = this.errand ? { x: 0, y: 0 } : input.move();
+    const move = this.isBusy ? { x: 0, y: 0 } : input.move();
     if (input.takeView() && this.seat?.car) {
       this.isFirstPerson = !this.isFirstPerson;
       // each view starts looking straight ahead
@@ -222,16 +225,19 @@ export class Carol {
     step.copy(this.velocity).multiplyScalar(dt);
     this.holdBack(step, isRunning);
 
-    if (input.takeJump() && !this.isAirborne) {
+    if (input.takeJump() && !this.isAirborne && !this.isBusy) {
       this.isAirborne = true;
       this.fall = JUMP_SPEED;
     }
     const moved = this.moveBody(step, dt);
+    // bending down for something she leans her thighs against what is before her
+    this.model.position.addScaledVector(this.model.getWorldDirection(new THREE.Vector3()), -LEANING * this.carrying.stoop);
     const isMoving = Math.hypot(moved.x, moved.z) > 0.25 * dt; // over 25 cm/s
     this.animation?.setPose(this.isAirborne ? 'jump' : !isMoving ? 'idle' : isRunning ? 'run' : 'walk');
     this.animation?.setBackwards(isBacking && !this.isAirborne);
     this.carrying.update(dt, Math.hypot(moved.x, moved.z) / Math.max(dt, 1e-4), this.camera.yaw, this.camera.pitch);
-    this.animation?.update(dt, this.carrying.worldGrips ?? undefined, this.carrying.shares);
+    this.animation?.update(dt, this.carrying.worldGrips ?? undefined, this.carrying.shares, this.carrying.stoop);
+    this.carrying.hang(dt);
   }
 
   /** One step of an errand, or its end. */

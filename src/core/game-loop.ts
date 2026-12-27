@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import type { Input } from '../input/input';
 import { listenFrom } from '../audio/street-sounds';
 import type { Carol } from '../player/carol';
-import { type Interactable, pickTarget, type Sees } from './interaction';
+import { type Gadget, type Interactable, pickTarget, type Sees } from './interaction';
 import { isTouchDevice } from './settings';
 
 /** What the loop needs from the world. */
 export interface Level {
   interactables: Interactable[];
+  readonly gadget: Gadget;
   walls: Set<number>;
   update(dt: number, viewer: THREE.Vector3): number;
 }
@@ -24,13 +25,14 @@ interface GameParts {
   interactButton: HTMLButtonElement;
   showPrompt(text: string | null, key: string): void;
   showViewHint(text: string | null, isTouch: boolean): void;
+  showGadgetHint(text: string | null, isTouch: boolean): void;
 }
 
 /** How near the handle she must be for F to take the car. */
 const CAR_REACH = 1.8;
 
 /** Returns the function that advances and draws one frame of the game. */
-export function createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint }: GameParts) {
+export function createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint, showGadgetHint }: GameParts) {
   const touch = isTouchDevice();
   let target: Interactable | undefined;
   const view = new THREE.Vector3();
@@ -50,6 +52,7 @@ export function createGameFrame({ draw, world, level, carol, input, camera, inte
 
     // the camera of the last frame is what the player is looking at
     camera.getWorldDirection(view).setY(0).normalize();
+    for (const item of level.interactables) item.aim?.(camera, carol.position);
     // seated, the other seats are out of the question, but what is at hand is not
     const items = level.interactables.filter((item) => !item.isVehicle && !(carol.isSitting && item.seat));
     target = carol.isBusy ? undefined : pickTarget(items, carol.position, view, target, sees);
@@ -75,6 +78,9 @@ export function createGameFrame({ draw, world, level, carol, input, camera, inte
         else act();
       } else if (carol.isSitting) carol.stand();
     }
+    const { gadget } = level;
+    const canUseGadget = !carol.isSitting && !carol.isBusy;
+    if (input.takeGadget() && canUseGadget && gadget.prompt()) gadget.use();
     // read after using it, so the text changes at once
     const aimed = (target?.seat ? null : target?.prompt()) ?? null;
     const boarding = car?.prompt() ?? null;
@@ -82,6 +88,7 @@ export function createGameFrame({ draw, world, level, carol, input, camera, inte
     const action = aimed ?? boarding ?? sitting ?? target?.prompt() ?? null;
     showPrompt(action, !aimed && boarding ? 'F' : 'E');
     showViewHint(carol.viewHint, touch);
+    showGadgetHint(canUseGadget ? gadget.prompt() : null, touch);
     // on touch, also a button to press
     interactButton.hidden = !action || !touch;
     if (action) interactButton.setAttribute('aria-label', action);

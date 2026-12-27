@@ -8,18 +8,31 @@ const lookStick = document.querySelector<HTMLDivElement>('#look-stick')!;
 export const interactButton = document.querySelector<HTMLButtonElement>('#interact')!;
 
 const viewButton = document.querySelector<HTMLButtonElement>('#view')!;
+const gadgetButton = document.querySelector<HTMLButtonElement>('#gadget')!;
 /** Everything there is to touch, for the input. */
-export const touchControls = { interact: interactButton, jump: jumpButton, view: viewButton, moveStick, lookStick };
+export const touchControls = { interact: interactButton, jump: jumpButton, view: viewButton, gadget: gadgetButton, moveStick, lookStick };
 const viewHint = document.querySelector<HTMLDivElement>('#view-hint')!;
+const gadgetHint = document.querySelector<HTMLDivElement>('#gadget-hint')!;
+
+/** A quiet line under the prompt for a key of its own, and its button on touch; null hides both. */
+function showHint(hint: HTMLElement, button: HTMLElement, text: string | null, isTouch: boolean) {
+  hint.hidden = text === null;
+  button.hidden = text === null || !isTouch;
+  if (text !== null && hint.lastElementChild!.textContent !== text) hint.lastElementChild!.textContent = text;
+}
+
+/** What L would do with her flashlight. */
+export function showGadgetHint(text: string | null, isTouch: boolean) {
+  showHint(gadgetHint, gadgetButton, text, isTouch);
+  if (text !== null && gadgetButton.textContent !== text) gadgetButton.textContent = text;
+}
 
 /** In the car: what C would change to, and the button on touch; null hides both. */
 export function showViewHint(text: string | null, isTouch: boolean) {
-  viewHint.hidden = text === null;
-  viewButton.hidden = text === null || !isTouch;
+  showHint(viewHint, viewButton, text, isTouch);
   // in the car the jump button is the brake
   const jumps = text === null ? 'Pular' : 'Frear';
   if (jumpButton.textContent !== jumps) jumpButton.textContent = jumps;
-  if (text !== null && viewHint.lastElementChild!.textContent !== text) viewHint.lastElementChild!.textContent = text;
 }
 
 const prompt = document.querySelector<HTMLDivElement>('#prompt')!;

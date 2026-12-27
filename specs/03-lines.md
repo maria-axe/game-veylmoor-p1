@@ -105,6 +105,12 @@ The road goes on past a crossroads; the dirt road on the left climbs a small hil
 `world/locations/forest/track.ts`) to the cabin. The door opens and shuts; inside there is a room with the hearth and, up a stair, the bedroom (`addFloor` in `ground.ts`). The house is meant to look long abandoned: dust, sheets, old things, no modern ones and no bones. The sky over the woods (`forest-sky.ts`) has stars, the moon and slow, heavy clouds. The house is
 pitch dark when she arrives, with no lamp, candle or window lit. She takes three logs from the pile by its south wall
 (`firewood.ts`), carries them in her arms, lays them in the hearth and lights it herself (`hearth.ts`).
+She bends over the bumper and puts her hand out for the flashlight, which stands by the edge of the trunk, the suitcases on the right.
+Its cord goes round her wrist: while her arms are full it hangs there, still lit, and swings as she walks; it goes back to her hand
+by itself (`carrying.ts`, `pendulum.ts`). Once the logs are in the hearth she can put it away with L (a button on touch): it goes out
+of sight, and the same key brings it back lit.
+Her two suitcases can be stood on any floor or furniture within her reach, where a pale shape shows the place, and picked up
+again (`luggage.ts`, `shared/surfaces.ts`); only the way through the door and the fire are kept clear.
 The gramophone (`gramophone.ts`) can be set going and stopped at any time: four slow old records, slightly warped,
 changed at the ones leaning beside it. While it plays, only it and the fire are heard inside the cabin. What happens
 after that is not written yet: no key, no voice and no ending until it is. Reaching the cabin is saved, and `Continuar` on
