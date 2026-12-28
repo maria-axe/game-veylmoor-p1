@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadModel } from './assets';
+import { groundIt, shadeCorners } from './contact';
 import { LightPool } from './light-pool';
 import { createMaterial, createPhotoMaterial, createSteel } from './materials';
 import { createRandom } from './random';
@@ -22,6 +23,10 @@ export interface Placement {
 const BOOK_COLORS = [0x5a1f1a, 0x1f3040, 0x2f3b24, 0x6b4a22, 0x2a1d2e, 0x7a6a50, 0x161616, 0x8a3a20];
 
 /** Tools shared by every place: shapes, walls, colliders, ready-made models and lights. */
+/** Groups of what only the view stops at (a floor she is kept on by its height), and of all that stops her. */
+const VIEW_ONLY = 0x0002;
+export const STOPS_HER = (0xffff << 16) | (0xffff & ~VIEW_ONLY);
+
 export class Builder {
   readonly lights: LightPool;
   /** Walls, doors and tall furniture push the camera; low things do not. */
@@ -80,6 +85,13 @@ export class Builder {
     return collider;
   }
 
+  /** An invisible box that holds the camera and lets her through. */
+  viewStop(size: Vec3, position: Vec3) {
+    const collider = this.solid(size, position);
+    collider.setCollisionGroups((VIEW_ONLY << 16) | 0xffff);
+    this.walls.add(collider.handle);
+  }
+
   wall(size: Vec3, position: Vec3, material?: THREE.Material) {
     const length = Math.max(size[0], size[2]);
     const mesh = this.box(size, material ?? createPhotoMaterial('wall', length / 2, size[1] / 2, 0x9a948a), position);
@@ -100,6 +112,7 @@ export class Builder {
   shell(x0: number, x1: number, z0: number, z1: number, material: THREE.Material) {
     this.floor(x0, x1, z0, z1, material);
     this.ceiling([x1 - x0, 0.1, z1 - z0], [(x0 + x1) / 2, 2.75, (z0 + z1) / 2]);
+    shadeCorners(this.scene, [x0, x1], [0, 2.7], [z0, z1]).userData.isStructure = true;
   }
 
   ceiling(size: Vec3, position: Vec3) {
@@ -131,6 +144,7 @@ export class Builder {
       object.position.set(x - center.x, y - bounds.min.y, z - center.z);
       this.scene.add(object);
       object.updateMatrixWorld(true);
+      if (y === 0) groundIt(object);
       if (room) this.onArrival?.(room, object);
       if (solid) {
         const size = bounds.getSize(new THREE.Vector3());

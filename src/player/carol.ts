@@ -13,7 +13,9 @@ import { AROUND, KNUCKLES, ROUND, type Grip } from './carol-hands';
 import { OwnEyes } from './own-eyes';
 import { Carrying } from './carrying';
 import { FollowCamera } from './follow-camera';
+import { STOPS_HER } from '../world/shared/builder';
 import { floorHeight, groundHeight } from '../world/shared/ground';
+import { measureAsOne, thinShadow } from '../world/shared/shadows';
 
 const WALK_SPEED = 1.25;
 const RUN_SPEED = 3;
@@ -105,6 +107,7 @@ export class Carol {
     // while she still stands as the file was made
     const { skin, hair } = dressCarol(body);
     this.hair = hair;
+    for (const piece of hair) thinShadow(piece, 0.25);
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);
     this.face = new CarolFace(body, skin);
     this.ownEyes = new OwnEyes(body);
@@ -112,6 +115,7 @@ export class Carol {
     body.rotation.y = Math.PI; // the file faces +z; the game walks towards -z
     body.position.y = -(HALF + RADIUS);
     this.model.add(body);
+    measureAsOne(this.model, this.model.position, 2);
   }
 
   get position() {
@@ -146,6 +150,8 @@ export class Carol {
   sit(seat: Seat) {
     this.seat = seat;
     this.carrying.isVisible = false; // laid down beside her
+    // under the roof of the car her shadow is lost in that of the car
+    if (seat.car) this.throwShadow(false);
     this.lookAt = null;
     this.velocity.set(0, 0, 0);
     this.animation?.setPose(seat.pose);
@@ -153,6 +159,14 @@ export class Carol {
     if (seat.car) {
       this.camera.start(seat.turn + Math.PI, this.isFirstPerson ? INSIDE_PITCH : OUTSIDE_PITCH);
     }
+  }
+
+  private throwShadow(isThrown: boolean) {
+    this.model.traverse((node) => {
+      if (!(node as THREE.Mesh).isMesh) return;
+      node.userData.throwsShadow ??= node.castShadow;
+      node.castShadow = isThrown && node.userData.throwsShadow;
+    });
   }
 
   /** The other way of seeing her in the car, or null when there is none. */
@@ -164,6 +178,7 @@ export class Carol {
   stand() {
     if (!this.seat) return;
     this.seat = null;
+    this.throwShadow(true);
     this.carrying.isVisible = true;
     this.hideHead(false);
     const p = this.body.translation();
@@ -375,7 +390,7 @@ export class Carol {
   private moveBody(step: THREE.Vector3, dt: number) {
     // on the floor there is no vertical movement: pushing down made the controller stick
     if (this.isAirborne) this.fall -= GRAVITY * dt;
-    this.controller.computeColliderMovement(this.collider, { x: step.x, y: this.isAirborne ? this.fall * dt : 0, z: step.z });
+    this.controller.computeColliderMovement(this.collider, { x: step.x, y: this.isAirborne ? this.fall * dt : 0, z: step.z }, undefined, STOPS_HER);
     const moved = this.controller.computedMovement();
     const p = this.body.translation();
     const next = { x: p.x + moved.x, y: p.y + moved.y, z: p.z + moved.z };
@@ -409,7 +424,7 @@ export class Carol {
       this.world.castShape(
         { x: centre.x - direction.z * side, y: centre.y, z: centre.z + direction.x * side },
         { x: 0, y: 0, z: 0, w: 1 }, direction, new RAPIER.Capsule(0.5, thin),
-        0, front - thin + length, true, undefined, undefined, this.collider,
+        0, front - thin + length, true, undefined, STOPS_HER, this.collider,
       );
     const hit = probe(0);
     if (!hit || !probe(-0.2) || !probe(0.2)) return;

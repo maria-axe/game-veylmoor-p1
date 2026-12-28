@@ -96,7 +96,7 @@ export class LivingRoom extends Location {
       createPleatedCurtain(builder, fabric, [5.27, 1.42, z], { width: 0.45, height: 2, folds: 60, depth: 0.035 }).rotation.y = -Math.PI / 2;
     }
     builder.cylinder(0.015, 0.015, 2.2, builder.brass, [5.27, 2.45, -10]).rotation.x = Math.PI / 2;
-    builder.lights.add(0x6f86b8, 1.6, 5, [4.8, 1.8, -10]); // moonlight
+    builder.lights.add(0x6f86b8, 1.6, 5, [4.8, 1.8, -10]).throwsShadows = false; // moonlight
   }
 
   /** Floor lamp beside the sofa and the switch. */

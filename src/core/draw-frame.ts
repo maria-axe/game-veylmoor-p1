@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { drawWithReflections } from '../world/shared/reflection';
 import { isTouchDevice } from './settings';
 
 /** Draws the world from where the camera is; viewer is where Carol is. The film brings its own way to render. */
@@ -20,6 +21,6 @@ export function createDrawFrame(renderer: THREE.WebGLRenderer, scene: THREE.Scen
     renderer.toneMappingExposure = exposure;
     cull(camera);
     if (touch) renderer.shadowMap.needsUpdate = frame++ % 2 === 0;
-    render();
+    drawWithReflections(renderer, scene, camera, render);
   };
 }

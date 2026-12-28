@@ -15,6 +15,8 @@ import { isFootOnly } from '../../forest/cabin';
 import { groundHeight, isDirt } from '../../../shared/ground';
 import { CEILING, HALF } from './size';
 import { createShadowMaterial } from './vehicles';
+import { drawInTurn, throwShadows } from '../../../shared/shadows';
+import { isTouchDevice } from '../../../../core/settings';
 
 /** Under this much she means to fill up before going anywhere. */
 const WANTS_GAS = 0.5;
@@ -155,7 +157,9 @@ export class CarolCar {
     this.trunk = new Trunk(builder);
     this.interactables = [way, this.trunk];
     this.cabinLight = builder.lights.add(0xffe2bc, 1.6, 2.4, [x, 1.75, z - 0.3]);
+    this.cabinLight.throwsShadows = false;
     this.cabinLight.isOn = false;
+    if (!isTouchDevice()) throwShadows(this.beam, 2048, { bias: -0.0006, near: 0.1 });
     builder.scene.add(this.beam, this.beam.target);
 
     builder.place('vehicles/carol-4x4.glb', { x, z }).then((model) => this.arrive(model));
@@ -270,6 +274,11 @@ export class CarolCar {
 
   /** The lamp is the car's while she is in it, and the flashlight's when she has it in hand. */
   private shine(isIn: boolean) {
+    this.aimBeam(isIn);
+    if (this.beam.intensity > 0) drawInTurn(this.beam);
+  }
+
+  private aimBeam(isIn: boolean) {
     const { beam, trunk } = this;
     const isFlashlightOn = !isIn && !trunk.hasFlashlight && trunk.flashlight.isHeld;
     trunk.flashlight.isOn = isFlashlightOn;
@@ -307,6 +316,11 @@ export class CarolCar {
     prepareRadio();
     say('longDrive');
     whenQuiet(turnRadioOn);
+  }
+
+  /** As it is drawn; nothing until it has arrived. */
+  get drawn() {
+    return this.model;
   }
 
   private arrive(model: THREE.Object3D) {

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { throwByMoon } from '../../shared/shadows';
 import { groundHeight } from '../../shared/ground';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import { paint } from '../outside/paint';
@@ -153,6 +154,7 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
   const sides = [-5, 5].map((offset) => beyond.map((sample) => beside(sample, offset)));
   const posts = new THREE.InstancedMesh(createBeam([0.16, 1.15, 0.16]), wood, beyond.length * 2);
   const rails = new THREE.InstancedMesh(createBeam([0.06, 0.11, 1]), wood, (beyond.length - 1) * 4);
+  for (const mesh of [posts, rails]) mesh.castShadow = mesh.receiveShadow = true;
   // no fence across the yard of the cabin: there the posts are sunk out of sight
   sides.flat().forEach((spot, i) => put(posts, i, spot.x, isYard(spot.x, spot.y) ? -9 : 0.55, spot.y));
   let rail = 0;
@@ -184,9 +186,11 @@ export function buildTrack(parent: THREE.Object3D, samples: Sample[], z: number,
     }
   });
   const trunks = new THREE.InstancedMesh(createTrunkShape(8), createBark(), spots.length);
+  trunks.castShadow = trunks.receiveShadow = true;
   const needles = createNeedles();
   const crowns = [crown(11, 1.2), crown(23, 2.2)].map((shape) => new THREE.InstancedMesh(shape, needles, spots.length));
   crowns.forEach((mesh) => (mesh.count = 0));
+  throwByMoon(...crowns);
   spots.forEach(([x, at, isByFence], i) => {
     item.rotation.y = random() * Math.PI * 2;
     item.scale.setScalar(0.75 + random() * 0.5);

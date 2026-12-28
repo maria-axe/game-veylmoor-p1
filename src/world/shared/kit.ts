@@ -48,6 +48,7 @@ export class Kit {
     for (const [material, shapes] of this.parts) {
       const mesh = new THREE.Mesh(mergeGeometries(shapes), material);
       mesh.receiveShadow = true;
+      mesh.castShadow = !material.transparent;
       parent.add(mesh);
     }
     this.parts.clear();

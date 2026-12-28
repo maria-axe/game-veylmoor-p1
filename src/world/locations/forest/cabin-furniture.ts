@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { groundIt } from '../../shared/contact';
 import type { Builder, Placement, Vec3 } from '../../shared/builder';
 import { leaveAntiques } from './antiques';
 import { dusty } from './dust';
@@ -52,7 +53,6 @@ export function furnish(builder: Builder, group: THREE.Group, { front, back, hal
         const bounds = new THREE.Box3().setFromObject(object);
         const size = bounds.getSize(new THREE.Vector3());
         object.traverse((node) => {
-          node.castShadow = false;
           if (!(node instanceof THREE.Mesh)) return;
           const material = node.material as THREE.Material;
           // the candles and oil lamps come lit; nobody has lit these for years
@@ -61,12 +61,14 @@ export function furnish(builder: Builder, group: THREE.Group, { front, back, hal
         });
         then?.(object, bounds.max.y);
         (isOutside ? group : indoors).add(object);
+        if (rest.y === floor || rest.y === up) groundIt(object);
         if (blocks) solid([size.x, size.y, size.z], [x, (rest.y ?? 0) + size.y / 2, z + at], size.y > 1.4);
       }),
     );
   };
   const quarter = Math.PI / 2;
   const floor = 0.06;
+  const up = 3.18;
 
   // a rug faded and eaten through, its pattern hardly there
   const weave = paint(256, 256, (draw) => {
@@ -133,7 +135,6 @@ export function furnish(builder: Builder, group: THREE.Group, { front, back, hal
     },
   });
   // the bedroom upstairs
-  const up = 3.18;
   builder.box([2.4, 0.015, 2.8], rug, [back + 3, up + 0.01, z + 0.4], indoors).castShadow = false;
   put('GothicBed_01', back + 1.5, 2.5, { y: up, tone: 0x756050 });
   put('painted_wooden_nightstand', back + 0.5, 1.15, {

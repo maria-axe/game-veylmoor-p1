@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { WOODS_MOON } from '../../shared/moonlight';
 import { cloudPicture, cloudsPars } from '../../shared/clouds';
 import { createStars } from '../../shared/stars';
 import { windTime } from '../../shared/sway';
@@ -78,7 +79,7 @@ export function createForestSky() {
   // scratches, and the moon's path is worked out by the water itself
   const starlight = { value: 1 };
   const gloom = { value: 0 };
-  const moonDirection = new THREE.Vector3(-1, 0.55, -0.22).normalize();
+  const moonDirection = WOODS_MOON;
   const material = new THREE.ShaderMaterial({
     uniforms: { windTime, starlight, gloom, billows: { value: cloudPicture() }, haze: { value: haze }, moon: { value: moon }, moonDirection: { value: moonDirection } },
     vertexShader,

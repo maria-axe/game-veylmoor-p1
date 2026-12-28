@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { isTouchDevice } from '../../../core/settings';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { loadCutOut } from '../../shared/cut-out';
 import { sway } from '../../shared/sway';
@@ -41,6 +42,7 @@ type Spot = [x: number, y: number, z: number, height: number];
 /** One of the shape at each of the spots: its breadth from its height, its tint from a chance of 0 to 1. */
 function strew(random: Random, shape: THREE.BufferGeometry, look: THREE.Material, spots: Spot[], breadth: (height: number) => number, tone: (tint: THREE.Color, chance: number) => void) {
   const mesh = new THREE.InstancedMesh(shape, look, spots.length);
+  mesh.receiveShadow = !isTouchDevice();
   const item = new THREE.Object3D();
   const tint = new THREE.Color();
   spots.forEach(([x, y, z, height], i) => {

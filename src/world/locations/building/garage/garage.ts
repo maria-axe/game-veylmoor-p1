@@ -74,7 +74,7 @@ export class Garage extends Location {
     const black = createMaterial({ color: 0x151515, roughness: 0.7 });
     // a little gloss, so the tubes show on the floor
     const floor = createConcrete('garagefloor', 6, 8, 0xc8c8c8);
-    floor.roughness = 0.55;
+    floor.roughness = 0.85;
     builder.floor(-8, 10, z - HALF, z + HALF, floor);
     builder.box([18, 0.1, HALF * 2], createConcrete('concrete', 6, 8, 0x8a8884), [1, CEILING + 0.05, z]).castShadow = false;
     const up = (width: number, depth: number, x: number, at: number, material: THREE.Material) => builder.wall([width, CEILING, depth], [x, CEILING / 2, at], material);

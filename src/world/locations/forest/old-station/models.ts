@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { groundIt } from '../../../shared/contact';
 import { loadModel } from '../../../shared/assets';
 import { mergeStatic } from '../../../shared/merge-static';
 import { BACK, COUNTER_AT, COUNTER_TOP } from './size';
@@ -36,7 +37,6 @@ export async function furnishModels(parent: THREE.Object3D) {
         const centre = bounds.getCenter(new THREE.Vector3());
         object.position.set(x - centre.x, y - bounds.min.y, at - centre.z);
         object.traverse((node) => {
-          node.castShadow = false;
           if (tint === undefined || !(node instanceof THREE.Mesh)) return;
           // a copy of its own: the picture is shared with the other rooms that have one
           const old = (node.material as THREE.MeshStandardMaterial).clone();
@@ -47,6 +47,7 @@ export async function furnishModels(parent: THREE.Object3D) {
           node.material = old;
         });
         still.add(object);
+        if (y === 0) groundIt(object);
       }),
     ),
   );

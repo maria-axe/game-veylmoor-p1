@@ -1,5 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { Moonlight } from './shared/moonlight';
 import type { Stage } from '../film/stage';
 import { objective } from '../story/objective';
 import { APARTMENT_ROOMS, apartmentDoorways } from './locations/apartment/apartment-rooms';
@@ -72,6 +73,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const builder = new Builder(scene, world);
   const night = new THREE.HemisphereLight(0x8090bc, 0x2a2018, NIGHT);
   scene.add(night);
+  const moon = new Moonlight(scene);
 
   // the apartment is built room by room, so each one can be left out of the drawing
   let bedroom!: Bedroom;
@@ -181,6 +183,10 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       carol.sit(car.seatOfDriver);
     },
     walls: builder.walls,
+    /** Her car, as it is drawn. */
+    get car() {
+      return garage.carolCar.drawn;
+    },
     /** What to do next, from where she is and how things stand. */
     objective(viewer: THREE.Vector3) {
       const { station } = street;
@@ -238,7 +244,8 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     /** Returns how far Carol must be moved along z when the elevator changes areas. */
     update(dt: number, viewer: THREE.Vector3) {
       for (const location of locations) location.update(dt, viewer);
-      builder.lights.update(viewer);
+      moon.update(viewer, forest.isAt(viewer), forest.isDream, forest.gloom(viewer));
+      builder.lights.update(viewer, dt);
       // outdoors the fog starts further away, so the rooftop and sky can be seen
       const fog = scene.fog as THREE.Fog;
       const inStreet = isStreet(viewer, streetZ);

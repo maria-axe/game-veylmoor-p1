@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { throwByMoon } from '../../shared/shadows';
 import { createRandom } from '../../shared/random';
 import { createBark, createNeedles, createTrunkShape, crown } from './pines';
 
@@ -25,10 +26,12 @@ const NARROWEST = 0.5;
 export function plantTallPines(parent: THREE.Object3D, pines: TallPine[], z: number, lift: number, house: THREE.Box2) {
   const random = createRandom(59);
   const trunks = new THREE.InstancedMesh(createTrunkShape(7, TRUNK.height, TRUNK.radius, TRUNK.top), createBark(), pines.length);
+  trunks.castShadow = trunks.receiveShadow = true;
   const needles = createNeedles();
   const crowns = [crown(61, 2.2), crown(73, 2.2)].map((shape) => new THREE.InstancedMesh(shape, needles, pines.length));
   trunks.count = 0;
   crowns.forEach((mesh) => (mesh.count = 0));
+  throwByMoon(...crowns);
 
   const forbidden = house.clone().expandByScalar(CLEAR);
   const foot = new THREE.Matrix4();

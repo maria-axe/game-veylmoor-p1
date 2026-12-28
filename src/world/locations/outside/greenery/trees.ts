@@ -101,7 +101,7 @@ export function createTrees(builder: Builder, z: number) {
       item.updateMatrix();
       for (const mesh of [wood, crowns]) mesh.setMatrixAt(i, item.matrix);
     });
-    wood.receiveShadow = true;
+    wood.castShadow = wood.receiveShadow = true;
     builder.scene.add(wood, crowns);
   };
 }

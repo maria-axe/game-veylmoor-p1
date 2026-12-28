@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { throwByMoon } from '../../shared/shadows';
 import type { createRandom } from '../../shared/random';
 import { groundHeight } from '../../shared/ground';
 import { keepOutOfMirrors } from '../../shared/layers';
@@ -50,9 +51,11 @@ export function growWoods(parent: THREE.Object3D, front: number, z: number, rand
 
   const pines = scatter(3, (x, at) => isFree(x, at, 2.2) && !(x > front + 2 && Math.abs(at) < 9.5));
   const trunks = new THREE.InstancedMesh(createTrunkShape(7), createBark(), pines.length);
+  trunks.castShadow = trunks.receiveShadow = true;
   const needles = createNeedles();
   const crowns = [crown(31, 1.2), crown(47, 2.2)].map((shape) => new THREE.InstancedMesh(shape, needles, pines.length));
   crowns.forEach((mesh) => (mesh.count = 0));
+  throwByMoon(...crowns);
   /** Where she walks under them: the yard, and along the way. */
   const isPassed = (x: number, at: number) =>
     (x > front - 17 && Math.abs(at) < 19) || [[2, 0], [-2, 0], [0, 2], [0, -2]].some(([dx, dat]) => isTaken(x + dx, at + dat));

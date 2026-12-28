@@ -8,8 +8,8 @@ const RADIUS = 0.1;
 const TOP = 2.05;
 const SHOULDER = 0.3;
 /**
- * Never closer than this, so it never goes into her head. With her back to a wall the
- * camera ends up inside it (and a wall is not drawn from inside), not beyond it.
+ * Not closer than this, so it does not go into her head. With her back to a wall the camera ends up
+ * inside it, not beyond it: a wall is not drawn from inside. Looking along the wall it may not, or it would see out.
  */
 const CLOSEST = 0.4;
 /** How much higher the camera sits when it is close, to look over her head. */
@@ -125,6 +125,16 @@ export class FollowCamera {
     return share;
   }
 
+  /** Whether all the view looks away from a wall, from 0, when some of it runs along the wall, to 1. */
+  private looksOff(camera: THREE.PerspectiveCamera, normal: RAPIER.Vector) {
+    const high = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    let least = 1;
+    for (const x of [-1, 1]) for (const y of [-1, 1]) {
+      least = Math.min(least, new THREE.Vector3(x * high * camera.aspect, y * high, -1).normalize().applyQuaternion(camera.quaternion).dot(normal));
+    }
+    return THREE.MathUtils.smoothstep(least, 0, 0.25);
+  }
+
   /** Places the camera behind the target. */
   place(camera: THREE.PerspectiveCamera, world: RAPIER.World, target: THREE.Vector3, walls: Set<number>, dt: number) {
     camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
@@ -136,9 +146,11 @@ export class FollowCamera {
     level.floor = isElsewhere ? floor : THREE.MathUtils.damp(level.floor, floor, CLIMB, dt);
     const head = new THREE.Vector3(target.x, level.body + 0.6, target.z);
     const ball = new RAPIER.Ball(RADIUS);
+    const touch = (from: THREE.Vector3, direction: THREE.Vector3, distance: number, but?: number) =>
+      world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, direction, ball, 0, distance, false, undefined, undefined, undefined, undefined, (other) => other.handle !== but && walls.has(other.handle));
     const free = (from: THREE.Vector3, direction: THREE.Vector3, distance: number) => {
       // starting against a wall does not count when moving away from it
-      const hit = world.castShape(from, { x: 0, y: 0, z: 0, w: 1 }, direction, ball, 0, distance, false, undefined, undefined, undefined, undefined, (other) => walls.has(other.handle));
+      const hit = touch(from, direction, distance);
       return hit ? hit.time_of_impact : distance;
     };
     const right = new THREE.Vector3(1, 0, 0).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.yaw);
@@ -153,7 +165,13 @@ export class FollowCamera {
     const behind = free(head, direction, length);
     const shoulder = head.clone().addScaledVector(right, this.side * THREE.MathUtils.clamp(behind, 0.2, 1));
     const underCeiling = direction.y > 0 ? (top - shoulder.y) / direction.y : length;
-    const room = Math.max(CLOSEST, free(shoulder, direction, Math.max(0, Math.min(length, underCeiling))));
+    let room = free(shoulder, direction, Math.max(0, Math.min(length, underCeiling)));
+    if (room < CLOSEST) {
+      const wall = touch(shoulder, direction, CLOSEST);
+      const next = wall ? touch(shoulder, direction, CLOSEST, wall.collider.handle) : null;
+      const allowed = wall ? THREE.MathUtils.lerp(room, CLOSEST, this.looksOff(camera, wall.normal1)) : CLOSEST;
+      room = Math.max(room, Math.min(allowed, next?.time_of_impact ?? CLOSEST));
+    }
 
     if (room < this.reach) {
       this.reach = room;

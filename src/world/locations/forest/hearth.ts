@@ -27,7 +27,7 @@ export class Hearth implements Interactable {
     this.fire = createFire(builder.random, look);
     this.fire.group.position.set(x, 0.14, z);
     group.add(this.fire.group);
-    this.light = builder.lights.add(0xff7a1e, 0, 12, [x + 0.45, 0.9 + y, z]);
+    this.light = builder.lights.add(0xff7a1e, 0, 12, [x + 0.8, 0.95 + y, z]); // out of the mouth of it, or the mantel would keep it off the wall above
     this.show();
   }
 

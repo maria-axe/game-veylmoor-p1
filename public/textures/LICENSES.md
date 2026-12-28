@@ -1,6 +1,7 @@
 # Textures
 
-Made for the game by script: `lawn.webp`, green blades of grass; `cobweb.webp`, old tangle webs.
+Made for the game by script: `lawn.webp`, green blades of grass; `cobweb.webp`, old tangle webs;
+`*_fin.jpg`, the shine and the crevices of each texture, worked out from its own colour and relief.
 
 CC0, from Poly Haven, 1k:
 

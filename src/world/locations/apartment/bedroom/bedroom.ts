@@ -1,5 +1,6 @@
 import { createSeat } from '../../../props/seat';
 import * as THREE from 'three';
+import { shadeCorners } from '../../../shared/contact';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createCeilingLamp } from '../../../props/ceiling-lamp';
 import { LightSwitch } from '../../../props/light-switch';
@@ -74,6 +75,7 @@ export class Bedroom extends Location {
     builder.floor(-2.6, 2.6, -2.5, 2.8, floor);
     builder.ceiling([5.2, 0.1, 5.3], [0, 2.75, 0.15]);
     builder.wall([5.2, 2.7, 0.2], [0, 1.35, 2.9]);
+    shadeCorners(builder.scene, [-2.6, 2.6], [0, 2.7], [-2.5, 2.8]).userData.isStructure = true;
     builder.wall([0.2, 2.7, 5.3], [-2.7, 1.35, 0.15]);
     builder.wall([0.2, 2.7, 5.3], [2.7, 1.35, 0.15]);
     builder.wall([2.6, 2.7, 0.2], [-1.3, 1.35, -2.6]);

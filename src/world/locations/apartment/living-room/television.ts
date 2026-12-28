@@ -89,6 +89,7 @@ export class Television implements Interactable {
     this.screen = builder.mesh(new THREE.PlaneGeometry(WIDE, HIGH), this.material, [0.7, 1.122, -12.126]);
     this.screen.visible = false;
     this.glow = builder.lights.add(0x9fb8ff, 0, 5, [0.7, 1.15, -11.4]);
+    this.glow.throwsShadows = false;
   }
 
   prompt() {

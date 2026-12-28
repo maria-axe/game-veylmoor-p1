@@ -17,6 +17,7 @@ import { createPerformanceMeter } from './ui/performance-meter';
 import { createWorld } from './world/create-world';
 import { seeEverything } from './world/shared/layers';
 import { breathe } from './world/shared/prepare-graphics';
+import { Surroundings } from './world/shared/surroundings';
 import { isTouchDevice } from './core/settings';
 
 /** Builds the whole game, which holds the page up for a while, and gets it ready behind the intro and the menu. */
@@ -33,6 +34,8 @@ export async function createGame() {
   const carol = new Carol(scene, world);
   const input = new Input(renderer.domElement, touchControls);
   const draw = createDrawFrame(renderer, scene, camera, level.cull);
+  // on phones the metal keeps the plain picture it starts with
+  const surroundings = isTouchDevice() ? null : new Surroundings(renderer, scene);
   const opening = createOpening(level.stage, carol, { renderer, scene, camera }, (dt, viewer) => void level.update(dt, viewer));
   const gameFrame = createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint, showGadgetHint });
 
@@ -50,7 +53,10 @@ export async function createGame() {
   /** The player has left the menu and waits. */
   let isHurried = false;
   /** Gets pictures and shaders ready and draws all there is once, by parts that hold the page up for a moment each; asked for again, it goes on with the same. */
-  const warmUp = () => (warmed ??= Promise.all([level.ready, carol.ready]).then(() => level.warmUp(renderer, () => isHurried)));
+  const warmUp = () => (warmed ??= Promise.all([level.ready, carol.ready]).then(() => {
+    surroundings?.adopt();
+    return level.warmUp(renderer, () => isHurried);
+  }));
   /** The part of it that is light enough to go on behind the film of the intro. */
   const sendPictures = () => Promise.all([level.ready, carol.ready]).then(() => level.sendPictures(renderer, () => isHurried));
 
@@ -87,6 +93,7 @@ export async function createGame() {
     performanceMeter.update();
     const dt = Math.min(timer.getDelta(), 0.05);
     adaptResolution(timer.getDelta());
+    surroundings?.update(dt, carol.position, [carol.model, carol.isSitting ? level.car : undefined], level.cull);
     if (opening.isPlaying) {
       opening.update(timer.getDelta());
       return draw(carol.position, opening.exposure, opening.render);

@@ -9,6 +9,7 @@ import type { Builder, Vec3 } from '../../shared/builder';
 import { createMaterial, createPhotoMaterial } from '../../shared/materials';
 import { mergeStatic } from '../../shared/merge-static';
 import { keepOutOfMirrors } from '../../shared/layers';
+import { shadeCorners } from '../../shared/contact';
 import { corners, isOnScreen } from '../../shared/room-visibility';
 import { addFloor, HILL } from '../../shared/ground';
 import { paint } from '../outside/paint';
@@ -131,7 +132,6 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   };
   const box = (size: Vec3, material: THREE.Material, x: number, y: number, at: number, host: THREE.Object3D = group) => {
     const mesh = builder.box(size, material, [x, y, z + at], host);
-    mesh.castShadow = false;
     if (material === logs || material === wood || material === boards || material === planking) lay(mesh, size, BOARDS);
     if (material === bricks) lay(mesh, size, BRICKS);
     return mesh;
@@ -165,10 +165,16 @@ export function buildCabin(builder: Builder, parent: THREE.Object3D, forestZ: nu
   }
   box([0.25, TALL - DOORWAY, DOOR * 2], logs, FRONT, (TALL + DOORWAY) / 2, 0);
   /** A stretch of the bedroom floor, from x0 to x1 and from at0 to at1. */
-  const storey = (x0: number, x1: number, at0: number, at1: number) => box([x1 - x0, 0.08, at1 - at0], planking, (x0 + x1) / 2, TALL + 0.04, (at0 + at1) / 2);
+  const storey = (x0: number, x1: number, at0: number, at1: number) => {
+    box([x1 - x0, 0.08, at1 - at0], planking, (x0 + x1) / 2, TALL + 0.04, (at0 + at1) / 2);
+    // and for the view the beams under it, as one
+    builder.viewStop([x1 - x0, 0.3, at1 - at0], [(x0 + x1) / 2, lift + TALL - 0.07, z + (at0 + at1) / 2]);
+  };
   storey(BACK, FRONT - HEAD, -HALF, HALF);
   storey(FRONT - HEAD, FRONT - FOOT, -HALF + STAIR, HALF);
   storey(FRONT - FOOT, FRONT, -HALF, HALF);
+
+  shadeCorners(group, [BACK + 0.125, FRONT - 0.125], [0.06, TALL], [z - HALF + 0.125, z + HALF - 0.125]);
 
   // upstairs
   const upper = EAVES - TALL;

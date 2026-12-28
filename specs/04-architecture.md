@@ -141,6 +141,17 @@ against a wall a ball cast along it does not, a line does.
 In the car the view stays where the player leaves it and turns with the car; it never goes back by itself. `C` changes the view and starts it straight ahead.
 From outside the car the camera obeys the mouse at once and stops with it; only ducking under a roof and coming in by a wall are eased.
 
+## Shadows, shine and reflections
+- Shadows (`shared/shadows.ts`): one lamp of the `LightPool`, the nearest that `throwsShadows`, the beam of the flashlight or headlights, and the moon.
+  They take turns, at most one drawn in a frame (`drawInTurn`). Things to throw them: `castShadow`; leaves only by the moon (`throwByMoon`).
+- The moon (`shared/moonlight.ts`) is one lamp, at her bedroom window or over the woods: a lamp more would cost everywhere.
+- What the camera stops at and she does not, such as the floor upstairs in the cabin: `builder.viewStop`.
+- Shine (`shared/materials.ts`): `<name>_fin.jpg` holds how smooth each spot of a photographic texture is (green) and how shut in its crevices are (red).
+- Reflections (`shared/surroundings.ts`): metal and glass mirror the place she is in, taken again as she goes, one of six ways in a frame.
+- Mirrors and the lake (`shared/reflection.ts`) are drawn before the frame, never within it (`drawWithReflections`): within it, every material is looked up again.
+- Dark corners and the dark under furniture (`shared/contact.ts`): `shadeCorners` for a room, `groundIt` for a thing on the floor.
+- Phones have none of these but the last.
+
 ## Checking a change
 `npm run build`, then a walkthrough that walks, opens doors, turns lights on and changes floors.
 

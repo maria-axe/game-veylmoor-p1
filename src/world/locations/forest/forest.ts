@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { throwByMoon } from '../../shared/shadows';
 import { hearFoliage, indexFoliage } from '../../../audio/foliage-sounds';
 import { hearForest } from '../../../audio/forest-sounds';
 import { hearCreaks } from '../../../audio/indoor-sounds';
@@ -360,6 +361,7 @@ export class Forest extends Location {
         trees.setMatrixAt(i, item.matrix);
         trees.setColorAt(i, tint.setScalar(0.55 + random() * 0.45));
       });
+      throwByMoon(trees);
       group.add(trees);
     }
     const beyond: [number, number, number][] = [];
@@ -377,6 +379,7 @@ export class Forest extends Location {
       woods.setMatrixAt(i, item.matrix);
       woods.setColorAt(i, tint.setScalar(0.5 + random() * 0.4));
     });
+    throwByMoon(woods);
     group.add(woods);
   }
 

@@ -18,6 +18,7 @@ export function createCrew(stage: Stage, carol: Carol) {
   const actor = new Actor(carol);
   // taken from the pool of the house, so that the number of real lights stays the same
   const lamps: LightSource[] = [0, 1].map(() => builder.lights.add(0xffffff, 0, 6, [0, -50, 0]));
+  for (const lamp of lamps) lamp.throwsShadows = false;
   let dread: Heard | null = null;
   const props = {
     blanket: new Blanket(builder),

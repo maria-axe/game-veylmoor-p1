@@ -21,7 +21,8 @@ export function dusty<T extends THREE.Material>(material: T): T {
       vec2 spread = dustAt.xz + dustAt.y * 0.7;
       float thick = dustSoft(spread * 1.3) * 0.5 + dustSoft(spread * 4.1) * 0.3 + dustSoft(spread * 17.0) * 0.2;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.18, 0.15), clamp(facing * (0.08 + thick * 0.45) + thick * 0.06, 0.0, 0.5));
-      roughnessFactor = 1.0;`,
+      // where the dust lies thin the old boards still gleam
+      roughnessFactor = mix(roughnessFactor, 1.0, clamp(facing * (0.25 + thick * 1.2), 0.0, 1.0));`,
     );
   };
   material.customProgramCacheKey = () => 'dusty';
