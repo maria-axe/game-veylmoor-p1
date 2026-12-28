@@ -4,7 +4,11 @@ export type Checkpoint = (typeof ORDER)[number];
 
 const KEY = 'veylmoor-save';
 
+/** While developing, ?film= always opens the film: what was saved is neither offered nor lost. */
+const isFilmAsked = () => import.meta.env.DEV && new URLSearchParams(location.search).has('film');
+
 export function loadCheckpoint(): Checkpoint | null {
+  if (isFilmAsked()) return null;
   try {
     // while developing, ?start=station takes the game up wherever is asked
     const asked = import.meta.env.DEV ? (new URLSearchParams(location.search).get('start') as Checkpoint | null) : null;
@@ -31,6 +35,7 @@ export function saveCheckpoint(checkpoint: Checkpoint) {
 }
 
 export function clearSave() {
+  if (isFilmAsked()) return;
   try {
     localStorage.removeItem(KEY);
   } catch {
