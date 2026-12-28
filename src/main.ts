@@ -3,6 +3,7 @@ import { unlockStreetSounds } from './audio/street-sounds';
 import { fetchVoices, unlockAudio } from './audio/voice';
 import { clearSave, loadCheckpoint, type Checkpoint } from './core/save';
 import { enterFullScreen } from './ui/full-screen';
+import { keepAwake } from './ui/keep-awake';
 import { createIntro } from './ui/menu/intro';
 import { setupPanels } from './ui/menu/panels';
 import { setupSettingsPanel } from './ui/menu/settings-panel';
@@ -10,6 +11,7 @@ import { setupSettingsPanel } from './ui/menu/settings-panel';
 const intro = createIntro();
 setupSettingsPanel(intro.updateSettings);
 setupPanels();
+keepAwake();
 
 const menu = document.querySelector<HTMLDivElement>('#menu')!;
 const goOn = document.querySelector<HTMLButtonElement>('#continue')!;
