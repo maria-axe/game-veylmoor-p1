@@ -61,6 +61,7 @@ export function createDream({ stage, actor, props, light, dread }: Crew): Scene 
       cutToBlack(true);
       stage.dream(0);
       stage.setGloom(0.6);
+      actor.wear('clothes');
       actor.tread = 0.42;
       actor.stand(door.x + 13.4, door.z, WEST);
       actor.walk([[door.x + 8, door.z + 0.1], [door.x + 3.1, door.z]], 0.86);

@@ -14,6 +14,8 @@ type Cloth = keyof typeof CLOTHS;
 
 /** What she sleeps in: a strappy top, shorts and slippers, worn in place of her clothes, and the skin that these leave bare. */
 export class Pyjamas {
+  private isWorn = true;
+
   private constructor(private pieces: Pieces, private bare: Record<'legs' | 'arms', THREE.SkinnedMesh>, private cloths: Record<Cloth, THREE.SkinnedMesh>) {
     this.setClothes(false);
   }
@@ -42,13 +44,21 @@ export class Pyjamas {
     return new Pyjamas(pieces, { legs: bare('legs'), arms: bare('arms') }, cloths);
   }
 
+  /** Changes her into them, or back into her clothes with these at hand. */
+  wear(isWorn: boolean) {
+    this.isWorn = isWorn;
+    this.setClothes(!isWorn);
+    for (const mesh of [...Object.values(this.bare), ...Object.values(this.cloths)]) mesh.visible = isWorn;
+  }
+
   /** In bed her slippers wait on the floor. */
   setInBed(isInBed: boolean) {
-    this.cloths.slippers.visible = !isInBed;
+    this.cloths.slippers.visible = this.isWorn && !isInBed;
   }
 
   /** Through her own eyes only her right arm is drawn, the first in its piece. */
   setSeen(isSeen: boolean) {
+    if (!this.isWorn) return;
     const { geometry } = this.bare.arms;
     geometry.setDrawRange(0, isSeen ? Infinity : geometry.index!.count / 2);
     this.bare.legs.visible = this.cloths.top.visible = this.cloths.shorts.visible = isSeen;

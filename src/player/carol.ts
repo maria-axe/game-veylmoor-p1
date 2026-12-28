@@ -128,7 +128,12 @@ export class Carol {
     this.pyjamas ??= await Pyjamas.load(this.pieces!);
   }
 
-  /** Back in her own clothes. */
+  /** In her pyjamas or in her clothes, while the film has both at hand. */
+  change(isInPyjamas: boolean) {
+    this.pyjamas?.wear(isInPyjamas);
+  }
+
+  /** Back in her own clothes, for good. */
   dress() {
     this.pyjamas?.takeOff();
     this.pyjamas = undefined;

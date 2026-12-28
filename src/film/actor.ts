@@ -71,6 +71,11 @@ export class Actor {
     this.express(null);
   }
 
+  /** What she wears from here on. */
+  wear(what: 'clothes' | 'pyjamas') {
+    this.carol.change(what === 'pyjamas');
+  }
+
   /** On the bed or a chair: the hips on a cushion so high. Moves there if she was already seated. */
   rest(x: number, height: number, z: number, heading: number, pose: Pose, isAtOnce = false) {
     this.way = null;
