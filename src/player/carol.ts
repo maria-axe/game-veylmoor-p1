@@ -20,7 +20,7 @@ import { floorHeight, groundHeight } from '../world/shared/ground';
 import { measureAsOne, thinShadow } from '../world/shared/shadows';
 
 const WALK_SPEED = 1.25;
-const RUN_SPEED = 3;
+const RUN_SPEED = 4.2;
 const JUMP_SPEED = 3; // about half a metre up
 const GRAVITY = 9.81;
 /** How far down the view starts in the car: at the road through her eyes, and from outside. */

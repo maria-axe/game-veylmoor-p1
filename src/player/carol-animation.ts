@@ -16,6 +16,8 @@ export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge' | 'drive'
 
 /** Metres a second at which the feet of the walk and of the run stay where they are put down. */
 const [WALKED, RAN] = [1.6, 5.8];
+/** How much of the long stride of the run she takes: an easy run has shorter steps, but hardly slower ones. */
+const RUN_STRIDE = 0.78;
 
 const IDLE_SECONDS = 12;
 
@@ -196,7 +198,7 @@ export class CarolAnimation {
   private pose: Pose = 'idle';
   private hands: CarolHands;
   private from: Pose = 'idle';
-  /** Standing, mixed into the walk to shorten its steps. */
+  /** Standing, mixed into the walk and the run to shorten their steps. */
   private still: THREE.AnimationAction;
   private stride = 1;
   private gaze: Gaze;
@@ -280,7 +282,14 @@ export class CarolAnimation {
     // who walks slowly takes shorter steps as well as fewer: the clip merely slowed down looked like a machine
     this.stride = THREE.MathUtils.clamp(Math.sqrt(walking / WALKED), 0.45, 1);
     this.actions.walk.timeScale = walking / WALKED / this.stride;
-    this.actions.run.timeScale = running / RAN;
+    this.actions.run.timeScale = running / RAN / RUN_STRIDE;
+  }
+
+  /** Leaves a clip only so much of its stride; returns how much of standing has to make up for it. */
+  private shorten(action: THREE.AnimationAction, stride: number) {
+    const share = action.weight ? action.getEffectiveWeight() / action.weight : 0;
+    action.weight = stride;
+    return action.isRunning() || action.paused ? share * (1 - stride) : 0;
   }
 
   /** Which foot she has put down last while walking: 0 or 1. */
@@ -341,10 +350,7 @@ export class CarolAnimation {
     this.hands.lower();
     this.gaze.release();
     for (const [bone, turn] of this.bent.splice(0).reverse()) bone.quaternion.copy(turn);
-    const { walk } = this.actions;
-    const share = walk.weight ? walk.getEffectiveWeight() / walk.weight : 0;
-    walk.weight = this.stride;
-    this.still.weight = walk.isRunning() || walk.paused ? share * (1 - this.stride) : 0;
+    this.still.weight = this.shorten(this.actions.walk, this.stride) + this.shorten(this.actions.run, RUN_STRIDE);
     this.mixer.update(dt);
     this.stoop(stoop);
     const isStanding = this.pose === 'idle' || this.pose === 'walk' || this.pose === 'run';
