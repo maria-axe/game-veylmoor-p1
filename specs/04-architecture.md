@@ -12,8 +12,8 @@ menus and action prompts.
       game.ts                  only wires the parts of the game together
       core/                    knows nothing about the apartment
         create-renderer.ts, game-loading.ts, game-loop.ts, interaction.ts, settings.ts,
-        adaptive-resolution.ts, frame-limit.ts
-      input/input.ts
+        adaptive-resolution.ts, frame-limit.ts, pause.ts (stands still; `later` is a setTimeout that waits with it)
+      input/                   input, stick, pointer (the mouse: given to the view, or back to click on something)
       player/
         carol.ts               movement and collision
         carol-animation.ts, follow-camera.ts
@@ -22,7 +22,7 @@ menus and action prompts.
       world/
         create-world.ts        assembles every place and connects them
         shared/                builder, location, light-pool, materials, assets, art, random, kit (still pieces gathered into one mesh for each material),
-                               room-visibility, merge-static, prepare-graphics, stars, surfaces,
+                               pictures (each file once in the card), room-visibility, merge-static, prepare-graphics, stars, surfaces,
                                layers (what mirrors leave out), undergrowth (grass and stones thinned with distance)
         props/                 used by more than one place: light-switch, swing-door, wall-mirror,
                                sign, picture-frame, painting, ceiling-lamp, pleated-curtain, window-sky,
@@ -46,8 +46,8 @@ menus and action prompts.
         props/                 claw-hands, bedding, things
       audio/                   film-sounds, sound-effects, voice
       ui/                      hud, loading-screen, floor-panel, performance-meter
-        menu/                  intro, blood, panels, settings-panel
-        styles/                base, hud, intro, menu, title, panels, loading (load order matters)
+        menu/                  intro, blood, panels, settings-panel, pause-menu, return (back from the game to the menu)
+        styles/                base, hud, intro, menu, planks (buttons), title, panels, loading (load order matters)
       story/                   lines.json, song.json (the words of the song on the menu and when they are sung)
 
 ## Classes

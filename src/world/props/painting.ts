@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createMaterial } from '../shared/materials';
+import { loadPicture } from '../shared/pictures';
 
 /** Oil paintings of the nineteenth century, width over height. */
 const PAINTINGS = { abbey: 768 / 491, house: 768 / 504, island: 768 / 400, lake: 634 / 768, lane: 647 / 768, moongazers: 768 / 601 };
@@ -9,7 +10,7 @@ const materials = new Map<Painting, THREE.Material>();
 
 function materialOf(name: Painting) {
   if (!materials.has(name)) {
-    const map = new THREE.TextureLoader().load(`textures/paintings/${name}.jpg`);
+    const map = loadPicture(`textures/paintings/${name}.jpg`);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = 8;
     // old varnish catches a little of the light

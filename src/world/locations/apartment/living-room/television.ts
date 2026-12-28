@@ -3,6 +3,7 @@ import type { Interactable } from '../../../../core/interaction';
 import type { Builder } from '../../../shared/builder';
 import { createMaterial, createPhotoMaterial } from '../../../shared/materials';
 import type { LightSource } from '../../../shared/light-pool';
+import { loadPicture } from '../../../shared/pictures';
 
 const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 // static with bands; now and then the outline of the cabin shows up. In the dream the picture itself
@@ -57,7 +58,7 @@ export class Television implements Interactable {
     uniforms: {
       time: { value: 0 },
       clarity: { value: 0 },
-      picture: { value: new THREE.TextureLoader().load('textures/tv-cabin.jpg') },
+      picture: { value: loadPicture('textures/tv-cabin.jpg') },
     },
     vertexShader,
     fragmentShader,

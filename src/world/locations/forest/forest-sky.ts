@@ -3,6 +3,7 @@ import { WOODS_MOON } from '../../shared/moonlight';
 import { cloudPicture, cloudsPars } from '../../shared/clouds';
 import { createStars } from '../../shared/stars';
 import { windTime } from '../../shared/sway';
+import { loadPicture } from '../../shared/pictures';
 
 const vertexShader = `
   varying vec3 ray;
@@ -73,7 +74,7 @@ const DOME = 120;
 /** The night over the woods: stars, the moon and slow, heavy clouds. */
 export function createForestSky() {
   const haze = new THREE.Color(0x2a352c);
-  const moon = new THREE.TextureLoader().load('textures/moon.jpg');
+  const moon = loadPicture('textures/moon.jpg');
   moon.colorSpace = THREE.SRGBColorSpace;
   // turned down while the lake draws its reflection: stars on ripples turn to white
   // scratches, and the moon's path is worked out by the water itself

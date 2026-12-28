@@ -1,11 +1,16 @@
+import { createBlood, splitLetters } from './menu/blood';
+
 /** The blood bar shown between the menu and the game. */
 export class LoadingScreen {
   private screen = document.querySelector<HTMLDivElement>('#loading')!;
   private text = document.querySelector<HTMLParagraphElement>('#loading-text')!;
+  private title = document.querySelector<HTMLElement>('#loading-title')!;
+  private blood = createBlood(this.title, splitLetters(this.title));
   private bar = document.querySelector<HTMLDivElement>('#loading-bar')!;
 
   show() {
     this.screen.hidden = false;
+    this.blood.fill();
     this.bar.getBoundingClientRect(); // draw the empty bar before it starts filling
   }
 

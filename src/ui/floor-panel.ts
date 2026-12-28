@@ -1,3 +1,6 @@
+import { isPaused } from '../core/pause';
+import { releasePointer } from '../input/pointer';
+
 const LABELS: Record<string, string> = { L: 'L · Lazer', G: 'G · Garagem' };
 
 /** On-screen elevator buttons, also answering to the keyboard (G, 1-7, L, Escape). */
@@ -15,15 +18,17 @@ export class FloorPanel {
     }
     this.panel.querySelector('#close-floors')!.addEventListener('click', () => this.close());
     addEventListener('keydown', (event) => {
-      if (this.panel.hidden) return;
+      if (this.panel.hidden || isPaused()) return;
       const floor = event.key.toUpperCase();
       if (floors.includes(floor)) this.choose(floor);
-      if (event.key === 'Escape') this.close();
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      this.close();
     });
   }
 
   open() {
-    document.exitPointerLock();
+    releasePointer();
     this.panel.hidden = false;
   }
 

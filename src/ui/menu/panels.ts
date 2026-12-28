@@ -1,6 +1,6 @@
-/** Controls and credits panels. */
+/** The panels opened from the buttons of the menus: settings, controls, credits and whatever asks to be sure. */
 export function setupPanels() {
-  const panels = document.querySelectorAll<HTMLElement>('.panel');
+  const panels = [...document.querySelectorAll<HTMLElement>('.panel[role=dialog]')];
   const closeAll = () => panels.forEach((panel) => (panel.hidden = true));
   document.querySelectorAll<HTMLElement>('[data-open]').forEach((button) =>
     button.addEventListener('click', () => {
@@ -9,5 +9,10 @@ export function setupPanels() {
     }),
   );
   document.querySelectorAll('[data-close]').forEach((button) => button.addEventListener('click', closeAll));
-  addEventListener('keydown', (e) => e.code === 'Escape' && closeAll());
+  addEventListener('keydown', (event) => {
+    if (event.code !== 'Escape' || panels.every((panel) => panel.hidden)) return;
+    // the key is used up: it does not close the menu below as well
+    event.preventDefault();
+    closeAll();
+  });
 }

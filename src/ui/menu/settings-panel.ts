@@ -20,6 +20,4 @@ export function setupSettingsPanel(onChange: () => void) {
     saveSettings();
     onChange();
   });
-  document.querySelector('#open-settings')!.addEventListener('click', () => (panel.hidden = false));
-  panel.querySelector('#close-settings')!.addEventListener('click', () => (panel.hidden = true));
 }

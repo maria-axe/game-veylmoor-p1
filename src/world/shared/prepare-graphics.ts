@@ -2,6 +2,9 @@ import * as THREE from 'three';
 
 const wait = (time: number) => new Promise((done) => setTimeout(done, time));
 
+/** Lets the page draw itself and answer to what was pressed, before more work. */
+export const letPageIn = () => wait(20);
+
 /** Sends the pictures to the graphics card a few at a time, so the screen keeps moving. */
 export async function uploadTextures(renderer: THREE.WebGLRenderer, scene: THREE.Scene, isHurried: () => boolean) {
   const textures = new Set<THREE.Texture>();

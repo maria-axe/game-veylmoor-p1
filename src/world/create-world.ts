@@ -23,7 +23,7 @@ import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
 import { bringBack, leaveOut, seeEverything } from './shared/layers';
 import type { Location } from './shared/location';
-import { breathe, compileShaders, drawByParts, drawWhole, uploadTextures } from './shared/prepare-graphics';
+import { breathe, compileShaders, drawByParts, drawWhole, letPageIn, uploadTextures } from './shared/prepare-graphics';
 import { skipHidden } from './shared/skip-hidden';
 import { RoomVisibility } from './shared/room-visibility';
 
@@ -68,8 +68,11 @@ function leftOut(scene: THREE.Scene, skip: THREE.Object3D[], isBehind: (box: THR
 const NIGHT = 1.4;
 const PITCH_DARK = 0.3;
 
-/** Assembles every place. Places never build one another: they are connected here. */
-export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
+/**
+ * Assembles every place. Places never build one another: they are connected here. Between one and the next the page
+ * gets its turn, so that the intro behind which this goes on still answers to a click.
+ */
+export async function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   const builder = new Builder(scene, world);
   const night = new THREE.HemisphereLight(0x8090bc, 0x2a2018, NIGHT);
   scene.add(night);
@@ -90,6 +93,7 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
 
   const [living] = apartment.slice(-1) as [LivingRoom];
 
+  await letPageIn();
   const corridor = new Corridor(builder);
   const elevator = new Elevator(builder);
   elevator.onFloorChange((floor) => corridor.showFloor(floor));
@@ -100,9 +104,12 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   // the game, since every new light makes the graphics card start all over again
   const streetZ = CABIN_Z + AREA_OFFSETS.garage;
   const rooftop = new Rooftop(builder, CABIN_Z + AREA_OFFSETS.rooftop);
+  await letPageIn();
   // the garage door opens onto the street
   const garage = new Garage(builder, streetZ);
+  await letPageIn();
   const street = new Street(builder, streetZ);
+  await letPageIn();
   const forest = new Forest(builder, streetZ, garage.carolCar);
   const far = [rooftop, garage, street, forest];
   const haze = new THREE.Color(0x141a20);

@@ -5,6 +5,7 @@ import { createRenderer, createScene } from './core/create-renderer';
 import { createDrawFrame } from './core/draw-frame';
 import { createFrameLimit, TOUCH_FPS } from './core/frame-limit';
 import { loadGame } from './core/game-loading';
+import { isPaused } from './core/pause';
 import type { Checkpoint } from './core/save';
 import { createGameFrame } from './core/game-loop';
 import { createOpening } from './film/opening';
@@ -15,6 +16,7 @@ import { openFilmScreen } from './ui/film-screen';
 import { interactButton, showGadgetHint, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
 import { LoadingScreen } from './ui/loading-screen';
 import { createPerformanceMeter } from './ui/performance-meter';
+import { createPauseMenu } from './ui/menu/pause-menu';
 import { createWorld } from './world/create-world';
 import { seeEverything } from './world/shared/layers';
 import { breathe } from './world/shared/prepare-graphics';
@@ -31,7 +33,7 @@ export async function createGame() {
   await breathe(renderer);
   const camera = seeEverything(new THREE.PerspectiveCamera(60, 1, 0.05, 50));
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  const level = createWorld(scene, world);
+  const level = await createWorld(scene, world);
   const carol = new Carol(scene, world);
   const input = new Input(renderer.domElement, touchControls);
   const draw = createDrawFrame(renderer, scene, camera, level.cull);
@@ -40,12 +42,16 @@ export async function createGame() {
   const opening = createOpening(level.stage, carol, { renderer, scene, camera }, (dt, viewer) => void level.update(dt, viewer));
   const gameFrame = createGameFrame({ draw, world, level, carol, input, camera, interactButton, showPrompt, showViewHint, showGadgetHint });
 
+  const pauseMenu = createPauseMenu(renderer.domElement);
   let isPlaying = false;
+  const showPicture = () => (opening.isPlaying ? draw(carol.position, opening.exposure, opening.render) : draw(carol.position));
 
   const resize = () => {
     renderer.setSize(innerWidth, innerHeight);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
+    // the picture is lost with the old size, and nobody else draws it now
+    if (isPaused()) showPicture();
   };
   addEventListener('resize', resize);
   resize();
@@ -73,6 +79,7 @@ export async function createGame() {
       isPlaying = true;
       onEnter();
     });
+    pauseMenu.enable();
     if (from) return showControls();
     opening.play(showControls);
   }
@@ -91,13 +98,14 @@ export async function createGame() {
     // until then the menu has its own pictures
     if (!isPlaying || !isDue(now)) return;
     timer.update();
+    if (isPaused()) return;
     performanceMeter.update();
     const dt = Math.min(timer.getDelta(), 0.05);
     adaptResolution(timer.getDelta());
     surroundings?.update(dt, carol.position, [carol.model, carol.isSitting ? level.car : undefined], level.cull);
     if (opening.isPlaying) {
       opening.update(timer.getDelta());
-      return draw(carol.position, opening.exposure, opening.render);
+      return showPicture();
     }
     followTalk(carol.position);
     showObjective(level.objective(carol.position));

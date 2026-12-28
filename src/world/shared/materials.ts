@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import { isTouchDevice } from '../../core/settings';
 import { createBrushedSteel } from './art';
+import { loadPicture } from './pictures';
 
 export const createMaterial = (params: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.85, ...params });
-
-const textures = new THREE.TextureLoader();
 
 /** Those with a third picture, made from the other two: how smooth each spot is, and how shut in its crevices are. */
 const FINISHED = new Set(['floor', 'oldfloor', 'oldwood', 'doorwood', 'kitchentile', 'kitchenfloor', 'bathfloor', 'stone', 'garagefloor', 'concrete', 'sidewalk', 'panels', 'darkbrick', 'oldtin', 'shutter', 'rustyshutter', 'rock', 'plaster', 'wall']);
@@ -12,7 +11,7 @@ const FINISHED = new Set(['floor', 'oldfloor', 'oldwood', 'doorwood', 'kitchenti
 /** Photographic material: colour, relief and, but for phones, its own shine: worn boards gleam and the cracks between them do not. */
 export function createPhotoMaterial(name: string, repeatX: number, repeatY: number, color = 0xffffff) {
   const load = (kind: string) => {
-    const texture = textures.load(`textures/${name}_${kind}.jpg`);
+    const texture = loadPicture(`textures/${name}_${kind}.jpg`);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);
     texture.anisotropy = 8;

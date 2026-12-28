@@ -1,0 +1,32 @@
+/* buttons that are old planks with blood on them, painted whole in textures/menu: the picture is larger than the button, for what runs off it */
+.planks { display: flex; flex-direction: column; gap: 15px; }
+.planks button { position: relative; isolation: isolate; padding: 11px; border: 0; background: none; color: #d9d0c2; font-size: 18px; letter-spacing: 0.15em; text-transform: uppercase; text-shadow: 0 1px 2px #000, 0 0 5px #000, 0 0 9px #000; cursor: pointer; transition: color 0.2s, translate 0.2s; }
+.planks button::before { content: ''; position: absolute; z-index: -1; left: -7.8%; top: -21.7%; width: 115.6%; height: 213.4%; pointer-events: none; background: url('/textures/menu/plank-1.webp') 0 0 / 100% 100% no-repeat; transition: filter 0.2s; }
+.planks button:nth-child(2)::before { background-image: url('/textures/menu/plank-2.webp'); }
+.planks button:nth-child(3)::before { background-image: url('/textures/menu/plank-3.webp'); }
+.planks button:nth-child(4)::before { background-image: url('/textures/menu/plank-4.webp'); }
+.planks button:nth-child(5)::before { background-image: url('/textures/menu/plank-5.webp'); }
+/* what runs off a plank goes over the next one */
+.planks button { z-index: 4; }
+.planks button:nth-child(2) { z-index: 3; }
+.planks button:nth-child(3) { z-index: 2; }
+.planks button:nth-child(4) { z-index: 1; }
+.planks button:nth-child(5) { z-index: 0; }
+.planks button:is(:hover, :focus-visible):not(:disabled) { color: #fff; translate: 5px 0; outline: none; }
+.planks button:is(:hover, :focus-visible):not(:disabled)::before { filter: brightness(1.55); }
+.planks button:active:not(:disabled) { translate: 5px 1px; }
+.planks button:disabled { opacity: 1; color: #d9d0c266; }
+.planks button:disabled::before { filter: brightness(0.6); }
+.panel .planks { align-self: center; width: min(210px, 80%); padding: 8px 0 14px; }
+.panel .planks button { font-size: 15px; }
+
+/* the menu over the game, which stands still behind it */
+#pause { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7vh; background: radial-gradient(ellipse at center, #0a0505a6, #000000e0); backdrop-filter: blur(7px) saturate(0.6); }
+#pause h2 { font-size: clamp(34px, 7vw, 76px); }
+#pause nav { width: min(260px, 70vw); }
+@media (max-height: 500px) {
+  #pause { gap: 4vh; }
+  #pause h2 { font-size: 13vh; }
+  #pause .planks { gap: 2.4vh; width: 200px; }
+  #pause .planks button { padding: 1.6vh 8px; font-size: 13px; }
+}

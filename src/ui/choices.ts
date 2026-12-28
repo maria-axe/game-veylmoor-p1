@@ -1,18 +1,19 @@
-import { lockPointer } from '../input/pointer';
+import { isPaused } from '../core/pause';
+import { lockPointer, releasePointer } from '../input/pointer';
 
 const box = document.querySelector<HTMLDivElement>('#choices')!;
 /** What had the mouse before the answers took it, and gets it back. */
 let held: Element | null = null;
 
 addEventListener('keydown', ({ key }) => {
-  if (!box.hidden) box.querySelector<HTMLButtonElement>(`[data-key="${CSS.escape(key)}"]`)?.click();
+  if (!box.hidden && !isPaused()) box.querySelector<HTMLButtonElement>(`[data-key="${CSS.escape(key)}"]`)?.click();
 });
 
 /** What she can answer: picked with a click of the mouse, a tap or its number. */
 export function showChoices(options: string[], chosen: (index: number) => void) {
   // the mouse is needed back to click on them
   held = document.pointerLockElement;
-  document.exitPointerLock();
+  releasePointer();
   box.replaceChildren(
     ...options.map((text, i) => {
       const button = document.createElement('button');

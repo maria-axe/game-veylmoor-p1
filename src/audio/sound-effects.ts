@@ -1,3 +1,4 @@
+import { onPause } from '../core/pause';
 import { settings } from '../core/settings';
 
 let context: AudioContext | null = null;
@@ -7,6 +8,7 @@ let noise: AudioBuffer;
 export function unlockSoundEffects() {
   if (context) return;
   context = new AudioContext();
+  onPause((paused) => void (paused ? context!.suspend() : context!.resume()));
   noise = context.createBuffer(1, context.sampleRate * 0.1, context.sampleRate);
   const data = noise.getChannelData(0);
   for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;

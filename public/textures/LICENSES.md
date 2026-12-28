@@ -29,6 +29,8 @@ CC0, from Poly Haven, 1k:
   shanghai_bund, snowy_park_01, spiaggia_di_mondello, sunflowers and venice_sunset, https://polyhaven.com/hdris
 - `doorwood_*`: https://polyhaven.com/a/wood_table_001
 
+`menu/plank-*.webp`: the buttons of the menus, our own, painted over `oldwood_*`.
+
 `tv-cabin.jpg`: the cabin of the game itself, seen in the film.
 
 `paintings/`, nineteenth century, public domain, from Wikimedia Commons; edges trimmed and made smaller:

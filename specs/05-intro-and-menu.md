@@ -13,10 +13,13 @@ The first click fills the screen, that of the intro too.
   game's own woods, with its own cabin. So the intro starts at once and hides the wait: the world is built while it plays,
   and the phone does not have to draw it. When the woods or the cabin change to the eye, record both again.
   The recording may cost what the game may not: whole trees on the far shore, a moon that throws real shadows, shafts of its light, twice the size.
-- `ui/menu/blood.ts` works the blood out drop by drop and lights it; it stops after 14 s.
+- `ui/menu/blood.ts` works the blood out drop by drop and lights it; it stops after 14 s. The loading screen and the pause have the same.
+- The buttons are old planks with blood on them (`textures/menu`, `styles/planks.css`), painted beforehand with the same light.
 - The graphics card needs half a minute on a first visit (nothing kept yet) to get shaders ready and see everything once, and holds up the film
   meanwhile: measure with empty caches. So all of it (`compileShaders`, `drawByParts`) but the pictures, which go one at a time (`uploadTextures`), begins only when
   the menu has come to rest; a player who does not wait has the rest of it behind the loading screen.
+- The world is built one place at a time (`createWorld`), with the page let in between: a skip is answered within about a second and a half.
+  Whatever is asked for each plant (`isLake`) must be cheap: it once held the page up for eight seconds.
 - The northern lights are only in the recording, not in the game.
 - `ui/menu/intro.ts` lays out everything at once as browser animations, which go on while the page is held up.
 - The menu, its panels and the loading screen are in English; objectives, prompts and subtitles in Portuguese.
@@ -33,3 +36,14 @@ The first click fills the screen, that of the intro too.
 | And I have answered to its call | e eu aceitei seu chamado. |
 | But the more I try to leave it | Mas quanto mais tento escapar, |
 | I don't belong to the world at all | mais percebo que já não pertenço ao mundo lá fora. |
+
+## The pause (added 2026-12-28)
+
+Escape, or the round button on phones, stops the game in the opening film too: picture, sounds, lines and their timers. The menu has
+Resume, Settings, Controls, Main menu and Quit game; the last two ask first, and say where "Continue" will start from.
+
+- In full screen Chrome and Edge give Escape to the page (a long press leaves the full screen). Elsewhere Escape takes the mouse from the view
+  or leaves the full screen, and that opens the menu; Resume fills the screen again.
+- Losing the mouse to another window pauses as well.
+- "Main menu" opens the page afresh, without the intro. "Quit game" closes the tab. Browsers allow it only if the game was the
+  first thing open in that tab; otherwise it goes to `bye.html`, which lets go of the game.

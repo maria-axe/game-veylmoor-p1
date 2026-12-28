@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { cloudPicture, cloudsPars } from './clouds';
 import { createStars } from './stars';
+import { loadPicture } from './pictures';
 
 const vertexShader = /* glsl */ `
   varying vec3 vWorld;
@@ -114,7 +115,7 @@ const textures = new Map<string, THREE.Texture>();
 function load(file: string) {
   let texture = textures.get(file);
   if (!texture) {
-    texture = new THREE.TextureLoader().load(file);
+    texture = loadPicture(file);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping;
     texture.anisotropy = 4;

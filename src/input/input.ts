@@ -1,3 +1,4 @@
+import { onPause } from '../core/pause';
 import { settings } from '../core/settings';
 import { lockPointer } from './pointer';
 import { Stick } from './stick';
@@ -51,6 +52,7 @@ export class Input {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => this.keys.clear());
+    onPause(() => this.forget());
     addEventListener('mousemove', (e) => {
       if (document.pointerLockElement !== canvas) return;
       // on Linux the browser sometimes reports a huge jump: ignore it
@@ -82,6 +84,13 @@ export class Input {
     };
     canvas.addEventListener('pointerup', end);
     canvas.addEventListener('pointercancel', end);
+  }
+
+  /** What was pressed in the menu is not meant for the game, nor is what was held as it opened. */
+  private forget() {
+    this.keys.clear();
+    this.lookX = this.lookY = 0;
+    this.interactPressed = this.jumpPressed = this.vehiclePressed = this.viewPressed = this.gadgetPressed = this.brakeHeld = false;
   }
 
   /** x: right, y: forward. Length at most 1. */

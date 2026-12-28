@@ -1,3 +1,4 @@
+import { isPaused, later, onPause } from '../core/pause';
 import { settings } from '../core/settings';
 import type { Expression, Mood } from '../player/expressions';
 import lines from '../story/lines.json';
@@ -61,6 +62,13 @@ const waiting: LineId[] = [];
 let speaking: LineId | null = null;
 let after: (() => void) | null = null;
 
+onPause((paused) => {
+  const player = speaking && players.get(speaking)!;
+  if (!player || player.ended) return;
+  if (paused) player.pause();
+  else player.play().catch(() => {});
+});
+
 /** True while a line is being said or thought. */
 export const isSpeaking = () => speaking !== null;
 
@@ -94,13 +102,15 @@ function next() {
   const done = () => {
     if (isOver) return;
     isOver = true;
-    clearTimeout(limit);
+    stopWaiting();
     player.removeEventListener('ended', done);
-    setTimeout(next, 350);
+    later(next, 0.35);
   };
-  const limit = setTimeout(done, (line.seconds + 1.5) * 1000);
+  const stopWaiting = later(done, line.seconds + 1.5);
   player.addEventListener('ended', done);
   player.play().catch((error) => {
+    // the game was paused before it could start
+    if (isPaused()) return;
     console.warn('Audio did not play', error);
     done();
   });

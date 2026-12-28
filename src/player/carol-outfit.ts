@@ -7,6 +7,7 @@ import { CHAINS, LINKS, moveHair } from './hair-physics';
 import { partLips } from './mouth';
 import { measureShoulders, type Shoulders } from './shoulders';
 import { type Body, cut, readBody } from './skin';
+import { loadPicture } from '../world/shared/pictures';
 
 /*
  * The model is one piece with her clothes painted on. This dresses it: each garment is a copy of
@@ -14,7 +15,7 @@ import { type Body, cut, readBody } from './skin';
  */
 
 const load = (name: string, colour = false) => {
-  const texture = new THREE.TextureLoader().load(`textures/${name}.jpg`);
+  const texture = loadPicture(`textures/${name}.jpg`);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = 8;
   if (colour) texture.colorSpace = THREE.SRGBColorSpace;

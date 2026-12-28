@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { loadPicture } from '../../shared/pictures';
 
 /** The sixteen covers, made for the game, four by four in one picture. */
 export function loadCovers() {
-  const covers = new THREE.TextureLoader().load('textures/magazines.jpg');
+  const covers = loadPicture('textures/magazines.jpg');
   covers.colorSpace = THREE.SRGBColorSpace;
   covers.anisotropy = 8;
   return covers;

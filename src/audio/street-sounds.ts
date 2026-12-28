@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import { isPaused, onPause } from '../core/pause';
 import { settings } from '../core/settings';
 import { createWalls, type Muffle } from './indoors';
 import { isSpeaking } from './voice';
@@ -209,7 +210,9 @@ export function unlockStreetSounds() {
       .catch((error) => console.warn('Sound did not load', name, error));
   }
   // a hidden tab stops drawing, and the engines would drone on as they were
-  document.addEventListener('visibilitychange', () => void (document.hidden ? context!.suspend() : context!.resume()));
+  const rest = () => void (document.hidden || isPaused() ? context!.suspend() : context!.resume());
+  document.addEventListener('visibilitychange', rest);
+  onPause(rest);
 }
 
 /** Moves a level or a pitch towards a value without clicks. */

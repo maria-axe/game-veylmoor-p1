@@ -1,4 +1,4 @@
-.panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(360px, 90vw); box-sizing: border-box; padding: 20px 24px; max-height: 96vh; overflow: auto; color: #ddd; background: #100c0cf2; border: 1px solid #766; border-radius: 10px; display: flex; flex-direction: column; gap: 14px; }
+.panel { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); width: min(360px, 90vw); box-sizing: border-box; padding: 20px 24px; max-height: 96vh; overflow: auto; color: #ddd; background: #0d0908f5; border: 1px solid #3f2b26; border-radius: 3px; box-shadow: 0 0 40px #000; display: flex; flex-direction: column; gap: 14px; }
 .panel h2 { margin: 0; font-weight: normal; text-align: center; }
 .panel label { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .panel button { padding: 10px; }

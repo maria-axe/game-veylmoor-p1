@@ -39,3 +39,6 @@
   #subtitle { left: 6%; right: 6%; bottom: calc(var(--foot) + var(--stick) + 84px); font-size: 14px; }
   #choices { width: 92%; bottom: calc(var(--foot) + var(--stick) + 84px); }
 }
+#pause-button { position: absolute; right: var(--side); top: 8%; display: flex; justify-content: center; align-items: center; gap: 5px; width: 42px; height: 42px; padding: 0; pointer-events: auto; border-radius: 50%; border-color: #ddd6cc55; background: #161314cc; }
+#pause-button i { width: 4px; height: 15px; background: var(--metal); }
+#view, #gadget { right: calc(var(--side) + 54px); }

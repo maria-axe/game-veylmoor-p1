@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadPicture } from './pictures';
 
 /** Cut-out leaves are lit alike from both sides, by the way the whole plant faces and not each card. */
 export function litAsOne<T extends THREE.Material>(material: T): T {
@@ -17,7 +18,7 @@ export function litAsOne<T extends THREE.Material>(material: T): T {
 
 /** A picture of leaves or flowers on nothing, from textures/. */
 export function loadCutOut(name: string) {
-  const texture = new THREE.TextureLoader().load(`textures/${name}.webp`);
+  const texture = loadPicture(`textures/${name}.webp`);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 8;
   return texture;

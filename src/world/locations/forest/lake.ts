@@ -44,12 +44,39 @@ const COAST = samplePath(
 );
 const WATER: [number, number][] = [...COAST.map((sample): [number, number] => [sample.x, sample.at]), [-500, 800]];
 
-/** True in the water, or within margin metres of it. */
+/** How deep a strip of the map is, in metres, of those the shore is kept in: only what lies in the strip of a spot need be looked at. */
+const STRIP = 4;
+const strip = (at: number) => Math.floor(at / STRIP);
+
+function inStrips<T>(things: T[], reachOf: (thing: T) => [from: number, to: number]) {
+  const strips = new Map<number, T[]>();
+  for (const thing of things) {
+    const [from, to] = reachOf(thing);
+    for (let i = strip(from); i <= strip(to); i++) {
+      if (strips.has(i)) strips.get(i)!.push(thing);
+      else strips.set(i, [thing]);
+    }
+  }
+  return strips;
+}
+const COAST_STRIPS = inStrips(COAST, ({ at }) => [at, at]);
+/** The sides of the water: x and at of both ends. */
+const SIDE_STRIPS = inStrips(
+  WATER.map(([x1, a1], i) => [x1, a1, ...WATER.at(i - 1)!]),
+  ([, a1, , a2]) => [Math.min(a1, a2), Math.max(a1, a2)],
+);
+
+/** True in the water, or within margin metres of it. Asked hundreds of thousands of times while the woods grow. */
 export function isLake(x: number, at: number, margin = 0) {
-  if (margin > 0 && COAST.some((sample) => Math.abs(sample.x - x) < margin && Math.hypot(sample.x - x, sample.at - at) < margin)) return true;
+  if (margin > 0) {
+    for (let i = strip(at - margin); i <= strip(at + margin); i++) {
+      for (const sample of COAST_STRIPS.get(i) ?? []) {
+        if (Math.abs(sample.x - x) < margin && Math.hypot(sample.x - x, sample.at - at) < margin) return true;
+      }
+    }
+  }
   let inside = false;
-  for (let i = 0, j = WATER.length - 1; i < WATER.length; j = i++) {
-    const [[x1, a1], [x2, a2]] = [WATER[i], WATER[j]];
+  for (const [x1, a1, x2, a2] of SIDE_STRIPS.get(strip(at)) ?? []) {
     if (a1 > at !== a2 > at && x < ((x2 - x1) * (at - a1)) / (a2 - a1) + x1) inside = !inside;
   }
   return inside;

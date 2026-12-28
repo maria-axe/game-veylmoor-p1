@@ -1,3 +1,4 @@
+import { later } from '../core/pause';
 import { settings } from '../core/settings';
 
 const subtitle = document.querySelector<HTMLDivElement>('#subtitle')!;
@@ -62,10 +63,10 @@ export function fade(isDark: boolean) {
   dark.classList.toggle('on', isDark);
 }
 
-let timer = 0;
+let clear = () => {};
 
 export function showSubtitle(text: string, seconds: number) {
   subtitle.textContent = settings.subtitles ? text : '';
-  clearTimeout(timer);
-  timer = window.setTimeout(() => (subtitle.textContent = ''), seconds * 1000);
+  clear();
+  clear = later(() => (subtitle.textContent = ''), seconds);
 }

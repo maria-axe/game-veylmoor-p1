@@ -1,6 +1,7 @@
 import { isTouchDevice, settings } from '../../core/settings';
 import song from '../../story/song.json';
 import { createBlood } from './blood';
+import { takeReturn } from './return';
 
 const find = <T extends HTMLElement>(selector: string) => document.querySelector<T>(selector)!;
 
@@ -18,8 +19,8 @@ const NIGHT = [
   ['audio/forest/crickets.wav', 0.25],
 ] as const;
 
-/** While developing, ?film= and ?start= go straight to the menu. */
-const isSkipped = import.meta.env.DEV && /[?&](film|start)=/.test(location.search);
+/** Straight to the menu: back from the game, or, while developing, with ?film= and ?start=. */
+const isSkipped = takeReturn() || (import.meta.env.DEV && /[?&](film|start)=/.test(location.search));
 
 /**
  * The film before the menu, recorded in the game's own woods, and the menu it comes to rest on:
@@ -202,8 +203,13 @@ export function createIntro() {
     begin.hidden = true;
     showHouse();
     arrive();
-    hasStarted();
-    hasRested();
+    const began = performance.now();
+    blood.run(() => (performance.now() - began) / 1000).then(hasRested);
+    hearNight(1.5);
+    // where the browser wants a touch before any sound
+    addEventListener('click', () => left === 1 && night.forEach(({ sound }) => sound.play().catch(() => {})), { once: true });
+    // lets the first picture out before the page is held up
+    setTimeout(hasStarted, 400);
   } else {
     // it begins by itself where the browser lets a page be heard at once, and waits for a touch where it does not
     music.play().then(play, () => begin.classList.add('asks'));

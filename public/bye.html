@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Veylmoor</title>
+  <link rel="icon" href="data:,">
+  <style>
+    html, body { margin: 0; height: 100%; background: #000; color: #b9aea2; font-family: Georgia, serif; }
+    body { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 28px; text-align: center; letter-spacing: 0.08em; }
+    p { margin: 0; font-size: 20px; }
+    a { color: #8f8478; font-size: 15px; }
+    a:hover, a:focus-visible { color: #d8d2c8; }
+  </style>
+</head>
+<body>
+  <p>The game is closed. Press Ctrl+W to close this tab.</p>
+  <a href="./">Back to the menu</a>
+  <script>
+    if (matchMedia('(pointer: coarse)').matches) document.querySelector('p').textContent = 'The game is closed. You can close this tab now.';
+    // without a new step in the history of the tab, which would keep the game from closing it
+    document.querySelector('a').addEventListener('click', (event) => {
+      event.preventDefault();
+      location.replace('./');
+    });
+  </script>
+</body>
+</html>

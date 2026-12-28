@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { VALUE_NOISE } from '../../shared/value-noise';
+import { loadPicture } from '../../shared/pictures';
 
 const textures = new Map<string, THREE.Texture>();
 function load(file: string, isColor: boolean) {
   let texture = textures.get(file);
   if (!texture) {
-    texture = new THREE.TextureLoader().load(`textures/${file}.jpg`);
+    texture = loadPicture(`textures/${file}.jpg`);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.anisotropy = 16;
     if (isColor) texture.colorSpace = THREE.SRGBColorSpace;

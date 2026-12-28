@@ -2,6 +2,7 @@ import { unlockSoundEffects } from './audio/sound-effects';
 import { unlockStreetSounds } from './audio/street-sounds';
 import { unlockAudio } from './audio/voice';
 import { clearSave, loadCheckpoint, type Checkpoint } from './core/save';
+import { enterFullScreen } from './ui/full-screen';
 import { createIntro } from './ui/menu/intro';
 import { setupPanels } from './ui/menu/panels';
 import { setupSettingsPanel } from './ui/menu/settings-panel';
@@ -37,8 +38,7 @@ game
 let isPlaying = false;
 // the first click fills the screen, that of the intro too. 'click' and not 'pointerdown': phones only allow sound and full screen on release
 addEventListener('click', () => {
-  if (isPlaying || !document.fullscreenEnabled || document.fullscreenElement) return;
-  document.documentElement.requestFullscreen().catch(() => {});
+  if (!isPlaying) enterFullScreen();
 });
 
 async function play(button: HTMLButtonElement, from: Checkpoint | null) {
