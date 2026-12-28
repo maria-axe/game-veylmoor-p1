@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 
-/** How far down the upper arm the sleeve is seen from, of its length: above it is her shoulder, right under her eyes. */
-const SLEEVE = 0;
-const ARM = /^Right(Arm|ForeArm|ForeArmTwist|Hand.*)$/;
+/** Where her arm starts to be drawn, by the length of the upper arm from its joint: with her shoulder, or it would be seen to be hollow. */
+const START = -0.6;
+const ARM = /^Right(Shoulder|Arm|ForeArm|ForeArmTwist|Hand.*)$/;
 
 /**
- * What she sees of herself: her right arm and hand alone. Bending over something, the eyes of the
+ * What she sees of herself: her right arm and hand alone, from the shoulder. Bending over something, the eyes of the
  * film would otherwise be full of her own chest.
  */
 export class OwnEyes {
@@ -18,7 +18,7 @@ export class OwnEyes {
     const at = (name: string) => model.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
     const [shoulder, elbow] = [at('RightArm'), at('RightForeArm')];
     const along = elbow.clone().sub(shoulder);
-    const from = SLEEVE * along.length();
+    const from = START * along.length();
     along.normalize();
     const point = new THREE.Vector3();
     model.traverse((node) => {

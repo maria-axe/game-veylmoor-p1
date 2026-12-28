@@ -9,6 +9,8 @@ import { floorHeight, groundHeight } from '../world/shared/ground';
 type Way = [x: number, z: number][];
 /** Metres run from one footfall to the next. */
 const STRIDE = 1.05;
+/** How far out her elbow goes when nothing else is said, against how far down. */
+const ASIDE = 0.55;
 /** From her shoulder to her wrist, not quite stretched. */
 const REACH = 0.48;
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
@@ -41,6 +43,8 @@ export class Actor {
   private right: Reach | null = null;
   /** The same, but told in the world: what her hand holds is where it is told to be. */
   private grasped: (Required<Pick<Grip, 'point' | 'inward' | 'ahead' | 'pinch'>> & { closed?: number }) | null = null;
+  /** How far out to her side the elbow goes. */
+  private aside = ASIDE;
   private share = 0;
   private grip: Grip = { point: new THREE.Vector3(), inward: new THREE.Vector3(1, 0, 0), ahead: new THREE.Vector3(0, 0, -1), elbow: new THREE.Vector3(0, -1, 0) };
   private hand = new THREE.Vector3(0.25, 0.1, 0);
@@ -117,15 +121,18 @@ export class Actor {
   /** Her right hand goes to a place and closes on what is there. */
   reach(reach: Reach) {
     this.grasped = null;
+    this.aside = ASIDE;
     this.right = reach;
   }
 
   /**
    * Her right hand goes to a spot of the world and, once there, stays on it exactly. pinch: how far she holds
-   * something flat; closed: how far she closes instead round something as thick as a glass. Call every frame.
+   * something flat; closed: how far she closes instead round something as thick as a glass; aside: how far out her
+   * elbow goes. Call every frame.
    */
-  grasp(point: THREE.Vector3, ahead: THREE.Vector3, inward: THREE.Vector3, pinch: number, closed?: number) {
+  grasp(point: THREE.Vector3, ahead: THREE.Vector3, inward: THREE.Vector3, pinch: number, closed?: number, aside = ASIDE) {
     this.grasped = { point, ahead, inward, pinch, closed };
+    this.aside = aside;
   }
 
   let() {
@@ -204,7 +211,7 @@ export class Actor {
     this.share = THREE.MathUtils.damp(this.share, this.right || this.grasped ? 1 : 0, 6, dt);
     // down at the floor her elbow is behind her hand, or the wrist would have to bend like nobody's
     const low = THREE.MathUtils.smoothstep(-this.hand.y, 0, 0.45);
-    this.grip.elbow!.set(0.55, -1 + 1.2 * low, 0.1 + low).applyQuaternion(model.quaternion);
+    this.grip.elbow!.set(this.aside, -1 + 1.2 * low, 0.1 + low).applyQuaternion(model.quaternion);
     if (this.grasped) {
       const { ahead, inward, pinch, closed } = this.grasped;
       this.grip.ahead.copy(ahead);

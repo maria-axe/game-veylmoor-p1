@@ -5,7 +5,8 @@ import { carolMood, carolVoice } from '../audio/voice';
 import type { Input } from '../input/input';
 import type { Seat } from '../core/interaction';
 import { letPageIn } from '../core/let-page-in';
-import { prepareBody } from './carol-body';
+import { prepareBody, type Pieces } from './carol-body';
+import { Pyjamas } from './pyjamas';
 import { burden } from './burden';
 import { CarolAnimation, type Pose } from './carol-animation';
 import { CarolFace } from './carol-face';
@@ -75,6 +76,8 @@ export class Carol {
   private isFirstPerson = true;
   private head?: THREE.Object3D;
   private hair: THREE.Object3D[] = [];
+  private pyjamas?: Pyjamas;
+  private pieces?: Pieces;
   /** Seconds since the player last moved the view. */
   private unlooked = 0;
   /** How far the drawn body still is from the capsule after getting up. */
@@ -105,7 +108,7 @@ export class Carol {
       node.castShadow = node.receiveShadow = true;
       node.frustumCulled = false;
     });
-    const pieces = prepareBody(body);
+    const pieces = (this.pieces = prepareBody(body));
     this.hair = [pieces.hair, pieces.scalp];
     thinShadow(pieces.hair, 0.25);
     await letPageIn();
@@ -117,6 +120,18 @@ export class Carol {
     body.position.y = -(HALF + RADIUS);
     this.model.add(body);
     measureAsOne(this.model, this.model.position, 2);
+  }
+
+  /** Puts her in what she sleeps in, fetched only for this. */
+  async wearPyjamas() {
+    await this.ready;
+    this.pyjamas ??= await Pyjamas.load(this.pieces!);
+  }
+
+  /** Back in her own clothes. */
+  dress() {
+    this.pyjamas?.takeOff();
+    this.pyjamas = undefined;
   }
 
   get position() {
@@ -294,6 +309,7 @@ export class Carol {
     this.model.position.copy(position);
     this.model.position.y = isSeated ? this.seatedHeight(position.y) : position.y + HALF + RADIUS;
     this.model.rotation.set(tilt.x, heading, tilt.y, 'YXZ');
+    this.pyjamas?.setInBed(pose === 'lie' || pose === 'wake');
     this.animation?.setPose(pose);
     this.animation?.setPace(speed);
     this.animation?.update(dt, hand ? { Left: hand, Right: hand } : undefined, hand ? { Left: 0, Right: share } : undefined);
@@ -304,6 +320,7 @@ export class Carol {
   /** How frightened she looks and how far she screams, from 0 to 1. */
   showFear(fear: number, scream = 0, isAtOnce = false) {
     this.face?.show(fear, scream, isAtOnce);
+    this.animation?.feel(fear, scream, isAtOnce);
   }
 
   /** What else her face says; null for nothing. */
@@ -369,6 +386,7 @@ export class Carol {
   seeAsHer(isHers: boolean) {
     this.hideHead(isHers);
     this.ownEyes?.show(isHers);
+    this.pyjamas?.setSeen(!isHers);
   }
 
   /** Which foot she has put down last. */

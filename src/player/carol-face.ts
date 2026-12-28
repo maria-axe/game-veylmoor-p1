@@ -10,7 +10,7 @@ import { speak } from './mouth';
  */
 
 /** How far the jaw drops in a scream and at the loudest of what she says, in radians. */
-const [DROP, SAID, GASP] = [0.4, 0.15, 0.035];
+const [DROP, SAID, GASP] = [0.47, 0.15, 0.085];
 /** How long a blink takes, in seconds. */
 const BLINK = 0.46;
 /** How far her brows are eased up at rest. */
@@ -47,29 +47,49 @@ function moveLids(p: THREE.Vector3, close: number, isLash: boolean, move: THREE.
 /** Where a point is: how far to the front, how far out and on which side. */
 const placeOf = (p: THREE.Vector3) => ({ front: smoothstep(p.z, 0.045, 0.072), out: Math.abs(p.x), side: Math.sign(p.x) });
 
-/** The brows raised most at their inner ends and drawn together, the corners of the mouth drawn back. */
+/**
+ * Fear: the brows go up and are drawn together at once, which tells it from mere surprise; the lips are stretched
+ * tight to the sides, the lower ones off the teeth, and the nostrils open.
+ */
 const fright: Bend = (p, move) => {
   const { front, out, side } = placeOf(p);
-  const inner = 1 - smoothstep(out, 0.008, 0.05);
-  const brow = bump(p.y, FACE.brows + 0.002, 0.0115) * front;
+  const inner = 1 - smoothstep(out, 0.01, 0.046);
+  const brow = bump(p.y, FACE.brows + 0.003, 0.0125) * front * (1 - smoothstep(out, 0.052, 0.066));
   // level or rising inwards: falling inwards they would look angry
-  move.y += brow * (0.002 + 0.0052 * inner);
-  move.x -= brow * side * 0.0014 * bump(out, 0.016, 0.012);
-  const corner = front * bump(p.y, FACE.lips, 0.011) * bump(out, FACE.mouth, 0.011);
-  move.x += side * corner * 0.0012;
-  move.y -= corner * 0.0012;
+  move.y += brow * (0.0026 + 0.0062 * inner);
+  move.x -= brow * side * 0.0034 * bump(out, 0.017, 0.013);
+  move.z += brow * 0.0012 * bump(out, 0.009, 0.008);
+  const corner = front * bump(p.y, FACE.lips - 0.001, 0.012) * bump(out, FACE.mouth, 0.013);
+  const share = side > 0 ? 1 : 0.85;
+  move.x += side * corner * 0.0046 * share;
+  move.y -= corner * 0.0024 * share;
+  move.z -= corner * 0.0016;
+  // the lips thinner for being stretched
+  const lips = front * bump(p.y, FACE.lips, 0.011) * (1 - smoothstep(out, 0.014, 0.026));
+  move.z -= lips * 0.0014;
+  move.y -= front * 0.0016 * bump(p.y, FACE.lips - 0.007, 0.006) * (1 - smoothstep(out, 0.01, 0.024));
+  // the cheeks are drawn back with them, and the nostrils flare
+  move.x += side * front * 0.0014 * bump(out, 0.036, 0.012) * bump(p.y, FACE.lips + 0.004, 0.016);
+  move.x += side * 0.0011 * front * bump(out, 0.013, 0.005) * bump(p.y, FACE.lips + 0.0245, 0.006);
 };
 
-/** A tall round mouth, the cheeks drawn long, the brows as high as they go; the jaw is a bone. */
+/** The mouth torn open, the upper teeth bare and the cheeks pushed up; the jaw is a bone. */
 const scream: Bend = (p, move) => {
   const { front, out, side } = placeOf(p);
-  const lips = front * bump(p.y, FACE.lips - 0.001, 0.016) * smoothstep(out, 0, 0.018) * (1 - smoothstep(out, 0.024, 0.044));
-  move.x -= side * 0.0062 * lips;
-  move.z += 0.002 * lips;
-  // the upper lip bares the teeth a little
-  move.y += front * 0.0022 * bump(p.y, FACE.lips + 0.006, 0.007) * (1 - smoothstep(out, 0.008, 0.02));
-  move.z -= front * 0.0026 * bump(out, 0.041, 0.012) * bump(p.y, FACE.lips + 0.01, 0.016);
-  move.y += front * bump(p.y, FACE.brows + 0.003, 0.0125) * (0.0022 + 0.0028 * (1 - smoothstep(out, 0.01, 0.034))) * (1 - smoothstep(out, 0.052, 0.066));
+  const inner = 1 - smoothstep(out, 0.01, 0.046);
+  const corner = front * bump(p.y, FACE.lips - 0.002, 0.014) * bump(out, FACE.mouth, 0.012);
+  // longer than the grin of fear, or it would show the gaps behind the teeth
+  move.x -= side * corner * 0.0024;
+  // bares the teeth
+  move.y += front * 0.0036 * bump(p.y, FACE.lips + 0.006, 0.008) * (1 - smoothstep(out, 0.012, 0.026));
+  // the folds from the nose to the mouth, the cheeks above them full
+  const cheek = front * bump(out, 0.034, 0.012) * bump(p.y, FACE.lips + 0.03, 0.014);
+  move.y += cheek * 0.0026;
+  move.z += cheek * 0.0018;
+  move.z -= front * 0.0022 * bump(out, 0.041, 0.012) * bump(p.y, FACE.lips + 0.006, 0.014);
+  const brow = front * bump(p.y, FACE.brows + 0.003, 0.0125) * (1 - smoothstep(out, 0.052, 0.066));
+  move.y += brow * (0.0014 + 0.0024 * inner);
+  move.x -= brow * side * 0.0012 * bump(out, 0.017, 0.013);
 };
 
 /** The lips drawn in and forward, as for an "o". */
@@ -81,7 +101,7 @@ const round: Bend = (p, move) => {
 };
 
 /** The lids, and then what bends the rest: in the order of the shares in update. */
-const LIDS = { shut: 1, wide: -0.24 };
+const LIDS = { shut: 1, wide: -0.36 };
 const SHAPES: Bend[] = [fright, scream, round, ...Object.values(EXPRESSIONS)];
 
 interface Joint {

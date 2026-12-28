@@ -34,6 +34,8 @@ The drink and the book, from walking up to it, are seen through her eyes; everyt
   under it as far as there is room, and the thumb stays on top. Its place is beyond the end of the row, which `bookRow` never passes.
 - `player/face-relief.ts` lights each shape of the face as it bends.
 - The one who calls Carol, in the dream and through the television, is "her grandmother", always with the same voice (changed 2026-12-27).
+- In the whole film she wears pyjamas (`player/pyjamas.ts`): a blue strappy top with a soft V neckline, short navy shorts and cream plush slippers, off while she is in bed.
+  They are fetched only for a new game, and she is in her own clothes when the player takes over.
 - Her hair is that of the model: brown, half tied up in a bun, a few loose strands before her face. Its fine edges are smoothed by the
   samples of each pixel (`player/carol-body.ts`).
 - Her blanket and the turned-down sheet (`film/props/bedding.ts`) lie as worked out once by a cloth simulation over a body and

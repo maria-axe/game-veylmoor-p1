@@ -7,3 +7,6 @@ Changed here: the bones renamed and reduced, the pieces joined into ten and thei
 smaller size, the skin that the clothes hide evened out, and a walk and a run added.
 
 The walk and the run come from a model by Grab3D (CC0 1.0 Universal, AI-assisted).
+
+pyjamas.glb: made for the game on the model above, whose shirt and trousers gave the shape of the top and the shorts
+(CC BY 4.0, hammer.gamedev). The bare legs come from MakeHuman's base mesh and targets (CC0 1.0 Universal).

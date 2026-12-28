@@ -19,6 +19,10 @@ menus and action prompts.
         carol-animation.ts, follow-camera.ts
         carol-body.ts          the pieces of her model and their materials
         skeleton.ts            which bones the poses set; hands and face have their own say
+        posture.ts             how she holds herself: shoulders hanging, a soft back
+        flinch.ts              what fear does to her body: a start, and then tense
+        palm.ts                which way a hand faces, and how it lies on her thigh
+        pyjamas.ts             what she wears in the opening film, and the skin it leaves bare
         burden.ts, carrying.ts what she holds (arms, left hand, right hand, wrist cord) and how she holds it
         pendulum.ts            a weight on a cord: what hangs from her wrist
       world/

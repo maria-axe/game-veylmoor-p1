@@ -47,6 +47,7 @@ export function createOpening(stage: Stage, carol: Carol, { renderer, scene, cam
       lens?.dispose();
       camera.updateProjectionMatrix();
       carol.release();
+      carol.dress();
       carol.teleport(EDGE.x, EDGE.z, EDGE.heading);
       closeFilmScreen(1.8);
       onEnd();
@@ -62,7 +63,8 @@ export function createOpening(stage: Stage, carol: Carol, { renderer, scene, cam
     update: (dt: number) => film.update(dt),
     /** Draws it through the lens of the film. */
     render: () => (lens ? lens.render(scene, camera, film.focus) : renderer.render(scene, camera)),
-    prepare: crew.loadSounds,
+    /** Fetches what only the film needs: its sounds, and what she wears in it. */
+    prepare: () => Promise.all([crew.loadSounds(), carol.wearPyjamas()]),
     play(then: () => void) {
       onEnd = then;
       // while developing, ?film=kitchen@6 starts six seconds into that scene

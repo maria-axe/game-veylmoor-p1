@@ -16,6 +16,8 @@ The model textures were reduced to 512 px (except the bed and the sofa).
 
 `carol/carol.glb`: "Hight Quality Realistic Girl Character" by hammer.gamedev, CC BY 4.0; what was changed is in its own LICENSE.txt.
 Her walk and run come from a model by Grab3D (CC0 1.0, AI-assisted), who also made `man/man.glb`.
+`carol/pyjamas.glb`: made for the game. The top and the shorts follow the shape of her shirt and trousers (same author and
+licence as `carol.glb`); the bare legs are those of MakeHuman's base mesh, CC0 1.0 (http://www.makehumancommunity.org/).
 
 `vehicles/*.glb`: cars and motorbike from Mint (https://mint.gg/free-3d-models), published there as
 CC0 1.0. Each file name is the model name on the site.

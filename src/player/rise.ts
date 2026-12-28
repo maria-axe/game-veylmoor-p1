@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { aim } from './carol-hands';
 import { bendLimb } from './limb';
+import { onThigh, readPalm, turnPalm } from './palm';
 import { bodyBones } from './skeleton';
 import { tip } from './tip';
 
 /** Seconds she sits on the edge of the bed, and seconds she takes to get up. */
 const [SITS, RISES] = [1.5, 1.9];
 export const RISE_SECONDS = SITS + RISES;
+/** When her hands leave her thighs. */
+export const STRAIGHTENS = SITS + 0.42 * RISES;
 /** The hips when seated: their height, and how far behind her heels. */
 const [LOW, BEHIND] = [0.63, 0.37];
 const PER_SECOND = 20;
@@ -31,6 +34,7 @@ export function createRiseClip(model: THREE.Object3D) {
     out: side === 'Left' ? 1 : -1,
     ankle: place(`${side}Foot`),
     toes: place(`${side}ToeBase`).sub(place(`${side}Foot`)),
+    own: readPalm(model, side),
   }));
 
   const reach = (root: string, joint: string, end: string, spot: THREE.Vector3, way: THREE.Vector3) => bendLimb(bone(root), bone(joint), bone(end), spot, way);
@@ -56,26 +60,16 @@ export function createRiseClip(model: THREE.Object3D) {
     for (const part of ['Spine02', 'Spine01', 'Spine']) tip(bone(part), 1, 0, 0, lean * 0.15 + 0.05 * (1 - up) + breath);
     // looking at the floor before her, then ahead
     tip(bone('neck'), 1, 0, 0, 0.16 * (1 - up) - lean * 0.45);
-    for (const { side, out, ankle, toes } of sides) {
+    for (const { side, out, ankle, toes, own } of sides) {
       reach(`${side}UpLeg`, `${side}Leg`, `${side}Foot`, ankle, new THREE.Vector3(out * 0.06, 0, 1));
       aim(bone(`${side}Foot`), bone(`${side}ToeBase`), toes.clone());
       // the hands lie on her thighs and leave them as she straightens
-      const [hip, knee] = [place(`${side}UpLeg`), place(`${side}Leg`)];
-      const thigh = knee.clone().sub(hip);
-      const lap = hip.clone().addScaledVector(thigh, side === 'Left' ? 0.56 : 0.66);
-      const above = new THREE.Vector3(0, 1, 0.0).addScaledVector(thigh, -thigh.y / thigh.lengthSq()).normalize();
-      lap.addScaledVector(above, 0.105).add(new THREE.Vector3(out * 0.025, 0, -0.03));
-      const shoulder = place(`${side}Arm`);
-      const hang = shoulder.clone().add(new THREE.Vector3(out * 0.055, -0.455, 0.03));
+      const { wrist, fingers, palm } = onThigh(model, side, side === 'Left' ? 0.43 : 0.52);
+      const hang = place(`${side}Arm`).add(new THREE.Vector3(out * 0.055, -0.485, 0.05));
       const off = smootherstep(s, 0.42, 0.95);
-      reach(`${side}Arm`, `${side}ForeArm`, `${side}Hand`, lap.lerp(hang, off), new THREE.Vector3(out * 0.75, -0.25, -1));
-      const wrist = place(`${side}Hand`);
-      const elbow = place(`${side}ForeArm`);
-      // the file has the hand in line with the forearm: it is laid along the thigh
-      const forearm = wrist.sub(elbow).normalize();
-      const fingers = thigh.normalize().add(new THREE.Vector3(out * -0.2, 0, 0)).lerp(forearm, off).normalize();
-      const axis = forearm.clone().cross(fingers).normalize();
-      if (axis.lengthSq() > 0.5) tip(bone(`${side}Hand`), axis.x, axis.y, axis.z, forearm.angleTo(fingers));
+      reach(`${side}Arm`, `${side}ForeArm`, `${side}Hand`, wrist.lerp(hang, off), new THREE.Vector3(out * 0.75, -0.25, -1));
+      const forearm = place(`${side}Hand`).sub(place(`${side}ForeArm`)).normalize();
+      bone(`${side}Hand`).quaternion.copy(turnPalm(bone(`${side}Hand`), own, fingers.lerp(forearm, off), palm.lerp(new THREE.Vector3(-out, 0, -0.15), off)));
     }
     bones.forEach((node, i) => turns[i].push(...node.quaternion.toArray()));
     places.push(...hips.position.toArray());

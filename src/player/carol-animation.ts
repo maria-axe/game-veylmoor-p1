@@ -1,10 +1,14 @@
 import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { aim, CarolHands, type Grips, type Side } from './carol-hands';
-import { createRiseClip } from './rise';
+import { createRiseClip, STRAIGHTENS } from './rise';
 import { createSeizedClip } from './seized';
 import { createFilmClip, type FilmPose } from './film-poses';
+import { Flinch } from './flinch';
 import { Gaze } from './gaze';
+import { bendLimb } from './limb';
+import { onThigh, readPalm, turnPalm } from './palm';
+import { relax } from './posture';
 import { bodyBones } from './skeleton';
 import { tip } from './tip';
 
@@ -16,23 +20,47 @@ const [WALKED, RAN] = [1.6, 5.8];
 const IDLE_SECONDS = 12;
 
 /**
- * The file has no idle animation: lower the arms of the bind pose, the elbows a little bent and never
- * alike, and breathe. She does not stand like a post: the trunk drifts, and the head goes against it.
+ * The file has no idle animation: lower the arms of the bind pose, the elbows a little bent and never alike, and
+ * breathe. She does not stand like a post: the trunk drifts, and the head goes against it. isAtEase: her weight is on one
+ * leg, that hip higher and the shoulder over it lower, the other knee loose; it goes a little from foot to foot.
  */
-export function createIdleClip(model: THREE.Object3D) {
+export function createIdleClip(model: THREE.Object3D, isAtEase = false) {
   const bone = (name: string) => model.getObjectByName(name)!;
+  const place = (name: string) => bone(name).getWorldPosition(new THREE.Vector3());
+  model.updateMatrixWorld(true);
   for (const [side, x] of [['Left', 1], ['Right', -1]] as const) {
     aim(bone(`${side}Arm`), bone(`${side}ForeArm`), new THREE.Vector3(x * 0.15, -1, x > 0 ? -0.1 : -0.04));
-    aim(bone(`${side}ForeArm`), bone(`${side}Hand`), new THREE.Vector3(x * 0.02, -1, x > 0 ? 0.2 : 0.27));
+    aim(bone(`${side}ForeArm`), bone(`${side}Hand`), new THREE.Vector3(x * (isAtEase ? -0.06 : 0.02), -1, (x > 0 ? 0.2 : 0.27) + (isAtEase ? 0.12 : 0)));
   }
-  const tracks: THREE.KeyframeTrack[] = [];
-  const moving = new Map(['Spine02', 'Spine01', 'neck', 'Head', 'LeftArm', 'RightArm'].map((name) => [name, { rest: bone(name).quaternion.clone(), values: [] as number[] }]));
+  const bones = bodyBones(model);
+  const rest = bones.map((node) => node.quaternion.clone());
+  const hips = bone('Hips');
+  const [home, middle] = [hips.position.clone(), place('Hips')];
+  // the loose foot is a little ahead and turned out
+  const feet = (['Left', 'Right'] as const).map((side) => ({
+    side,
+    ankle: place(`${side}Foot`).add(side === 'Left' ? new THREE.Vector3(0.025, 0, 0.055) : new THREE.Vector3()),
+    toes: place(`${side}ToeBase`).sub(place(`${side}Foot`)).applyAxisAngle(new THREE.Vector3(0, 1, 0), side === 'Left' ? 0.22 : -0.1),
+  }));
   const times = Array.from({ length: IDLE_SECONDS * 4 + 1 }, (_, i) => i / 4);
+  const turns = bones.map(() => [] as number[]);
+  const places: number[] = [];
   for (const t of times) {
-    const round = (turns: number, late = 0) => Math.sin((t / IDLE_SECONDS) * Math.PI * 2 * turns - late);
-    for (const [name, { rest }] of moving) bone(name).quaternion.copy(rest);
+    const round = (count: number, late = 0) => Math.sin((t / IDLE_SECONDS) * Math.PI * 2 * count - late);
+    bones.forEach((node, i) => node.quaternion.copy(rest[i]));
+    hips.position.copy(home);
     const breath = (1 - Math.cos((t / 4) * Math.PI * 2)) / 2;
     const [aside, turn] = [0.014 * round(1) + 0.006 * round(2, 1), 0.03 * round(1, 0.8)];
+    // how much of her weight is on her right leg
+    const weight = isAtEase ? 0.86 + 0.14 * round(1, 0.4) : 0;
+    if (isAtEase) {
+      hips.position.copy(hips.parent!.worldToLocal(middle.clone().add(new THREE.Vector3(-0.036 * weight, -0.012, -0.006))));
+      tip(hips, 0, 0, 1, -0.095 * weight);
+      tip(hips, 0, 1, 0, 0.07 * weight);
+      for (const [part, back] of [['Spine02', 0.065], ['Spine01', 0.055], ['Spine', 0.03]] as const) tip(bone(part), 0, 0, 1, back * weight);
+      tip(bone('Spine01'), 0, 1, 0, -0.05 * weight);
+      tip(bone('Head'), 0, 0, 1, -0.045 * weight);
+    }
     tip(bone('Spine02'), 0, 0, 1, aside);
     tip(bone('Spine02'), 0, 1, 0, turn);
     tip(bone('Spine01'), 1, 0, 0, -0.022 * breath);
@@ -40,18 +68,24 @@ export function createIdleClip(model: THREE.Object3D) {
     tip(bone('neck'), 1, 0, 0, 0.014 * breath + 0.012 * round(2, 2));
     tip(bone('Head'), 0, 1, 0, -turn * 0.9 + 0.035 * round(1, 2.5));
     for (const [side, late] of [['Left', 0.6], ['Right', 1.5]] as const) tip(bone(`${side}Arm`), 1, 0, 0, 0.018 * round(3, late));
-    for (const [name, { values }] of moving) values.push(...bone(name).quaternion.toArray());
+    if (isAtEase) {
+      // the shoulders rise a little with each breath and sink again
+      for (const [side, x] of [['Left', 1], ['Right', -1]] as const) tip(bone(`${side}Shoulder`), 0, 0, 1, x * 0.02 * breath);
+      for (const { side, ankle, toes } of feet) {
+        bendLimb(bone(`${side}UpLeg`), bone(`${side}Leg`), bone(`${side}Foot`), ankle, new THREE.Vector3(side === 'Left' ? 0.14 : -0.06, 0, 1));
+        aim(bone(`${side}Foot`), bone(`${side}ToeBase`), toes.clone());
+      }
+    }
+    bones.forEach((node, i) => turns[i].push(...node.quaternion.toArray()));
+    places.push(...hips.position.toArray());
   }
-  for (const [name, { rest, values }] of moving) {
-    bone(name).quaternion.copy(rest);
-    tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values));
-  }
+  bones.forEach((node, i) => node.quaternion.copy(rest[i]));
+  hips.position.copy(home);
   model.updateMatrixWorld(true);
-  for (const node of bodyBones(model)) {
-    if (!moving.has(node.name)) tracks.push(new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, [0], node.quaternion.toArray()));
-    tracks.push(new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()));
-  }
-  return new THREE.AnimationClip('idle', IDLE_SECONDS, tracks);
+  return new THREE.AnimationClip('idle', IDLE_SECONDS, [
+    ...bones.map((node, i) => new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, times, turns[i])),
+    ...bones.map((node) => (node === hips ? new THREE.VectorKeyframeTrack('Hips.position', times, places) : new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()))),
+  ]);
 }
 
 const SIT_SECONDS = 12;
@@ -76,6 +110,8 @@ function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge' | 'drive') 
   tip(bone('Spine'), 0, 1, 0, 0.05);
   point('neck', 'Head', 0.03, 1, lounging ? 0.08 : 0.04);
 
+  const palms = { Left: readPalm(model, 'Left'), Right: readPalm(model, 'Right') };
+
   // legs: knees (thigh), shins and feet of each side
   const legs: Record<'Left' | 'Right', number[][]> = driving
     ? { Left: [[0.16, -0.14, 1], [0.02, -0.8, 0.6], [0.06, -0.45, 1]], Right: [[-0.1, -0.18, 1], [0.02, -0.72, 0.7], [-0.04, -0.4, 1]] }
@@ -97,6 +133,12 @@ function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge' | 'drive') 
     point(`${side}Foot`, `${side}ToeBase`, foot[0], foot[1], foot[2]);
     point(`${side}Arm`, `${side}ForeArm`, upper[0], upper[1], upper[2]);
     point(`${side}ForeArm`, `${side}Hand`, fore[0], fore[1], fore[2]);
+    if (driving || lounging) continue;
+    // her hands lie on her thighs, one further out than the other
+    const out = side === 'Left' ? 1 : -1;
+    const { wrist, fingers, palm } = onThigh(model, side, side === 'Left' ? 0.42 : 0.52);
+    bendLimb(bone(`${side}Arm`), bone(`${side}ForeArm`), bone(`${side}Hand`), wrist, new THREE.Vector3(out * 0.7, -0.3, -1));
+    bone(`${side}Hand`).quaternion.copy(turnPalm(bone(`${side}Hand`), palms[side], fingers, palm));
   }
 
   // what moves while she sits: breathing every 4 s, the head wandering over 12 s
@@ -158,8 +200,9 @@ export class CarolAnimation {
   private still: THREE.AnimationAction;
   private stride = 1;
   private gaze: Gaze;
-  /** The bones she bent forward with, as the clips left them. */
-  private stooped: [THREE.Object3D, THREE.Quaternion][] = [];
+  private flinch = new Flinch();
+  /** The bones she bent or started with, as the clips left them. */
+  private bent: [THREE.Object3D, THREE.Quaternion][] = [];
   /** How high the hips are above the feet when standing. */
   readonly hipHeight: number;
 
@@ -183,7 +226,9 @@ export class CarolAnimation {
     const walk = clip('walk');
     const run = clip('run');
     this.hands = new CarolHands(gltf.scene);
-    const idle = createIdleClip(gltf.scene);
+    relax(gltf.scene, [walk, run]);
+    const still = createIdleClip(gltf.scene);
+    const idle = createIdleClip(gltf.scene, true);
     gltf.scene.updateMatrixWorld(true);
     this.hipHeight = gltf.scene.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3()).y;
     this.mixer = new THREE.AnimationMixer(gltf.scene);
@@ -205,7 +250,7 @@ export class CarolAnimation {
     this.actions.rise.clampWhenFinished = this.actions.seized.clampWhenFinished = true;
     this.gaze = new Gaze(gltf.scene);
     this.actions.idle.play();
-    this.still = this.mixer.clipAction(idle.clone()).setEffectiveWeight(0).play();
+    this.still = this.mixer.clipAction(still).setEffectiveWeight(0).play();
     this.setPace(walkSpeed, runSpeed);
   }
 
@@ -252,6 +297,11 @@ export class CarolAnimation {
     return time > 0.19 && time < 0.5 ? 0 : 1;
   }
 
+  /** How frightened she is and how far she screams, from 0 to 1: she starts, unless she is so at once. */
+  feel(fear: number, scream: number, isAtOnce: boolean) {
+    this.flinch.feel(fear, scream, isAtOnce);
+  }
+
   /** Call after update: turns her head to a spot in the world; null looks ahead again. */
   lookAt(dt: number, spot: THREE.Vector3 | null, heading: number) {
     this.gaze.update(dt, spot, heading);
@@ -271,7 +321,7 @@ export class CarolAnimation {
     const across = new THREE.Vector3(1, 0, 0).applyQuaternion(scene.getWorldQuaternion(new THREE.Quaternion()));
     const bend = (name: string, angle: number) => {
       const bone = scene.getObjectByName(name)!;
-      this.stooped.push([bone, bone.quaternion.clone()]);
+      this.bent.push([bone, bone.quaternion.clone()]);
       tip(bone, across.x, across.y, across.z, angle * share);
     };
     let all = 0;
@@ -290,13 +340,17 @@ export class CarolAnimation {
   update(dt: number, grips?: Grips, carrying?: Record<Side, number>, stoop = 0) {
     this.hands.lower();
     this.gaze.release();
-    for (const [bone, turn] of this.stooped.splice(0)) bone.quaternion.copy(turn);
+    for (const [bone, turn] of this.bent.splice(0).reverse()) bone.quaternion.copy(turn);
     const { walk } = this.actions;
     const share = walk.weight ? walk.getEffectiveWeight() / walk.weight : 0;
     walk.weight = this.stride;
     this.still.weight = walk.isRunning() || walk.paused ? share * (1 - this.stride) : 0;
     this.mixer.update(dt);
     this.stoop(stoop);
+    const isStanding = this.pose === 'idle' || this.pose === 'walk' || this.pose === 'run';
+    this.flinch.update(dt, this.gltf.scene, isStanding, (bone) => this.bent.push([bone, bone.quaternion.clone()]));
+    const isOnLap = this.pose === 'sit' || (this.pose === 'rise' && this.actions.rise.time < STRAIGHTENS);
+    this.hands.settle(dt, isOnLap);
     if (grips && carrying) this.hands.carry(grips, carrying);
     else if (grips) this.hands.hold(grips, 1 - Math.exp(-7 * dt));
     else this.hands.letGo(dt);

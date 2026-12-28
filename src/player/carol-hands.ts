@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { type Palm, readPalm, turnPalm } from './palm';
 
 /** Her hands: where they go to hold something, and how their fingers close on it. */
 
@@ -40,12 +41,20 @@ type Thumb = [Way, Way, Way];
 interface Hold {
   fingers: number[][];
   thumb: Thumb;
+  /** How far each finger leans to the side of the thumb, in radians. */
+  spread?: number[];
 }
-type HoldName = 'wheel' | 'fist' | 'flat' | 'cup';
+type HoldName = 'wheel' | 'fist' | 'flat' | 'cup' | 'lap';
 
 /** Hanging by her side the fingers are never straight, the last ones least of all. */
 const LOOSE: Hold = { fingers: [[0.16, 0.3, 0.16], [0.24, 0.36, 0.2], [0.3, 0.4, 0.22], [0.34, 0.42, 0.24]], thumb: [[0.22, 0.8, 0.55], [0.25, 0.92, 0.3], [0.35, 0.92, 0.15]] };
 const FLAT: Hold = { fingers: [[-0.05, 0.03, 0.03], [-0.05, 0.03, 0.03], [-0.04, 0.04, 0.03], [-0.04, 0.05, 0.04]], thumb: [[0.78, 0.6, 0.15], [0.35, 0.93, 0], [-0.03, 1, 0]] };
+/** Lying at ease on her thighs: curved over them, the last fingers more, and a little apart. */
+const LAP: Hold = {
+  fingers: [[0.09, 0.22, 0.12], [0.13, 0.27, 0.15], [0.18, 0.31, 0.17], [0.23, 0.34, 0.19]],
+  thumb: [[0.3, 0.75, 0.55], [0.3, 0.92, 0.22], [0.38, 0.92, 0.08]],
+  spread: [0.07, 0.015, -0.05, -0.13],
+};
 const THUMBS: Record<'wheel' | 'fist' | 'cup', Thumb> = {
   wheel: [[0.45, 0.51, 0.73], [0.72, 0.62, -0.3], [-0.13, 0.84, -0.4]],
   fist: [[0.55, 0.55, 0.6], [0.75, 0.5, -0.4], [0.15, 0.5, -0.85]],
@@ -55,17 +64,18 @@ const THUMBS: Record<'wheel' | 'fist' | 'cup', Thumb> = {
 /** The same, worked out for one hand: how each part of the thumb is turned. */
 interface Bent {
   fingers: number[][];
+  spread?: number[];
   thumb: THREE.Quaternion[];
 }
 
 interface Hand {
   bone: THREE.Object3D;
   rest: THREE.Quaternion;
-  /** The way the fingers point, the palm faces and the thumb lies, as the hand bone sees them. */
-  fingers: THREE.Vector3;
-  palm: THREE.Vector3;
+  own: Palm;
   /** What the fingers bend about. */
   bend: THREE.Vector3;
+  /** What they lean to the side of the thumb about. */
+  lean: THREE.Vector3;
   joints: THREE.Object3D[][];
   thumbs: THREE.Object3D[];
   /** Half way down the forearm, which turns with the wrist. */
@@ -93,6 +103,8 @@ export class CarolHands {
   private fist: Record<Side, number> = { Left: 0, Right: 0 };
   private flat = 0;
   private isCup = false;
+  /** How far the hands lie on her thighs, from 0 to 1. */
+  private lap = 0;
   /** The arms as the clips left them, before they were lifted to carry something. */
   private lifted: [THREE.Object3D, THREE.Quaternion][] = [];
 
@@ -108,19 +120,17 @@ export class CarolHands {
     const hand = bone('Hand');
     const at = (name: string) => hand.worldToLocal(bone(name).getWorldPosition(new THREE.Vector3()));
     const joints = FINGERS.map((name) => [1, 2, 3].map((k) => bone(`Hand${name}${k}`)));
-    const fingers = at('HandMiddle1').normalize();
-    const over = at('HandIndex1').sub(at('HandPinky1'));
-    over.addScaledVector(fingers, -over.dot(fingers)).normalize();
-    // out of the palm, whichever hand it is
-    const palm = new THREE.Vector3().crossVectors(fingers, over).multiplyScalar(side === 'Left' ? 1 : -1);
+    const own = readPalm(this.model, side);
+    const { fingers, palm, across: over } = own;
     const thumbs = [1, 2, 3].map((k) => bone(`HandThumb${k}`));
     const [root, knuckle, last] = [1, 2, 3].map((k) => at(`HandThumb${k}`));
     // the last part has no bone at its end, and goes on as the one before
     const parts = [knuckle.clone().sub(root), last.clone().sub(knuckle), last.clone().sub(knuckle)].map((part) => part.normalize());
-    const isBent = ({ fingers: bends, thumb }: Hold): Bent => {
+    const isBent = ({ fingers: bends, thumb, spread }: Hold): Bent => {
       const whole = new THREE.Quaternion();
       return {
         fingers: bends,
+        spread,
         thumb: thumb.map(([out, along, across], k) => {
           const wanted = new THREE.Vector3().addScaledVector(palm, out).addScaledVector(fingers, along).addScaledVector(over, across).normalize();
           const own = new THREE.Quaternion().setFromUnitVectors(parts[k], wanted.applyQuaternion(whole.clone().invert()));
@@ -134,9 +144,9 @@ export class CarolHands {
     return {
       bone: hand,
       rest: hand.quaternion.clone(),
-      fingers,
-      palm,
+      own,
       bend: new THREE.Vector3().crossVectors(fingers, palm).normalize(),
+      lean: new THREE.Vector3().crossVectors(fingers, over).normalize(),
       joints,
       thumbs,
       twist: bone('ForeArmTwist'),
@@ -146,8 +156,10 @@ export class CarolHands {
         fist: isBent({ fingers: round(THIN.middle), thumb: THUMBS.fist }),
         cup: isBent({ fingers: round(AROUND.middle), thumb: THUMBS.cup }),
         flat: isBent(FLAT),
+        lap: isBent(LAP),
       },
       loose: isBent(LOOSE),
+
     };
   }
 
@@ -164,10 +176,15 @@ export class CarolHands {
       [hand.holds.flat, flat],
     ];
     const used = shares.reduce((sum, [, share]) => sum + share, 0);
-    const still = Math.max(0, 1 - used);
+    const free = Math.max(0, 1 - used);
+    const still = free * (1 - this.lap);
+    shares.push([hand.holds.lap, free * this.lap]);
     hand.joints.forEach((finger, i) => finger.forEach((joint, k) => {
       const angle = shares.reduce((all, [hold, share]) => all + hold.fingers[i][k] * share, hand.loose.fingers[i][k] * still);
       joint.quaternion.setFromAxisAngle(hand.bend, angle);
+      if (k > 0) return;
+      const aside = shares.reduce((all, [hold, share]) => all + (hold.spread?.[i] ?? 0) * share, 0);
+      if (aside) joint.quaternion.premultiply(turn.setFromAxisAngle(hand.lean, aside));
     }));
     hand.thumbs.forEach((joint, k) => {
       joint.quaternion.copy(hand.loose.thumb[k]);
@@ -193,9 +210,15 @@ export class CarolHands {
     this.shape(side);
   }
 
+  /** Lays the fingers on her thighs, or takes them off. Call before the rest. */
+  settle(dt: number, isOnLap: boolean) {
+    const before = this.lap;
+    this.lap = THREE.MathUtils.damp(before, isOnLap ? 1 : 0, 8, dt);
+    if (Math.abs(this.lap - before) > 1e-4) for (const side of SIDES) this.shape(side);
+  }
+
   /** Holds what she carries over whatever her arms are doing; the share of each grows to 1 as she takes hold. */
   carry(grips: Grips, shares: Record<Side, number>) {
-    this.isHolding = true;
     for (const side of SIDES) {
       const share = shares[side];
       if (side === 'Right') {
@@ -204,16 +227,14 @@ export class CarolHands {
       }
       this.close(side, share * (grips[side].closed ?? 1), grips[side].fist);
       if (share < 0.01) {
-        const { bone, rest } = this.hands[side];
-        bone.quaternion.copy(rest);
         this.twist(side);
         continue;
       }
-      for (const part of ['Arm', 'ForeArm']) {
+      for (const part of ['Arm', 'ForeArm', 'Hand']) {
         const bone = this.model.getObjectByName(`${side}${part}`)!;
         this.lifted.push([bone, bone.quaternion.clone()]);
       }
-      this.reach(side, grips[side], share, share);
+      this.reach(side, grips[side], share, share, this.hands[side].bone.quaternion.clone());
     }
   }
 
@@ -223,6 +244,8 @@ export class CarolHands {
   }
 
   letGo(dt: number) {
+    // a pose may have turned the wrists
+    for (const side of SIDES) this.twist(side);
     if (!this.isHolding && this.closed.Left + this.closed.Right < 1e-3) return;
     this.flat = 0;
     for (const side of SIDES) this.close(side, this.closed[side] * Math.exp(-12 * dt), this.fist[side]);
@@ -244,8 +267,8 @@ export class CarolHands {
     twist.quaternion.setFromAxisAngle(forearm, Math.atan2(Math.sin(angle), Math.cos(angle)) / 2);
   }
 
-  /** turned: how far the hand itself has turned to it. */
-  private reach(side: Side, grip: Grip, share: number, turned: number) {
+  /** turned: how far the hand itself has turned to it, and from how it was. */
+  private reach(side: Side, grip: Grip, share: number, turned: number, from = this.hands[side].rest) {
     const bone = (part: string) => this.model.getObjectByName(`${side}${part}`)!;
     const [arm, fore] = [bone('Arm'), bone('ForeArm')];
     const hand = this.hands[side];
@@ -270,14 +293,7 @@ export class CarolHands {
     aim(arm, fore, line.clone().multiplyScalar(Math.cos(bend)).addScaledVector(pole, Math.sin(bend)));
     aim(fore, hand.bone, shoulder.clone().addScaledVector(line, length).sub(at(fore)));
 
-    const basis = (a: THREE.Vector3, b: THREE.Vector3) => {
-      const second = b.clone().addScaledVector(a, -b.dot(a)).normalize();
-      return new THREE.Matrix4().makeBasis(a, second, new THREE.Vector3().crossVectors(a, second));
-    };
-    const facing = basis(grip.ahead, grip.inward).multiply(basis(hand.fingers, hand.palm).transpose());
-    const world = new THREE.Quaternion().setFromRotationMatrix(facing);
-    const local = fore.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world);
-    hand.bone.quaternion.copy(hand.rest).slerp(local, turned);
+    hand.bone.quaternion.copy(from).slerp(turnPalm(hand.bone, hand.own, grip.ahead, grip.inward), turned);
     this.twist(side);
   }
 }
