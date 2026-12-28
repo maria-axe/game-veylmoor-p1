@@ -1,5 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
+import { letPageIn } from '../core/let-page-in';
+import type { Progress } from '../core/progress';
 import { Moonlight } from './shared/moonlight';
 import type { Stage } from '../film/stage';
 import { objective } from '../story/objective';
@@ -23,7 +25,7 @@ import { isStreet, Street } from './locations/outside/street';
 import { Builder } from './shared/builder';
 import { bringBack, leaveOut, seeEverything } from './shared/layers';
 import type { Location } from './shared/location';
-import { breathe, compileShaders, drawByParts, drawWhole, letPageIn, uploadTextures } from './shared/prepare-graphics';
+import { breathe, createShaderCompiler, drawByParts, drawWhole, uploadTextures } from './shared/prepare-graphics';
 import { skipHidden } from './shared/skip-hidden';
 import { RoomVisibility } from './shared/room-visibility';
 
@@ -72,7 +74,7 @@ const PITCH_DARK = 0.3;
  * Assembles every place. Places never build one another: they are connected here. Between one and the next the page
  * gets its turn, so that the intro behind which this goes on still answers to a click.
  */
-export async function createWorld(scene: THREE.Scene, world: RAPIER.World) {
+export async function createWorld(scene: THREE.Scene, world: RAPIER.World, progress: Progress) {
   const builder = new Builder(scene, world);
   const night = new THREE.HemisphereLight(0x8090bc, 0x2a2018, NIGHT);
   scene.add(night);
@@ -129,14 +131,19 @@ export async function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   /** Waits for every model, including the ones placed on top of others. */
   const loadModels = async () => {
     let count = 0;
+    let arrived = 0;
+    const arrive = () => progress.set('models', (0.7 * ++arrived) / builder.loading.length);
     while (count < builder.loading.length) {
+      const known = count;
       count = builder.loading.length;
+      for (const model of builder.loading.slice(known)) model.then(arrive, () => {});
       await Promise.all(builder.loading);
     }
   };
 
-  const ready = loadModels().then(() => {
+  const ready = loadModels().then(async () => {
     rooms.merge();
+    await letPageIn();
     forest.settle();
   });
   // all of it on the near side of the garage
@@ -220,12 +227,28 @@ export async function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     /** Resolves when all the furniture has arrived. */
     ready,
 
-    /** Gets pictures and shaders ready, side by side, and draws all there is once, little by little: light enough to go on behind the film of the intro. */
-    async prepare(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
-      await ready;
-      await Promise.all([uploadTextures(renderer, scene, isHurried), compileShaders(renderer, scene, isHurried)]);
+    /**
+     * Gets pictures and shaders ready and draws all there is once, little by little.
+     * dressed: resolves once all has arrived and looks as it will.
+     * calm: resolves once no film runs, or nobody watches it: each shader stops the pictures on the screen for a moment, which a film does not bear.
+     */
+    async prepare(renderer: THREE.WebGLRenderer, isHurried: () => boolean, dressed: Promise<unknown>, calm: Promise<unknown>) {
+      const shaders = createShaderCompiler(renderer, scene, isHurried, (share) => progress.set('shaders', share));
+      // those of what is there already go first, while the rest arrives
+      const compiled = calm.then(async () => {
+        shaders.send(0.7, 'busy');
+        await dressed;
+        shaders.send(1, 'free');
+        await shaders.finish();
+      });
+      await dressed;
+      progress.set('models', 1);
+      // the card does one thing after the other: in a hurry each waits its turn, and the bar can tell how far it is
+      if (isHurried()) await compiled;
+      await uploadTextures(renderer, scene, isHurried, (share) => progress.set('pictures', share));
+      await compiled;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      await drawByParts(renderer, scene, seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200)), isHurried);
+      await drawByParts(renderer, scene, seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200)), isHurried, (share) => progress.set('drawing', share));
     },
 
     /** Draws it all as it will be, behind the menu, so that there is less to wait for later. */

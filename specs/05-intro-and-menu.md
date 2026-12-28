@@ -15,10 +15,14 @@ The first click fills the screen, that of the intro too.
   The recording may cost what the game may not: whole trees on the far shore, a moon that throws real shadows, shafts of its light, twice the size.
 - `ui/menu/blood.ts` works the blood out drop by drop and lights it; it stops after 14 s. The loading screen and the pause have the same.
 - The buttons are old planks with blood on them (`textures/menu`, `styles/planks.css`), painted beforehand with the same light.
-- The graphics card needs half a minute to get everything ready. That goes on behind the film, a little at a time (`prepare`): pictures and shaders side by side,
-  then a first drawing by parts. It costs the film about one picture in seven, in short hitches, and saves 10 to 13 s after "New game" (the user's choice, 2026-12-28).
-  Only the drawing in one go (`warmUp`), which holds the page up for seconds, waits until the menu has come to rest. A player who does not wait has the rest of it behind the loading screen.
-  Measure with empty caches and on a second visit: the driver leaves other work for the first drawing.
+- Behind the film only models and pictures are seen to. Every shader stops all pictures on the screen for a tenth of a second or more, and there are over a hundred:
+  tried behind the film, they cost it one picture in seven, and the user saw it (2026-12-28). They wait until the menu has come to rest (`calm`), or the player for the game.
+- After "New game" the card compiles, one shader after the other, while the page is still dressing Carol and the woods. Nothing may ask the card for an answer
+  meanwhile (resizing, a new `envMap`: `prepareReflections`), or the page stands still until all shaders are done. Long work lets the page in (`core/let-page-in.ts`).
+- The bar of the loading screen is a plank with a groove that fills with blood (`textures/menu/bar*`). It goes by what has been done (`core/progress.ts`), counted from the click;
+  only the last drawing, about 2 s, cannot tell how far it is. The blood never leaps: it is one browser animation whose pace alone changes, and it slows down near where it may go.
+  The card gets few shaders ahead (`AHEAD`), or nothing on the screen would move. On a second visit the shaders are there at once and the first drawing is what takes long, so that goes by parts too.
+- Measure with empty caches and on a second visit: the driver leaves other work for the first drawing.
 - On a first visit the film is fetched before anything else: the game's code, the house and the spoken lines follow once it can play (`cleared`),
   or after 4 s. The song, its words and the name wait for its first picture, and whenever it runs out of them; it can be skipped before it has arrived.
 - The world is built one place at a time (`createWorld`), with the page let in between: a skip is answered within about a second and a half.

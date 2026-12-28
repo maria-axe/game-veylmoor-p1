@@ -28,14 +28,11 @@ game.then(
   },
   (error) => console.error('Could not build the game', error),
 );
-// behind the film the graphics card gets everything a little at a time; to draw it all in one go would hold the film up, and waits until the menu has come to rest
 game
-  .then(async ({ prepare, warmUp }) => {
-    await prepare();
+  .then(async ({ dressed, warmUp }) => {
     // needed last of all
-    fetchVoices();
-    await intro.rested;
-    await warmUp();
+    dressed.then(fetchVoices);
+    await warmUp(intro.rested);
   })
   .catch((error) => console.error('Could not prepare the game', error));
 

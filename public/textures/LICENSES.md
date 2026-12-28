@@ -29,7 +29,7 @@ CC0, from Poly Haven, 1k:
   shanghai_bund, snowy_park_01, spiaggia_di_mondello, sunflowers and venice_sunset, https://polyhaven.com/hdris
 - `doorwood_*`: https://polyhaven.com/a/wood_table_001
 
-`menu/plank-*.webp`: the buttons of the menus, our own, painted over `oldwood_*`.
+`menu/plank-*.webp` and `menu/bar*.webp`: the buttons of the menus and the bar of the loading screen, our own, painted over `oldwood_*`.
 
 `tv-cabin.jpg`: the cabin of the game itself, seen in the film.
 

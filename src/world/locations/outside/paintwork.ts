@@ -4,7 +4,7 @@ import { paint } from './paint';
 let night: THREE.Texture | undefined;
 
 /** What glossy paint mirrors out in the street: a dark sky, lit windows and lamps. */
-function surroundings() {
+export function streetReflection() {
   if (night) return night;
   night = paint(512, 256, (draw) => {
     const sky = draw.createLinearGradient(0, 0, 0, 256);
@@ -37,7 +37,7 @@ export function shine(model: THREE.Object3D) {
     if (!glossy) {
       // a copy: the cars parked in the garage share the file, and stay as they were
       glossy = dull.clone();
-      glossy.envMap = surroundings();
+      glossy.envMap = streetReflection();
       glossy.envMapIntensity = 1.6;
       glossy.roughness *= 0.6;
       for (const map of [glossy.map, glossy.normalMap]) if (map) map.anisotropy = 8;

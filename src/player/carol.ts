@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { carolMood, carolVoice } from '../audio/voice';
 import type { Input } from '../input/input';
 import type { Seat } from '../core/interaction';
+import { letPageIn } from '../core/let-page-in';
 import { dressCarol } from './carol-outfit';
 import { burden } from './burden';
 import { CarolAnimation, type Pose } from './carol-animation';
@@ -105,7 +106,8 @@ export class Carol {
       node.frustumCulled = false;
     });
     // while she still stands as the file was made
-    const { skin, hair } = dressCarol(body);
+    const { skin, hair } = await dressCarol(body);
+    await letPageIn();
     this.hair = hair;
     for (const piece of hair) thinShadow(piece, 0.25);
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);

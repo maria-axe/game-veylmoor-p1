@@ -1,3 +1,4 @@
+import { letPageIn } from '../core/let-page-in';
 import { penOf } from '../core/pen';
 import * as THREE from 'three';
 import { FACE_CUTS } from './carol-face';
@@ -648,8 +649,11 @@ function band(body: Body, line: THREE.Vector3[], height: number, depth: number, 
   dress(mesh, geometry, material);
 }
 
+let studio: THREE.Texture | undefined;
+
 /** Something for chrome to mirror: a dim room with a few bright windows. */
-function studio() {
+export function studioReflection() {
+  if (studio) return studio;
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [256, 128];
   const paint = penOf(canvas);
@@ -662,7 +666,7 @@ function studio() {
   const texture = new THREE.CanvasTexture(canvas);
   texture.mapping = THREE.EquirectangularReflectionMapping;
   texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
+  return (studio = texture);
 }
 
 /** Where a ray first meets any of these pieces, in the space the model was made in. */
@@ -753,7 +757,7 @@ function belt(body: Body, cloth: THREE.BufferGeometry[]) {
 
 /** The chrome buckle of her belt. */
 function buckle(body: Body, front: THREE.Vector3) {
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, metalness: 1, roughness: 0.12, envMap: studio(), envMapIntensity: 1.4 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, metalness: 1, roughness: 0.12, envMap: studioReflection(), envMapIntensity: 1.4 });
   const oval = (w: number, h: number) => new THREE.Path().absellipse(0, 0, w, h, 0, Math.PI * 2);
   const frame = new THREE.Shape(oval(0.019, 0.0145).getPoints(32));
   frame.holes.push(oval(0.014, 0.0095));
@@ -958,7 +962,7 @@ function soften({ mesh, weld, triangles }: Body) {
 }
 
 /** Returns her skin, and her hair for the view through her eyes to leave out. */
-export function dressCarol(model: THREE.Object3D) {
+export async function dressCarol(model: THREE.Object3D) {
   let found: THREE.SkinnedMesh | undefined;
   model.traverse((node) => {
     if (node instanceof THREE.SkinnedMesh) found = node;
@@ -993,6 +997,7 @@ export function dressCarol(model: THREE.Object3D) {
   cut(mesh, ...FACE_CUTS.map((height): Garment['field'] => (_, __, p) => height(p)));
   partLips(mesh);
 
+  await letPageIn();
   const body = readBody(mesh);
   soften(body);
   const hidden = new Set<number[]>();
@@ -1024,9 +1029,11 @@ export function dressCarol(model: THREE.Object3D) {
     if (corners.every((i) => Math.abs(mesh.geometry.attributes.position.getX(i)) > 0.3) && Math.min(...deep) > -1e-5 && Math.max(...deep) > 0.012) hidden.add(corners);
   }
   shoe(body);
+  await letPageIn();
   buckle(body, belt(body, [trousers.geometry, sweater.geometry]));
 
   // the painted hair on top, redone to match what hangs from it
+  await letPageIn();
   const isHair = paintedHair(mesh);
   let seed = 23;
   const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -1046,10 +1053,12 @@ export function dressCarol(model: THREE.Object3D) {
   collar(body, sweater.hems);
   cuffs(body, sweater.hems, ribbed());
   const shoulders = measureShoulders(sweater.geometry);
+  await letPageIn();
   const locks = hair(mesh, [mesh.geometry, crown.geometry], shoulders);
   const bone = (name: string) => mesh.skeleton.bones.findIndex((one) => one.name === name);
   const front = createHairline([mesh.geometry, crown.geometry], shoulders, SKULL.centre, PART, bone('Head'), bone('Spine'));
   const frontPiece = dress(mesh, front, lockMaterial(random));
+  await letPageIn();
   parting(body, [mesh.geometry, crown.geometry, locks.geometry, front]);
   dye(body);
 

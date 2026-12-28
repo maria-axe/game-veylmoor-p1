@@ -6,11 +6,13 @@ import { createDrawFrame } from './core/draw-frame';
 import { createFrameLimit, TOUCH_FPS } from './core/frame-limit';
 import { loadGame } from './core/game-loading';
 import { isPaused } from './core/pause';
+import { Progress } from './core/progress';
 import type { Checkpoint } from './core/save';
 import { createGameFrame } from './core/game-loop';
 import { createOpening } from './film/opening';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
+import { studioReflection } from './player/carol-outfit';
 import { followTalk } from './story/conversation';
 import { openFilmScreen } from './ui/film-screen';
 import { interactButton, showGadgetHint, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
@@ -18,8 +20,9 @@ import { LoadingScreen } from './ui/loading-screen';
 import { createPerformanceMeter } from './ui/performance-meter';
 import { createPauseMenu } from './ui/menu/pause-menu';
 import { createWorld } from './world/create-world';
+import { streetReflection } from './world/locations/outside/paintwork';
 import { seeEverything } from './world/shared/layers';
-import { breathe } from './world/shared/prepare-graphics';
+import { breathe, prepareReflections } from './world/shared/prepare-graphics';
 import { Surroundings } from './world/shared/surroundings';
 import { isTouchDevice } from './core/settings';
 
@@ -33,7 +36,8 @@ export async function createGame() {
   await breathe(renderer);
   const camera = seeEverything(new THREE.PerspectiveCamera(60, 1, 0.05, 50));
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
-  const level = await createWorld(scene, world);
+  const progress = new Progress();
+  const level = await createWorld(scene, world, progress);
   const carol = new Carol(scene, world);
   const input = new Input(renderer.domElement, touchControls);
   const draw = createDrawFrame(renderer, scene, camera, level.cull);
@@ -53,27 +57,35 @@ export async function createGame() {
     // the picture is lost with the old size, and nobody else draws it now
     if (isPaused()) showPicture();
   };
-  addEventListener('resize', resize);
+  // while it all gets ready the graphics card would keep the page waiting for seconds: play() sees to it in time
+  addEventListener('resize', () => {
+    if (isPlaying) resize();
+  });
   resize();
 
-  let warmed: Promise<void> | undefined;
   /** The player has left the menu and waits. */
   let isHurried = false;
-  let prepared: Promise<void> | undefined;
-  /** Pictures, shaders and a first drawing by parts: what is light enough to go on behind the film of the intro. */
-  const prepare = () => (prepared ??= Promise.all([level.ready, carol.ready]).then(() => {
-    // before the shaders, which are others with it
-    surroundings?.adopt();
-    return level.prepare(renderer, () => isHurried);
-  }));
-  /** Draws it all as it will be, which holds the page up for longer: behind the menu, unless the player is already waiting. */
-  const warmUp = () => (warmed ??= prepare().then(() => (isHurried ? undefined : level.warmUp(renderer))));
+  let hurry!: () => void;
+  const hurried = new Promise<void>((done) => (hurry = () => done(void (isHurried = true))));
+  const dressed = Promise.all([level.ready, carol.ready]).then(() => surroundings?.adopt());
+  prepareReflections(renderer, [studioReflection(), streetReflection()]);
+  // before the shaders, which are others with it: what is there, and then what arrives
+  surroundings?.adopt();
+
+  let warmed: Promise<void> | undefined;
+  /**
+   * Gets it all ready behind the menu, so that there is less to wait for later. rested: resolves once nothing runs there any more
+   * that could be seen to stop; until then only models and pictures are seen to.
+   */
+  const warmUp = (rested: Promise<unknown> = hurried) =>
+    (warmed ??= level.prepare(renderer, () => isHurried, dressed, Promise.race([rested, hurried])).then(() => (isHurried ? undefined : level.warmUp(renderer))));
+
   /** Loads and enters the game: from the beginning, or from where a saved one stopped. onEnter: the first picture is about to be seen. */
   async function play(from: Checkpoint | null, onEnter: () => void) {
-    isHurried = true;
+    hurry();
     // a new game opens with the film; a saved one goes straight on
-    await loadGame(new LoadingScreen(), [level.ready, carol.ready, ...(from ? [] : [opening.prepare()])], async () => {
-      await warmUp();
+    await loadGame(new LoadingScreen(), progress, [warmUp(), ...(from ? [] : [opening.prepare()])], async () => {
+      resize();
       await level.rehearse(renderer);
       if (from) level.resume(from, carol);
       else openFilmScreen();
@@ -113,5 +125,5 @@ export async function createGame() {
     gameFrame(dt);
   });
 
-  return { play, prepare, warmUp };
+  return { play, dressed, warmUp };
 }
