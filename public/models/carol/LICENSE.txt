@@ -1,14 +1,9 @@
-CC0 1.0 Universal (CC0 1.0) Public Domain Dedication
+carol.glb: "Hight Quality Realistic Girl Character" by hammer.gamedev
+https://sketchfab.com/3d-models/baba4b0b710745ceabfea9a9aede7f42
+Creative Commons Attribution 4.0 International (CC BY 4.0)
+https://creativecommons.org/licenses/by/4.0/
 
-To the extent possible under law, Grab3D has waived all copyright and related or neighboring rights to the
-3D models, textures and images in this package. This work is published from: Germany.
+Changed here: the bones renamed and reduced, the pieces joined into ten and their pictures into sheets of a
+smaller size, the skin that the clothes hide evened out, and a walk and a run added.
 
-https://creativecommons.org/publicdomain/zero/1.0/legalcode
-
-Origin / AI disclosure
-----------------------
-Method: AI-assisted (contains AI-generated content)
-Base mesh and textures generated with an AI image-to-3D tool (Meshy), then cleaned up, scaled, textured and
-checked in Blender.
-If your platform requires disclosure of AI-generated content (for example Steam), this asset counts as
-AI-assisted.
+The walk and the run come from a model by Grab3D (CC0 1.0 Universal, AI-assisted).

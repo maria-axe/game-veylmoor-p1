@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { aim } from './carol-hands';
 import { bendLimb } from './limb';
+import { bodyBones } from './skeleton';
 import { tip } from './tip';
 
 /*
@@ -63,8 +64,7 @@ const FORE = flowing([[0.05, -1, 0.2], [0.25, -0.85, 0.3], [0.12, 0.75, 0.6], [-
 export function createSeizedClip(model: THREE.Object3D) {
   const bone = (part: string) => model.getObjectByName(part)!;
   const place = (part: string) => bone(part).getWorldPosition(new THREE.Vector3());
-  const bones: THREE.Object3D[] = [];
-  model.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
+  const bones = bodyBones(model);
   const rest = bones.map((node) => node.quaternion.clone());
   model.updateMatrixWorld(true);
   const hips = bone('Hips');

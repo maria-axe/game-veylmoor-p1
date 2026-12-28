@@ -1,117 +1,107 @@
 import * as THREE from 'three';
-import { bump, EXPRESSIONS, EYE_CENTRES, FACE, MOODS, type Expression } from './expressions';
-import { paintFace, type FacePaint } from './face-paint';
+import type { Pieces } from './carol-body';
+import { type Bend, bump, EXPRESSIONS, EYE_CENTRES, FACE, MOODS, type Expression } from './expressions';
 import { bentNormals } from './face-relief';
-import { ACROSS, createMouth, DEEP, dropJaw, type Height, HINGE, MOUTH_CUTS, NEAR, round, roundMouth, SAID, seam, speak, talk, WIDE } from './mouth';
+import { speak } from './mouth';
 
 /*
- * The model has one face, at rest, and no bones in it. What fear does to a face is made here as two
- * more shapes of it: the eyes wide and the brows up and together, and the jaw dropped in a scream. So are
- * speech and blinking; the quieter expressions are in expressions.ts.
+ * The model has bones for her jaw and her eyes, and one face, at rest. What else moves is made here as shapes of
+ * it: the lids, the brows and the lips. The quieter expressions are in expressions.ts.
  */
 
-/** In the file she faces +z, with her left at +x. The middle of her face, and the heights of what is on it. */
-const { middle: MIDDLE, mouth: MOUTH, eyes: EYES, brows: BROWS, lips: LIPS, chin: CHIN } = FACE;
-/** How far the jaw drops, in radians. */
-const DROP = 0.33;
+/** How far the jaw drops in a scream and at the loudest of what she says, in radians. */
+const [DROP, SAID, GASP] = [0.4, 0.15, 0.035];
 /** How long a blink takes, in seconds. */
 const BLINK = 0.46;
 /** How far her brows are eased up at rest. */
-const EASE = 0.38;
+const EASE = 0.25;
+const { smoothstep, lerp, degToRad } = THREE.MathUtils;
 
+/** An eye: how far to the front its middle is, half the width of its opening, and where its lids are, as turns about that middle: their edges at rest, where they meet, and as far as they stretch. */
+const EYE = { front: 0.048, half: 0.0148, upper: degToRad(17), lower: degToRad(-19), shut: degToRad(-13), top: degToRad(47), bottom: degToRad(-46) };
 
-/** The mouth of a scream: half its width, how high its corners are and how far its lips part from there, up and down. */
-const OPEN = { half: 0.0178, corner: -0.0075, up: 0.0092, down: 0.0172 };
+/** Turns the lids about the eye behind them. close: how far, from 0 to 1; less than 0 opens them wider. isLash: goes with the edge, as stiff as it is. */
+function moveLids(p: THREE.Vector3, close: number, isLash: boolean, move: THREE.Vector3) {
+  if (p.z < 0.05) return;
+  for (const eye of EYE_CENTRES) {
+    const aside = (p.x - eye) / EYE.half;
+    // towards the corners there is less to close, and past them the skin only follows
+    const open = Math.max(0, 1 - aside ** 2) ** 0.6;
+    if (!open) continue;
+    const [y, z] = [p.y - FACE.eyes, p.z - EYE.front];
+    const [angle, round] = [Math.atan2(y, z), Math.hypot(y, z)];
+    const corner = degToRad(-3);
+    const [upper, lower, shut] = [EYE.upper, EYE.lower, EYE.shut].map((edge) => lerp(corner, edge, open));
+    const isUpper = isLash ? y > -0.0025 : angle > (upper + lower) / 2;
+    const [edge, far] = isUpper ? [upper, EYE.top] : [lower, EYE.bottom];
+    // the skin under the brow stays where it is
+    const share = isLash ? 1 : THREE.MathUtils.clamp((far - angle) / (far - edge), 0, 1.15) * (1 - smoothstep(round, 0.02, 0.03));
+    const turned = angle + (shut - edge) * close * share;
+    // over the bulge of the eye, not through it
+    const out = round + 0.0006 * Math.abs(close) * share * open;
+    move.y += Math.sin(turned) * out - y;
+    move.z += Math.cos(turned) * out - z;
+  }
+}
 
-const { smoothstep } = THREE.MathUtils;
-/** Lines to cut the skin along: the lips, and more points about the eyes and mouth for the shapes to bend. */
-export const FACE_CUTS: Height[] = [
-  ...[1.44, 1.452, 1.46, 1.476, 1.484, 1.522, 1.529, 1.533, 1.541, 1.545, 1.5475, 1.551, 1.558, 1.566, 1.58].map((height): Height => (at) => at.y - height),
-  ...MOUTH_CUTS,
-];
+/** Where a point is: how far to the front, how far out and on which side. */
+const placeOf = (p: THREE.Vector3) => ({ front: smoothstep(p.z, 0.045, 0.072), out: Math.abs(p.x), side: Math.sign(p.x) });
 
-/** Eyes wide, the brows raised most at their inner ends and drawn together, the lips just apart. */
-function fright(p: THREE.Vector3, isLower: boolean, move: THREE.Vector3) {
-  if (p.z < 0.045) return;
-  const front = smoothstep(p.z, 0.045, 0.075);
-  const side = Math.sign(p.x - MIDDLE);
-  const out = Math.abs(p.x - MIDDLE);
+/** The brows raised most at their inner ends and drawn together, the corners of the mouth drawn back. */
+const fright: Bend = (p, move) => {
+  const { front, out, side } = placeOf(p);
   const inner = 1 - smoothstep(out, 0.008, 0.05);
-  const brow = bump(p.y, BROWS + 0.002, 0.0105) * front;
+  const brow = bump(p.y, FACE.brows + 0.002, 0.0115) * front;
   // level or rising inwards: falling inwards they would look angry
-  move.y += brow * (0.0022 + 0.0062 * inner);
-  move.x -= brow * side * 0.0015 * bump(out, 0.016, 0.012);
-  for (const eye of EYE_CENTRES) {
-    const near = bump(p.x, eye, 0.0165) * front;
-    move.y += near * 0.0027 * smoothstep(p.y, EYES, EYES + 0.005) * (1 - smoothstep(p.y, EYES + 0.009, EYES + 0.02));
-    move.y -= near * 0.0011 * (1 - smoothstep(p.y, EYES - 0.009, EYES - 0.004)) * smoothstep(p.y, EYES - 0.022, EYES - 0.009);
-  }
-  const lips = bump(p.y, LIPS, 0.011) * front;
-  // the corners drawn back, the lower lip fallen
-  move.x += side * lips * 0.0008 * bump(out, MOUTH, 0.01);
-  move.y -= lips * 0.0014 * bump(out, MOUTH, 0.01);
-  const open = Math.max(0, 1 - (out / MOUTH) ** 2) * front;
-  if (isLower || p.y < seam(p.x) - NEAR) move.y -= open * 0.0024 * smoothstep(p.y, CHIN - 0.02, LIPS - 0.008);
-}
+  move.y += brow * (0.002 + 0.0052 * inner);
+  move.x -= brow * side * 0.0014 * bump(out, 0.016, 0.012);
+  const corner = front * bump(p.y, FACE.lips, 0.011) * bump(out, FACE.mouth, 0.011);
+  move.x += side * corner * 0.0012;
+  move.y -= corner * 0.0012;
+};
 
-/** The jaw swung down on its hinge, the mouth a tall round "o", the brows high and the eyes as wide as they go. */
-function scream(p: THREE.Vector3, isLower: boolean, move: THREE.Vector3) {
-  const front = smoothstep(p.z, 0.02, 0.06);
-  if (!front) return;
-  const out = Math.abs(p.x - MIDDLE);
-  const below = seam(p.x) - p.y;
-  const isUnder = isLower || below > NEAR;
-  // the closed mouth is a slit and the open one an oval: every point round the first goes to its place round the second
-  const { ring, across } = roundMouth(p);
-  const far = Math.acosh(Math.max(1, ring));
-  const lips = 1 - smoothstep(far, 0.3, 1.25);
-  const steep = Math.sqrt(Math.max(0, 1 - across ** 2));
-  const aside = -(MOUTH - OPEN.half) * across;
-  const x = p.x - MIDDLE;
-  move.x += front * lips * aside;
-  move.y += front * lips * (OPEN.corner + steep * (isUnder ? -OPEN.down : OPEN.up));
-  // the face is round: nearer its middle they are further forward
-  move.z += front * lips * 13 * (x ** 2 - (x + aside) ** 2);
-  if (isUnder) {
-    const turned = p.clone().sub(HINGE).applyAxisAngle(ACROSS, DROP).add(HINGE).sub(p);
-    move.z += front * lips * steep * turned.z;
-    const chin = (1 - lips) * smoothstep(below, 0, 0.034) * (1 - smoothstep(out, 0.03, 0.062)) * smoothstep(p.y, CHIN - 0.045, CHIN - 0.012);
-    move.addScaledVector(turned, front * chin);
-  }
-  // the cheeks are drawn long and flat
-  move.z -= front * 0.0028 * bump(out, 0.041, 0.012) * bump(p.y, 1.478, 0.016);
-  // the brows go up whole, on top of what fear does to them
-  move.y += front * bump(p.y, BROWS + 0.003, 0.0115) * (0.0028 + 0.0034 * (1 - smoothstep(out, 0.01, 0.034))) * (1 - smoothstep(out, 0.052, 0.066));
-  for (const eye of EYE_CENTRES) {
-    const near = front * bump(p.x, eye, 0.016);
-    move.y += near * 0.0013 * smoothstep(p.y, EYES, EYES + 0.005) * (1 - smoothstep(p.y, EYES + 0.009, EYES + 0.016));
-    move.y -= near * 0.0008 * (1 - smoothstep(p.y, EYES - 0.009, EYES - 0.004)) * smoothstep(p.y, EYES - 0.02, EYES - 0.009);
-  }
-}
+/** A tall round mouth, the cheeks drawn long, the brows as high as they go; the jaw is a bone. */
+const scream: Bend = (p, move) => {
+  const { front, out, side } = placeOf(p);
+  const lips = front * bump(p.y, FACE.lips - 0.001, 0.016) * smoothstep(out, 0, 0.018) * (1 - smoothstep(out, 0.024, 0.044));
+  move.x -= side * 0.0062 * lips;
+  move.z += 0.002 * lips;
+  // the upper lip bares the teeth a little
+  move.y += front * 0.0022 * bump(p.y, FACE.lips + 0.006, 0.007) * (1 - smoothstep(out, 0.008, 0.02));
+  move.z -= front * 0.0026 * bump(out, 0.041, 0.012) * bump(p.y, FACE.lips + 0.01, 0.016);
+  move.y += front * bump(p.y, FACE.brows + 0.003, 0.0125) * (0.0022 + 0.0028 * (1 - smoothstep(out, 0.01, 0.034))) * (1 - smoothstep(out, 0.052, 0.066));
+};
 
-/** The lids closed: the upper one comes down over the eye, the lower hardly moves. */
-function blink(p: THREE.Vector3, _: boolean, move: THREE.Vector3) {
-  if (p.z < 0.06) return;
-  for (const eye of EYE_CENTRES) {
-    const near = Math.max(0, 1 - ((p.x - eye) / 0.0185) ** 2) ** 0.62;
-    if (!near) continue;
-    const share = smoothstep(p.y, EYES - 0.0065, EYES + 0.005) * (1 - smoothstep(p.y, EYES + 0.0075, EYES + 0.0128));
-    move.y -= near * 0.0112 * share;
-    move.z += near * 0.0012 * share;
-  }
-}
+/** The lips drawn in and forward, as for an "o". */
+const round: Bend = (p, move) => {
+  const { front, out } = placeOf(p);
+  const near = front * bump(p.y, FACE.lips - 0.001, 0.013) * (1 - smoothstep(out, 0.02, 0.04));
+  move.x -= p.x * 0.22 * near;
+  move.z += 0.0026 * near;
+};
 
-const SHAPES = [fright, scream, talk, round, blink, ...Object.values(EXPRESSIONS)];
+/** The lids, and then what bends the rest: in the order of the shares in update. */
+const LIDS = { shut: 1, wide: -0.24 };
+const SHAPES: Bend[] = [fright, scream, round, ...Object.values(EXPRESSIONS)];
+
+interface Joint {
+  bone: THREE.Object3D;
+  rest: THREE.Quaternion;
+}
+const way = new THREE.Euler();
+const by = new THREE.Quaternion();
+
+/** Turns a bone of her face from how it is at rest: down, and to her left. */
+function turn({ bone, rest }: Joint, down: number, left = 0) {
+  bone.quaternion.copy(rest).multiply(by.setFromEuler(way.set(down, left, 0)));
+}
 
 /** What her face shows: fear, speech, where her eyes are, and that she blinks. */
 export class CarolFace {
-  private jaw: THREE.Object3D[];
-  private inside: THREE.Object3D;
-  private teeth: THREE.Object3D[];
-  private rest: THREE.Vector3[];
-  private first: number;
-  private skin: THREE.SkinnedMesh;
-  private paint: FacePaint;
+  /** The bones of her jaw and her eyes, and how they are at rest. */
+  private jaw: Joint;
+  private eyes: Joint[];
+  private skins: THREE.SkinnedMesh[];
   private wanted = { fear: 0, scream: 0 };
   private now = { fear: 0, scream: 0, talk: 0, round: 0 };
   private mood: Expression | null = null;
@@ -120,43 +110,49 @@ export class CarolFace {
   /** When she blinks next, and when her eyes move on to another spot. */
   private next = { blink: 2, glance: 0 };
   private glance = new THREE.Vector2();
+  private gaze = new THREE.Vector2();
 
-  /** Call after the shapes of the hands are made, with the model still in its bind pose. */
-  constructor(model: THREE.Object3D, skin: THREE.SkinnedMesh) {
-    this.skin = skin;
-    this.paint = paintFace(skin.material as THREE.MeshStandardMaterial, LIPS, MOUTH);
-    const { geometry } = skin;
-    const { position } = geometry.attributes;
-    const lower = (geometry.userData.lowerLip ?? new Set()) as Set<number>;
+  constructor(model: THREE.Object3D, { head, brows }: Pieces) {
+    const joint = (name: string): Joint => {
+      const bone = model.getObjectByName(name)!;
+      return { bone, rest: bone.quaternion.clone() };
+    };
+    this.jaw = joint('Jaw');
+    this.eyes = [joint('LeftEye'), joint('RightEye')];
+    this.skins = [head, brows];
+    this.shape(head, false);
+    this.shape(brows, true);
+  }
+
+  /** Gives a piece of her face its shapes. The brows and the lashes are one piece, of hairs that go with the skin under them. */
+  private shape(piece: THREE.SkinnedMesh, isHair: boolean) {
+    const { geometry } = piece;
+    const { position, uv } = geometry.attributes;
     const at = new THREE.Vector3();
-    const shapes = SHAPES.map((bend) => {
+    const move = new THREE.Vector3();
+    const make = (bend: (i: number) => void) => {
       const moved = new Float32Array(position.count * 3);
-      const move = new THREE.Vector3();
       for (let i = 0; i < position.count; i++) {
         at.fromBufferAttribute(position as THREE.BufferAttribute, i);
-        if (at.y < 1.36 || at.y > 1.62) continue;
-        bend(at, lower.has(i), move.set(0, 0, 0));
+        if (at.y < 1.4 || at.y > 1.64) continue;
+        bend(i);
         move.toArray(moved, i * 3);
+        move.set(0, 0, 0);
       }
       return new THREE.BufferAttribute(moved, 3);
-    });
-    const { morphAttributes } = geometry;
-    this.first = morphAttributes.position?.length ?? 0;
-    morphAttributes.position = [...(morphAttributes.position ?? []), ...shapes];
-    morphAttributes.normal = [...(morphAttributes.normal ?? []), ...bentNormals(geometry, shapes, lower)];
+    };
+    // the lashes are in the lower half of their picture
+    const isLash = (i: number) => isHair && uv.getY(i) > 0.5;
+    const shapes = [
+      ...Object.values(LIDS).map((close) => make((i) => {
+        if (!isHair || isLash(i)) moveLids(at, close, isHair, move);
+      })),
+      ...SHAPES.map((bend) => make(() => bend(at, move))),
+    ];
+    geometry.morphAttributes.position = shapes;
+    if (!isHair) geometry.morphAttributes.normal = bentNormals(geometry, shapes, new Set());
     geometry.morphTargetsRelative = true;
-    skin.updateMorphTargets();
-
-    const { mouth, inside, teeth, jaw } = createMouth();
-    this.teeth = teeth;
-    this.inside = inside;
-    this.jaw = jaw;
-    this.rest = jaw.map((part) => part.position.clone());
-    // from the place it has on the model to the same place on the bone of the head
-    const head = model.getObjectByName('Head')!;
-    const { bones, boneInverses } = skin.skeleton;
-    mouth.applyMatrix4(boneInverses[bones.indexOf(head as THREE.Bone)].clone().multiply(skin.bindMatrix));
-    head.add(mouth);
+    piece.updateMorphTargets();
   }
 
   /** How frightened she looks, and how far she screams, from 0 to 1; it takes her a moment, unless told at once. */
@@ -182,35 +178,27 @@ export class CarolFace {
     const mood = isAsleep ? null : (said ?? this.mood);
     this.moods = this.moods.map((share, i) => damp(share, mood?.mood === MOODS[i] ? mood.share : 0, 4.5, dt));
 
-    // the brows of the file are drawn down, and she would look cross whenever she shows nothing else
+    // the brows of the file are drawn down a little, and she would look cross whenever she shows nothing else
     const [cross, glad] = [this.moods[MOODS.indexOf('stern')], this.moods[MOODS.indexOf('smile')]];
     const shown = this.moods.map((share, i) => (MOODS[i] === 'worry' ? Math.max(share, EASE * (1 - Math.min(1, cross + glad))) : share));
 
     // now and then a soft blink, the lids quicker down than up; frightened she hardly blinks, and her eyes dart about
     const since = time - this.next.blink;
     if (since > BLINK) this.next.blink = time + (2.8 + Math.random() * 3.6) * (1 + 1.2 * now.fear);
-    const shut = isAsleep ? 1 : smootherstep(since, 0, 0.14) * (1 - smootherstep(since, 0.17, BLINK));
+    const shut = (isAsleep ? 1 : smootherstep(since, 0, 0.14) * (1 - smootherstep(since, 0.17, BLINK))) * (1 - now.scream);
     if (time > this.next.glance) {
       this.next.glance = time + (now.fear > 0.5 ? 0.18 + Math.random() * 0.7 : 0.7 + Math.random() * 2.2);
-      const wide = now.scream > 0.3 ? 0.0006 : 0.0012 + 0.0012 * now.fear;
+      const wide = now.scream > 0.3 ? 0.03 : 0.07 + 0.08 * now.fear;
       this.glance.set(randFloatSpread(2) * wide, randFloatSpread(0.8) * wide);
     }
-    this.paint.gaze.value.lerp(this.glance, 1 - Math.exp(-38 * dt));
-    this.paint.shock.value = Math.max(now.scream, 0.35 * now.fear);
-    this.paint.pupil.value = 0.0024 - 0.0009 * now.fear;
+    this.gaze.lerp(this.glance, 1 - Math.exp(-38 * dt));
+    for (const eye of this.eyes) turn(eye, this.gaze.y, this.gaze.x);
 
-    // eyes wide with fear have further to close
-    const shapes = this.skin.morphTargetInfluences!;
     // breath and tremble in the lips of someone afraid
     const tremble = now.fear * (1 - now.scream) * (0.05 * Math.sin(time * 29) + 0.07 * Math.sin(time * 5.1));
-    [now.fear, now.scream, now.talk + Math.max(0, tremble), now.round, shut * (1 + 0.55 * now.fear) * (1 - now.scream), ...shown.map((share) => share * (1 - 0.45 * now.fear) * (1 - now.scream))].forEach((share, i) => (shapes[this.first + i] = share));
-    this.inside.scale.y = DEEP * (1 + 0.6 * now.scream);
-    // as narrow as the round mouth, or it would come through the cheeks
-    this.inside.scale.x = WIDE * (1 - 0.17 * now.scream);
-    for (const row of this.teeth) row.scale.x = 1 - 0.3 * now.scream;
-    const drop = DROP * now.scream * 0.9 + SAID * now.talk;
-    dropJaw(this.jaw, this.rest, drop);
-    // the lower lip covers the teeth behind it
-    this.jaw[0].position.y -= 0.0068 * now.scream;
+    turn(this.jaw, DROP * now.scream + (1 - now.scream) * (SAID * (now.talk + Math.max(0, tremble)) + GASP * now.fear));
+    const wide = Math.max(now.scream, 0.8 * now.fear) * (1 - shut);
+    const shares = [shut, wide, now.fear, now.scream, now.round, ...shown.map((share) => share * (1 - 0.45 * now.fear) * (1 - now.scream))];
+    for (const { morphTargetInfluences } of this.skins) shares.forEach((share, i) => (morphTargetInfluences![i] = share));
   }
 }

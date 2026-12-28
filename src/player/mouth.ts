@@ -1,31 +1,34 @@
 import * as THREE from 'three';
-import { bump, FACE } from './expressions';
+import { bump } from './expressions';
 
 /*
  * A mouth that opens, for a face that was made in one piece with its lips shut: where to cut it, how it moves
- * when it speaks and what is inside. All of it by the measures of Carol's face; other-mouth.ts fits it to others.
+ * when it speaks and what is inside. All of it by the measures of the face it was first made for; other-mouth.ts
+ * fits it to others.
  */
 
+/** The middle of that face, half the width of its mouth, and the heights of its lips and chin. */
+export const FACE = { middle: 0.003, mouth: 0.0245, lips: 1.4675, chin: 1.425 };
 const { middle: MIDDLE, mouth: MOUTH, lips: LIPS, chin: CHIN } = FACE;
 const { smoothstep, damp, clamp } = THREE.MathUtils;
-export const HINGE = new THREE.Vector3(MIDDLE, 1.495, 0.022);
-export const ACROSS = new THREE.Vector3(1, 0, 0);
+const HINGE = new THREE.Vector3(MIDDLE, 1.495, 0.022);
+const ACROSS = new THREE.Vector3(1, 0, 0);
 /** What counts as on the line of the lips: the cuts are straight and the line is not. */
-export const NEAR = 3e-4;
+const NEAR = 3e-4;
 
 /** The line between her lips, turned down a little at the corners. */
-export const seam = (x: number) => LIPS - 1.6 * (x - MIDDLE) ** 2;
+const seam = (x: number) => LIPS - 1.6 * (x - MIDDLE) ** 2;
 
 /** Where a point is about the closed mouth: 1 on the slit and growing outwards, and from -1 to 1 along it. */
-export function roundMouth(p: THREE.Vector3) {
+function roundMouth(p: THREE.Vector3) {
   const [x, y] = [p.x - MIDDLE, p.y - seam(p.x)];
   const [right, left] = [Math.hypot(x + MOUTH, y), Math.hypot(x - MOUTH, y)];
   return { ring: (right + left) / (2 * MOUTH), across: (right - left) / (2 * MOUTH) };
 }
 /** Only about the mouth, and no further. */
-export const AROUND = 1.32;
+const AROUND = 1.32;
 
-export type Height = (at: THREE.Vector3) => number;
+type Height = (at: THREE.Vector3) => number;
 /** Lines to cut the skin along, for the lips to part and open round. */
 export const MOUTH_CUTS: Height[] = [
   (at) => at.y - seam(at.x),
@@ -70,9 +73,9 @@ export function partLips(mesh: THREE.SkinnedMesh) {
 }
 
 /** Half the height of the inside of her mouth when it is shut: more would show under her chin. */
-export const DEEP = 0.021;
+const DEEP = 0.021;
 /** And half its width. */
-export const WIDE = 0.026;
+const WIDE = 0.026;
 
 /** The inside of her mouth: it is only seen once the lips part. uneven: how much the teeth differ at their edges. */
 export function createMouth(uneven = 1) {

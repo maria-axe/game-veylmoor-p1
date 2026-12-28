@@ -7,9 +7,9 @@ import { Pendulum } from './pendulum';
 const LOAD = new THREE.Vector3(0, 0.27, -0.33);
 const GRASP = 0.17;
 /** Where a hand holds what hangs from it: beside the hip, a little ahead. */
-const HANG = new THREE.Vector3(0.29, 0.1, -0.03);
+const HANG = new THREE.Vector3(0.265, 0.135, -0.03);
 /** The handle of a suitcase: its weight draws the arm down. */
-const HEAVY = new THREE.Vector3(0.275, 0.055, -0.02);
+const HEAVY = new THREE.Vector3(0.27, 0.1, -0.02);
 /** How far under the middle of her wrist the cord leaves it. */
 const UNDER = 0.03;
 /** Ahead of the middle of her body, clear of her thighs as she walks: what hangs from her wrist stays there. */

@@ -5,7 +5,7 @@ import { carolMood, carolVoice } from '../audio/voice';
 import type { Input } from '../input/input';
 import type { Seat } from '../core/interaction';
 import { letPageIn } from '../core/let-page-in';
-import { dressCarol } from './carol-outfit';
+import { prepareBody } from './carol-body';
 import { burden } from './burden';
 import { CarolAnimation, type Pose } from './carol-animation';
 import { CarolFace } from './carol-face';
@@ -105,13 +105,12 @@ export class Carol {
       node.castShadow = node.receiveShadow = true;
       node.frustumCulled = false;
     });
-    // while she still stands as the file was made
-    const { skin, hair } = await dressCarol(body);
+    const pieces = prepareBody(body);
+    this.hair = [pieces.hair, pieces.scalp];
+    thinShadow(pieces.hair, 0.25);
     await letPageIn();
-    this.hair = hair;
-    for (const piece of hair) thinShadow(piece, 0.25);
     this.animation = new CarolAnimation(gltf, WALK_SPEED, RUN_SPEED);
-    this.face = new CarolFace(body, skin);
+    this.face = new CarolFace(body, pieces);
     this.ownEyes = new OwnEyes(body);
     this.head = body.getObjectByName('Head');
     body.rotation.y = Math.PI; // the file faces +z; the game walks towards -z
@@ -334,9 +333,9 @@ export class Carol {
     this.animation?.setPace(WALK_SPEED, RUN_SPEED);
   }
 
-  /** The flesh under the hip joints is 21 cm deep, pressed a little into the cushion; the model hangs below the body centre. */
+  /** Under the middle of her hips there are 16 cm down to the seat, pressed a little into the cushion; the model hangs below the body centre. */
   private seatedHeight(cushion: number) {
-    return cushion + 0.19 - (this.animation?.hipHeight ?? 0.9) + HALF + RADIUS;
+    return cushion + 0.14 - (this.animation?.hipHeight ?? 0.9) + HALF + RADIUS;
   }
 
   /** Eases onto the seat and stays there. */
@@ -381,7 +380,7 @@ export class Carol {
   eyes(heading: number, into = new THREE.Vector3()) {
     if (!this.head) return into.copy(this.position);
     this.head.getWorldPosition(into);
-    return into.set(into.x - Math.sin(heading) * 0.09, into.y + 0.01, into.z - Math.cos(heading) * 0.09);
+    return into.set(into.x - Math.sin(heading) * 0.08, into.y + 0.06, into.z - Math.cos(heading) * 0.08);
   }
 
   private turnTowards(heading: number, dt: number) {

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { aim } from './carol-hands';
+import { bodyBones } from './skeleton';
 import { tip } from './tip';
 
 /** What she only does in the film: lying on her back, sitting up in bed out of breath, down on one knee, getting up from the bed, and being pulled away. */
@@ -46,8 +47,7 @@ const STEPS = 6;
 export function createFilmClip(model: THREE.Object3D, name: Held) {
   const limbs = POSES[name];
   const bone = (part: string) => model.getObjectByName(part)!;
-  const bones: THREE.Object3D[] = [];
-  model.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
+  const bones = bodyBones(model);
   const rest = bones.map((node) => node.quaternion.clone());
   const height = (part: string) => bone(part).getWorldPosition(new THREE.Vector3()).y;
   const lowest = () => {

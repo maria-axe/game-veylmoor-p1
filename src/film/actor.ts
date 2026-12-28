@@ -10,7 +10,7 @@ type Way = [x: number, z: number][];
 /** Metres run from one footfall to the next. */
 const STRIDE = 1.05;
 /** From her shoulder to her wrist, not quite stretched. */
-const REACH = 0.455;
+const REACH = 0.48;
 const turnTo = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 
 /** A hand told where to be from the middle of her body: to the right, up and ahead. */
@@ -202,7 +202,9 @@ export class Actor {
 
     const { model } = this.carol;
     this.share = THREE.MathUtils.damp(this.share, this.right || this.grasped ? 1 : 0, 6, dt);
-    this.grip.elbow!.set(0.55, -1, 0.1).applyQuaternion(model.quaternion);
+    // down at the floor her elbow is behind her hand, or the wrist would have to bend like nobody's
+    const low = THREE.MathUtils.smoothstep(-this.hand.y, 0, 0.45);
+    this.grip.elbow!.set(0.55, -1 + 1.2 * low, 0.1 + low).applyQuaternion(model.quaternion);
     if (this.grasped) {
       const { ahead, inward, pinch, closed } = this.grasped;
       this.grip.ahead.copy(ahead);

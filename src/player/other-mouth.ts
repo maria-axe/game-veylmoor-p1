@@ -1,7 +1,6 @@
 import * as THREE from 'three';
-import { FACE } from './expressions';
 import { bentNormals } from './face-relief';
-import { createMouth, dropJaw, MOUTH_CUTS, partLips, round, SAID, speak, talk } from './mouth';
+import { createMouth, dropJaw, FACE, MOUTH_CUTS, partLips, round, SAID, speak, talk } from './mouth';
 import { cut } from './skin';
 
 /** Where the mouth of a face is, as in its file: how high the line of its lips is and how far it is to the front, half its width, and its chin. */
@@ -12,13 +11,13 @@ export interface MouthPlace {
   chin: number;
 }
 
-/** Where the line of the lips of Carol is to the front. */
+/** Where the line of the lips of that first face is to the front. */
 const FRONT = 0.1035;
-/** How much further in and up the teeth are than hers. */
+/** How much further in and up the teeth are than there. */
 const INSIDE = new THREE.Vector3(0, 0.0022, -0.0075);
-/** How much higher the upper teeth are than hers, and further to the front the walls of the mouth, so that nothing shows through from the side. */
+/** How much higher the upper teeth are than there, and further to the front the walls of the mouth, so that nothing shows through from the side. */
 const [HIDDEN, FORWARD] = [0.0016, 0.004];
-/** What of a face moves when it speaks, by the measures of Carol's: beyond this nothing does. */
+/** What of a face moves when it speaks, by those measures: beyond this nothing does. */
 const MOVED = new THREE.Box3(new THREE.Vector3(-0.06, 1.382, 0.028), new THREE.Vector3(0.066, 1.493, 1));
 
 /** Takes the triangles about the mouth out of the skin and returns them as a skin of their own: only those few then have to change shape. */
@@ -53,7 +52,7 @@ function takeOut(skin: THREE.SkinnedMesh, isThere: (at: THREE.Vector3) => boolea
   return piece;
 }
 
-/** Gives a figure made with its lips shut the mouth of Carol, fitted to its own. Call once its animations are made: they shape every skin they find. */
+/** Gives a figure made with its lips shut a mouth that opens, fitted to its own. Call once its animations are made: they shape every skin they find. */
 export class OtherMouth {
   private now = { talk: 0, round: 0 };
   private time = 0;
@@ -62,7 +61,7 @@ export class OtherMouth {
   private rest: THREE.Vector3[];
 
   constructor(model: THREE.Object3D, skin: THREE.SkinnedMesh, { lips, front, half, chin }: MouthPlace) {
-    // from its face to hers
+    // from its face to the first one
     const size = new THREE.Vector3(FACE.mouth / half, (FACE.lips - FACE.chin) / (lips - chin), FACE.mouth / half);
     const toHers = new THREE.Matrix4().makeScale(...size.toArray()).setPosition(FACE.middle, FACE.lips - lips * size.y, FRONT - front * size.z);
     const at = new THREE.Vector3();
@@ -92,7 +91,7 @@ export class OtherMouth {
     piece.updateMorphTargets();
     this.shapes = piece.morphTargetInfluences!;
 
-    // where only their edges show, under a moustache, teeth as uneven as hers look like a saw
+    // where only their edges show, under a moustache, uneven teeth look like a saw
     const { mouth, jaw, inside, teeth } = createMouth(0.3);
     teeth[0].position.y += HIDDEN;
     inside.position.z += FORWARD;
@@ -100,7 +99,7 @@ export class OtherMouth {
     this.rest = jaw.map((part) => part.position.clone());
     const head = model.getObjectByName('Head') as THREE.Bone;
     const { bones, boneInverses } = skin.skeleton;
-    // behind thicker lips than hers
+    // behind thicker lips
     mouth.position.copy(INSIDE);
     mouth.applyMatrix4(boneInverses[bones.indexOf(head)].clone().multiply(skin.bindMatrix).multiply(back));
     mouth.traverse((part) => (part.frustumCulled = false));

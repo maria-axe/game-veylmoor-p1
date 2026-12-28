@@ -6,10 +6,11 @@ import * as THREE from 'three';
  */
 
 /** The middle of her face, half the width of her mouth, and the heights of what is on it, as in the file. */
-export const FACE = { middle: 0.003, mouth: 0.0245, eyes: 1.537, brows: 1.556, lips: 1.4675, chin: 1.425 };
-export const EYE_CENTRES = [-0.0275, 0.035];
+export const FACE = { middle: 0, mouth: 0.0235, eyes: 1.558, brows: 1.5765, lips: 1.4953, chin: 1.468 };
+export const EYE_CENTRES = [-0.03, 0.03];
 
-export type Bend = (at: THREE.Vector3, isLowerLip: boolean, move: THREE.Vector3) => void;
+/** What one shape does to a point of her face: how it moves. */
+export type Bend = (at: THREE.Vector3, move: THREE.Vector3) => void;
 
 const { smoothstep } = THREE.MathUtils;
 export const bump = (value: number, centre: number, width: number) => Math.exp(-(((value - centre) / width) ** 2));
@@ -36,20 +37,20 @@ function narrow(p: THREE.Vector3, front: number, far: number, which: [number, nu
 }
 
 /** The corners of the mouth up and out, the cheeks with them, and the lower lids a little. */
-const smile: Bend = (p, _, move) => {
+const smile: Bend = (p, move) => {
   const { front, side, out, corner } = placeOf(p);
   const share = side > 0 ? 1 : 0.78;
   move.y += corner * 0.0049 * share;
   move.x += side * corner * 0.0026 * share;
   move.z -= corner * 0.0012 * share;
-  const cheek = front * bump(out, 0.037, 0.014) * bump(p.y, 1.497, 0.013) * share;
+  const cheek = front * bump(out, 0.037, 0.014) * bump(p.y, FACE.lips + 0.0295, 0.013) * share;
   move.y += cheek * 0.0024;
   move.z += cheek * 0.0014;
   for (const eye of EYE_CENTRES) move.y += front * 0.001 * bump(p.x, eye, 0.0165) * bump(p.y, FACE.eyes - 0.007, 0.004);
 };
 
 /** One brow up and the other down, that eye narrower, and the mouth drawn a little to one side. */
-const doubt: Bend = (p, _, move) => {
+const doubt: Bend = (p, move) => {
   const { front, side, out, brow, inner, corner } = placeOf(p);
   if (side > 0) move.y += brow * (0.0022 + 0.0024 * bump(out, 0.036, 0.016));
   else {
@@ -62,7 +63,7 @@ const doubt: Bend = (p, _, move) => {
 };
 
 /** The inner ends of the brows up and together, the corners of the mouth down. */
-const worry: Bend = (p, _, move) => {
+const worry: Bend = (p, move) => {
   const { front, side, brow, inner, corner } = placeOf(p);
   move.y += brow * (0.0046 * inner - 0.0010);
   move.x -= side * brow * 0.0015 * inner;
@@ -72,7 +73,7 @@ const worry: Bend = (p, _, move) => {
 };
 
 /** The brows down and together, the eyes narrower, the lips pressed thin. */
-const stern: Bend = (p, _, move) => {
+const stern: Bend = (p, move) => {
   const { front, side, out, brow, inner, corner } = placeOf(p);
   move.y -= brow * (0.0012 + 0.0024 * inner);
   move.x -= side * brow * 0.0020 * inner;

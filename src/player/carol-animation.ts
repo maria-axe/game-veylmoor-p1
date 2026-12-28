@@ -5,59 +5,13 @@ import { createRiseClip } from './rise';
 import { createSeizedClip } from './seized';
 import { createFilmClip, type FilmPose } from './film-poses';
 import { Gaze } from './gaze';
+import { bodyBones } from './skeleton';
 import { tip } from './tip';
 
 export type Pose = 'idle' | 'walk' | 'run' | 'jump' | 'sit' | 'lounge' | 'drive' | FilmPose;
 
-/**
- * In the file the skin of the belly and waist hangs partly on the thigh bones, so bending the
- * legs to sit dragged it along. Above the hip joints that weight goes to the pelvis instead.
- */
-function freeWaist(model: THREE.Object3D) {
-  model.traverse((node) => {
-    const mesh = node as THREE.SkinnedMesh;
-    if (!mesh.isSkinnedMesh) return;
-    const { position, skinIndex, skinWeight } = mesh.geometry.attributes;
-    const names = mesh.skeleton.bones.map((bone) => bone.name);
-    const pelvis = names.indexOf('Hips');
-    // where a bone is in the bind pose
-    const at = (name: string) => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[names.indexOf(name)].clone().invert());
-    const joint = at('LeftUpLeg');
-    const thigh = joint.distanceTo(at('LeftLeg'));
-    const vertex = new THREE.Vector3();
-    for (let i = 0; i < position.count; i++) {
-      vertex.fromBufferAttribute(position, i).applyMatrix4(mesh.bindMatrix);
-      const share = THREE.MathUtils.smoothstep((vertex.y - joint.y) / thigh, -0.05, 0.4);
-      if (share === 0) continue;
-      const bones = [0, 1, 2, 3].map((k) => skinIndex.getComponent(i, k));
-      const weights = [0, 1, 2, 3].map((k) => skinWeight.getComponent(i, k));
-      let moved = 0;
-      bones.forEach((bone, k) => {
-        if (!names[bone].endsWith('UpLeg')) return;
-        moved += weights[k] * share;
-        weights[k] *= 1 - share;
-      });
-      if (moved === 0) continue;
-      let slot = bones.findIndex((bone, k) => bone === pelvis && weights[k] > 0);
-      if (slot < 0) {
-        // take the lightest place; the little it held goes to the pelvis too
-        slot = weights.indexOf(Math.min(...weights));
-        moved += weights[slot];
-        weights[slot] = 0;
-        bones[slot] = pelvis;
-      }
-      weights[slot] += moved;
-      for (let k = 0; k < 4; k++) {
-        skinIndex.setComponent(i, k, bones[k]);
-        skinWeight.setComponent(i, k, weights[k]);
-      }
-    }
-    skinIndex.needsUpdate = skinWeight.needsUpdate = true;
-  });
-}
-
-/** Metres a second at which the feet of the walk stay where they are put down. */
-const WALKED = 1.48;
+/** Metres a second at which the feet of the walk and of the run stay where they are put down. */
+const [WALKED, RAN] = [1.6, 5.8];
 
 const IDLE_SECONDS = 12;
 
@@ -65,7 +19,7 @@ const IDLE_SECONDS = 12;
  * The file has no idle animation: lower the arms of the bind pose, the elbows a little bent and never
  * alike, and breathe. She does not stand like a post: the trunk drifts, and the head goes against it.
  */
-function createIdleClip(model: THREE.Object3D) {
+export function createIdleClip(model: THREE.Object3D) {
   const bone = (name: string) => model.getObjectByName(name)!;
   for (const [side, x] of [['Left', 1], ['Right', -1]] as const) {
     aim(bone(`${side}Arm`), bone(`${side}ForeArm`), new THREE.Vector3(x * 0.15, -1, x > 0 ? -0.1 : -0.04));
@@ -93,11 +47,10 @@ function createIdleClip(model: THREE.Object3D) {
     tracks.push(new THREE.QuaternionKeyframeTrack(`${name}.quaternion`, times, values));
   }
   model.updateMatrixWorld(true);
-  model.traverse((node) => {
-    if (!(node as THREE.Bone).isBone) return;
+  for (const node of bodyBones(model)) {
     if (!moving.has(node.name)) tracks.push(new THREE.QuaternionKeyframeTrack(`${node.name}.quaternion`, [0], node.quaternion.toArray()));
     tracks.push(new THREE.VectorKeyframeTrack(`${node.name}.position`, [0], node.position.toArray()));
-  });
+  }
   return new THREE.AnimationClip('idle', IDLE_SECONDS, tracks);
 }
 
@@ -109,8 +62,7 @@ const SIT_SECONDS = 12;
  */
 function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge' | 'drive') {
   const bone = (part: string) => model.getObjectByName(part)!;
-  const bones: THREE.Object3D[] = [];
-  model.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
+  const bones = bodyBones(model);
   const rest = bones.map((node) => node.quaternion.clone());
   const lounging = name === 'lounge';
   const driving = name === 'drive';
@@ -129,7 +81,7 @@ function createSitClip(model: THREE.Object3D, name: 'sit' | 'lounge' | 'drive') 
     ? { Left: [[0.16, -0.14, 1], [0.02, -0.8, 0.6], [0.06, -0.45, 1]], Right: [[-0.1, -0.18, 1], [0.02, -0.72, 0.7], [-0.04, -0.4, 1]] }
     : lounging
     ? { Left: [[0.07, 0.02, 1], [0.01, -0.09, 1], [0.22, 0.45, 0.85]], Right: [[-0.05, 0.6, 0.8], [0.01, -0.68, 0.73], [-0.05, -0.3, 1]] }
-    : { Left: [[0.11, 0, 1], [0.04, -1, 0.3], [0.12, -0.35, 1]], Right: [[-0.02, -0.03, 1], [0.05, -1, -0.06], [-0.02, -0.45, 1]] };
+    : { Left: [[0.11, -0.09, 1], [0.04, -1, 0.2], [0.12, -0.35, 1]], Right: [[-0.02, -0.08, 1], [0.05, -1, 0.04], [-0.02, -0.35, 1]] };
   // arms: elbow and hand of each side; one hand rests in the lap, the other further out
   // at the wheel both hands reach forward
   const arms: Record<'Left' | 'Right', number[][]> = driving
@@ -230,18 +182,15 @@ export class CarolAnimation {
     };
     const walk = clip('walk');
     const run = clip('run');
-    freeWaist(gltf.scene);
     this.hands = new CarolHands(gltf.scene);
     const idle = createIdleClip(gltf.scene);
     gltf.scene.updateMatrixWorld(true);
     this.hipHeight = gltf.scene.getObjectByName('Hips')!.getWorldPosition(new THREE.Vector3()).y;
     this.mixer = new THREE.AnimationMixer(gltf.scene);
-    // the run was made for 4.34 m/s; following the
-    // real speed keeps the feet from sliding
     this.actions = {
       idle: this.mixer.clipAction(idle),
-      walk: this.mixer.clipAction(walk).setEffectiveTimeScale(walkSpeed / 1.37),
-      run: this.mixer.clipAction(run).setEffectiveTimeScale(runSpeed / 4.34),
+      walk: this.mixer.clipAction(walk).setEffectiveTimeScale(walkSpeed / WALKED),
+      run: this.mixer.clipAction(run).setEffectiveTimeScale(runSpeed / RAN),
       // there is no jump clip: freeze the open stride of the run
       jump: this.mixer.clipAction(run.clone()),
       sit: this.mixer.clipAction(createSitClip(gltf.scene, 'sit')),
@@ -286,7 +235,7 @@ export class CarolAnimation {
     // who walks slowly takes shorter steps as well as fewer: the clip merely slowed down looked like a machine
     this.stride = THREE.MathUtils.clamp(Math.sqrt(walking / WALKED), 0.45, 1);
     this.actions.walk.timeScale = walking / WALKED / this.stride;
-    this.actions.run.timeScale = running / 4.34;
+    this.actions.run.timeScale = running / RAN;
   }
 
   /** Which foot she has put down last while walking: 0 or 1. */

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 
-/** The sleeve is seen from here down, in the file: above it is her shoulder, right under her eyes. */
-const SLEEVE = 1.22;
+/** How far down the upper arm the sleeve is seen from, of its length: above it is her shoulder, right under her eyes. */
+const SLEEVE = 0;
+const ARM = /^Right(Arm|ForeArm|ForeArmTwist|Hand.*)$/;
 
 /**
  * What she sees of herself: her right arm and hand alone. Bending over something, the eyes of the
@@ -11,19 +12,28 @@ export class OwnEyes {
   private parts: { geometry: THREE.BufferGeometry; whole: THREE.BufferAttribute; arm: THREE.BufferAttribute }[] = [];
   private isOn = false;
 
+  /** Call with the model still in its bind pose. */
   constructor(model: THREE.Object3D) {
+    model.updateMatrixWorld(true);
+    const at = (name: string) => model.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());
+    const [shoulder, elbow] = [at('RightArm'), at('RightForeArm')];
+    const along = elbow.clone().sub(shoulder);
+    const from = SLEEVE * along.length();
+    along.normalize();
+    const point = new THREE.Vector3();
     model.traverse((node) => {
       const mesh = node as THREE.SkinnedMesh;
       if (!mesh.isSkinnedMesh || !mesh.geometry.index) return;
       const { geometry, skeleton } = mesh;
       const { position, skinIndex, skinWeight } = geometry.attributes;
-      const isArm = skeleton.bones.map((bone) => /^Right(Arm|ForeArm|Hand)$/.test(bone.name));
+      const isArm = skeleton.bones.map((bone) => ARM.test(bone.name));
       const share = (i: number) => [0, 1, 2, 3].reduce((sum, k) => sum + (isArm[skinIndex.getComponent(i, k)] ? skinWeight.getComponent(i, k) : 0), 0);
+      const isBelow = (i: number) => point.fromBufferAttribute(position as THREE.BufferAttribute, i).applyMatrix4(mesh.matrixWorld).sub(shoulder).dot(along) > from;
       const whole = geometry.index!;
       const kept: number[] = [];
       for (let t = 0; t < whole.count; t += 3) {
         const corners = [0, 1, 2].map((k) => whole.getX(t + k));
-        if (corners.every((i) => share(i) > 0.6 && position.getY(i) < SLEEVE)) kept.push(...corners);
+        if (corners.every((i) => share(i) > 0.5 && isBelow(i))) kept.push(...corners);
       }
       this.parts.push({ geometry, whole, arm: new THREE.BufferAttribute(new Uint32Array(kept), 1) });
     });

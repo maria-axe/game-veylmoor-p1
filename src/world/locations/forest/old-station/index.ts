@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { attendantVoice, say } from '../../../../audio/voice';
 import type { Interactable } from '../../../../core/interaction';
-import { CarolAnimation } from '../../../../player/carol-animation';
+import { createIdleClip } from '../../../../player/carol-animation';
 import { type MouthPlace, OtherMouth } from '../../../../player/other-mouth';
 import type { Builder, Vec3 } from '../../../shared/builder';
 import { createRandom } from '../../../shared/random';
@@ -74,7 +74,7 @@ export function buildOldStation(builder: Builder, parent: THREE.Object3D, middle
   // the man behind the counter
   const clerk = builder.group([middle, 0, z + COUNTER_AT - 0.85], 0, group);
   clerk.userData.isDynamic = true;
-  let animation: CarolAnimation | undefined;
+  let standing: THREE.AnimationMixer | undefined;
   let mouth: OtherMouth | undefined;
   builder.loading.push(
     new GLTFLoader()
@@ -86,7 +86,8 @@ export function buildOldStation(builder: Builder, parent: THREE.Object3D, middle
           node.frustumCulled = false;
           if (node instanceof THREE.SkinnedMesh) skins.push(node);
         });
-        animation = new CarolAnimation(gltf, 1.3, 3.5);
+        standing = new THREE.AnimationMixer(gltf.scene);
+        standing.clipAction(createIdleClip(gltf.scene)).play();
         mouth = new OtherMouth(gltf.scene, skins[0], HIS_MOUTH);
         clerk.add(gltf.scene);
       }),
@@ -136,7 +137,7 @@ export function buildOldStation(builder: Builder, parent: THREE.Object3D, middle
       // he is heavy to draw, and nobody can make him out from far off
       clerk.visible = Math.abs(viewer.x - middle) < 80;
       if (!clerk.visible) return;
-      animation?.update(dt);
+      standing?.update(dt);
       mouth?.update(dt, attendantVoice());
     },
   };

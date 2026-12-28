@@ -14,7 +14,8 @@ works with or without it.
 
 The model textures were reduced to 512 px (except the bed and the sofa).
 
-`carol/carol.glb`: see its own LICENSE.txt (Grab3D, CC0). Changed here: the skin of the face evened out in the texture.
+`carol/carol.glb`: "Hight Quality Realistic Girl Character" by hammer.gamedev, CC BY 4.0; what was changed is in its own LICENSE.txt.
+Her walk and run come from a model by Grab3D (CC0 1.0, AI-assisted), who also made `man/man.glb`.
 
 `vehicles/*.glb`: cars and motorbike from Mint (https://mint.gg/free-3d-models), published there as
 CC0 1.0. Each file name is the model name on the site.

@@ -12,7 +12,6 @@ import { createGameFrame } from './core/game-loop';
 import { createOpening } from './film/opening';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
-import { studioReflection } from './player/carol-outfit';
 import { followTalk } from './story/conversation';
 import { openFilmScreen } from './ui/film-screen';
 import { interactButton, showGadgetHint, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
@@ -68,7 +67,7 @@ export async function createGame() {
   let hurry!: () => void;
   const hurried = new Promise<void>((done) => (hurry = () => done(void (isHurried = true))));
   const dressed = Promise.all([level.ready, carol.ready]).then(() => surroundings?.adopt());
-  prepareReflections(renderer, [studioReflection(), streetReflection()]);
+  prepareReflections(renderer, [streetReflection()]);
   // before the shaders, which are others with it: what is there, and then what arrives
   surroundings?.adopt();
 

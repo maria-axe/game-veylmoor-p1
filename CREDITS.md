@@ -7,6 +7,7 @@ asset, credited or not, are in the `LICENSES.md` files under `public/`.
 
 | What | Author | Licence | Source | Changes |
 |---|---|---|---|---|
+| Carol, "Hight Quality Realistic Girl Character" | hammer.gamedev (Sketchfab) | CC BY 4.0 | https://sketchfab.com/3d-models/baba4b0b710745ceabfea9a9aede7f42 | bones renamed, pieces and pictures joined and made smaller, skin under the clothes evened out, expressions and animations added |
 | Carol's car, "Soft-Top 4x4" | Vinish | CC BY 4.0 | https://vinish.dev/free-3d-models/offroad-4x4s | repainted, chrome parts added, driver's door and tailgate split off, trunk cleared |
 | City view (`textures/city.jpg`) | Joe Ravi | CC BY-SA 3.0 | to be confirmed | used as the city seen from the building |
 | Wind in the woods, "20060824.forest03" | dobroide (freesound) | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Dobroide_-_20060824.forest03_(cc-by)_(freesound).wav | birdsong filtered out, looped |
@@ -26,6 +27,6 @@ asset, credited or not, are in the `LICENSES.md` files under `public/`.
 
 ## To disclose where a store asks about AI
 
-- Carol's and the man's 3D models (Grab3D, CC0) are AI-assisted.
+- The man's 3D model (Grab3D, CC0) is AI-assisted; Carol's walk and run come from the same source.
 - The voices are synthetic (Chatterbox Turbo). The grandmother's follows a reader of LibriTTS-R (CC BY 4.0).
 - The song of the intro and the menu, voice included, is generated (ACE-Step 1.5); its words are the game's own.

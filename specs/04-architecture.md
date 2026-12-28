@@ -17,6 +17,8 @@ menus and action prompts.
       player/
         carol.ts               movement and collision
         carol-animation.ts, follow-camera.ts
+        carol-body.ts          the pieces of her model and their materials
+        skeleton.ts            which bones the poses set; hands and face have their own say
         burden.ts, carrying.ts what she holds (arms, left hand, right hand, wrist cord) and how she holds it
         pendulum.ts            a weight on a cord: what hangs from her wrist
       world/
@@ -128,8 +130,8 @@ in `create-world.ts` leaves out of the drawing also stops having its place worke
 
 ## Mouths that speak
 Mouths follow how loud the line is (`carolVoice`, `attendantVoice` in `audio/voice.ts`; `speak` in `player/mouth.ts`). The attendant
-in town has bones in her face. Carol and the man at the old station were made with their lips shut: `player/mouth.ts` cuts and shapes hers,
-and `player/other-mouth.ts` fits the same mouth to his face, on a small piece of skin of its own.
+in town and Carol have bones in their faces. The man at the old station was made with his lips shut: `player/mouth.ts` tells how such a
+mouth is cut and shaped, and `player/other-mouth.ts` fits it to his face, on a small piece of skin of its own.
 
 ## Doors of the cabin and the view indoors
 Both doors are a `CabinDoor` (`forest/cabin-door.ts`): offered all across the doorway, on both sides, and she steps clear of the leaf first.

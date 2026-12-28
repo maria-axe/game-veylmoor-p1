@@ -22,8 +22,8 @@ The drink and the book, from walking up to it, are seen through her eyes; everyt
 - `film/film.ts` runs the scenes. A scene has cues (what happens, and when) and shots (where it is seen from).
 - `film/actor.ts` moves Carol; `film/camera.ts` has the kinds of shot: `glide`, `along`, `watch` and `through` (her eyes).
 - `film/lens.ts` is the lens: soft where out of focus, a little glow round lamps, graded colours. Not on phones.
-- `player/carol-face.ts` moves her face: fear, scream, speech and blinking are shapes of it. `player/face-paint.ts` draws
-  her eyes and lips over the skin, so the eyes stay round as the lids move. Keep it natural: small moves, never a mask.
+- `player/carol-face.ts` moves her face: her jaw and eyes are bones; fear, scream, the lips and the lids are shapes worked out as
+  the model loads, the same for the skin and for the brows and lashes on it. Keep it natural: small moves, never a mask.
 - Her mouth moves only for lines marked `isAloud` in `story/lines.json`: what she says to somebody, not what she thinks.
 - `player/expressions.ts` has the quieter expressions: smile, doubt, worry, stern. A line of hers brings its own (`mood` in
   `story/lines.json`), in the film and in the game; where nobody speaks the scene chooses (`Actor.express`).
@@ -32,18 +32,17 @@ The drink and the book, from walking up to it, are seen through her eyes; everyt
 - Walking slowly she takes shorter steps, not the same ones slowed down (`setPace`), and her weight goes from side to side.
 - Through her eyes only her right arm is drawn (`player/own-eyes.ts`). The book is tipped up by its spine: her fingers go in
   under it as far as there is room, and the thumb stays on top. Its place is beyond the end of the row, which `bookRow` never passes.
-- `player/face-relief.ts` lights each shape of the face as it bends; `player/nails.ts` paints her nails, bare.
+- `player/face-relief.ts` lights each shape of the face as it bends.
 - The one who calls Carol, in the dream and through the television, is "her grandmother", always with the same voice (changed 2026-12-27).
-- Her hair is long and very dark brown, parted in the middle, straight, over both shoulders. The
-  front falls to the sides, never combed back (`player/hairline.ts`); `player/shoulders.ts` keeps it on top of her clothes and
-  `player/hair-material.ts` makes it shine softly along its strands, never oily. The line of the parting is pale only at the forehead.
-  The front is a long fringe cut in layers from her chin down: each layer swings off the cheek and curves
-  back in at the tip as one tress, with a few slightly warmer locks.
-- Her blanket and the turned-down sheet (`film/props/bedding.ts`) lie as worked out once by a cloth simulation over her body and
-  the bed; `models/bedding/blanket.bin` holds the five moments, and it slides to her lap as she sits up.
+- Her hair is that of the model: brown, half tied up in a bun, a few loose strands before her face. Its fine edges are smoothed by the
+  samples of each pixel (`player/carol-body.ts`).
+- Her blanket and the turned-down sheet (`film/props/bedding.ts`) lie as worked out once by a cloth simulation over a body and
+  the bed, then raised where the present Carol would come through; `models/bedding/blanket.bin` holds the five moments, and it slides
+  to her lap as she sits up. With other clothes or another body it must be raised again.
 - `player/rise.ts` is her getting up from the bed: her feet stay where they are, and the rest is worked out from them.
 - What she holds is led by the thing, not the hand (`Actor.grasp`): the book has its way, and the hand stays on it.
-- Her hands have no finger bones: `player/carol-hands.ts` works out a shape for each hold (a wheel, a handle, a book, a glass or a knob).
+- `player/carol-hands.ts` bends her fingers, joint by joint, to lie round what she holds (a wheel, a handle, a glass or a knob), or flat
+  behind a book with the thumb on its cover. Loose, they are never straight. The forearm turns half as far as the wrist.
 - `film/props/grandmother.ts` is her grandmother (MakeHuman, CC0). She is drawn once behind the black before the false waking, or the
   graphics card would stutter just as she appears.
 - `film/stage.ts` is what the film may touch of the world; `film/crew.ts` the things and lights it brings.

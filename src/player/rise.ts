@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { aim } from './carol-hands';
 import { bendLimb } from './limb';
+import { bodyBones } from './skeleton';
 import { tip } from './tip';
 
 /** Seconds she sits on the edge of the bed, and seconds she takes to get up. */
@@ -19,8 +20,7 @@ const { smoothstep, smootherstep, lerp } = THREE.MathUtils;
 export function createRiseClip(model: THREE.Object3D) {
   const bone = (part: string) => model.getObjectByName(part)!;
   const place = (part: string) => bone(part).getWorldPosition(new THREE.Vector3());
-  const bones: THREE.Object3D[] = [];
-  model.traverse((node) => (node as THREE.Bone).isBone && bones.push(node));
+  const bones = bodyBones(model);
   const rest = bones.map((node) => node.quaternion.clone());
   const hips = bone('Hips');
   const home = hips.position.clone();
