@@ -21,7 +21,7 @@ import { buildStore } from './store';
 import { buildLitter, buildYard, CABINET, PUMP_LAMP, PUMPS } from './yard';
 
 /** On the face of the man, as in his file. */
-const HIS_MOUTH: MouthPlace = { lips: 0.7535, front: 0.1175, half: 0.036, chin: 0.702 };
+const HIS_MOUTH: MouthPlace = { lips: 0.7535, front: 0.1175, half: 0.03, chin: 0.702 };
 
 export interface OldStation {
   /** Where one stands to talk across the counter. */

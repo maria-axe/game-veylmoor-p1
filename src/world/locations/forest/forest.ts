@@ -6,7 +6,7 @@ import { hearCreaks } from '../../../audio/indoor-sounds';
 import { muffle, WALLS, within, type Room } from '../../../audio/indoors';
 import { say } from '../../../audio/voice';
 import { talkAtStation } from '../../../story/conversation';
-import { saveCheckpoint } from '../../../core/save';
+import { isAskedFor, saveCheckpoint } from '../../../core/save';
 import { fade } from '../../../ui/hud';
 import type { Builder } from '../../shared/builder';
 import { Location } from '../../shared/location';
@@ -168,13 +168,14 @@ export class Forest extends Location {
     this.stage = 'road';
     if (from === 'road') return this.car.moveTo(-8, this.z, -Math.PI / 2, 0);
     // both of these are saved after the talk: it is not had again, and she keeps the key
-    this.hasSeenStation = this.hasTalked = this.hasStartedTalk = this.hasCommented = true;
+    const isToTalk = from === 'station' && isAskedFor('talk');
+    this.hasSeenStation = this.hasCommented = true;
+    this.hasTalked = this.hasStartedTalk = !isToTalk;
     if (from === 'station') {
-      this.station.settle();
+      if (!isToTalk) this.station.settle();
       return this.car.moveTo(-850, this.z - 9, -Math.PI / 2, 0);
     }
-    // while developing, ?start=cabin&parked skips the drive to the door
-    if (import.meta.env.DEV && new URLSearchParams(location.search).has('parked')) return this.car.moveTo(-1464, -1440, -Math.PI / 2, 0);
+    if (isAskedFor('parked')) return this.car.moveTo(-1464, -1440, -Math.PI / 2, 0);
     this.car.moveTo(ROAD_END + 12, this.z, -Math.PI / 2, 0);
   }
 
@@ -183,6 +184,11 @@ export class Forest extends Location {
   /** The colour of the fog, which the foot of the sky must match. */
   mist(color: THREE.Color) {
     this.sky.haze.copy(color);
+  }
+
+  /** Where one stands to talk to the man at the station. */
+  get till() {
+    return this.station.till;
   }
 
   isAt(viewer: THREE.Vector3) {

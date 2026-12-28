@@ -16,6 +16,8 @@ export interface MouthPlace {
 const FRONT = 0.1035;
 /** How much further in and up the teeth are than hers. */
 const INSIDE = new THREE.Vector3(0, 0.0022, -0.0075);
+/** How much higher the upper teeth are than hers, and further to the front the walls of the mouth, so that nothing shows through from the side. */
+const [HIDDEN, FORWARD] = [0.0016, 0.004];
 /** What of a face moves when it speaks, by the measures of Carol's: beyond this nothing does. */
 const MOVED = new THREE.Box3(new THREE.Vector3(-0.06, 1.382, 0.028), new THREE.Vector3(0.066, 1.493, 1));
 
@@ -90,7 +92,10 @@ export class OtherMouth {
     piece.updateMorphTargets();
     this.shapes = piece.morphTargetInfluences!;
 
-    const { mouth, jaw } = createMouth();
+    // where only their edges show, under a moustache, teeth as uneven as hers look like a saw
+    const { mouth, jaw, inside, teeth } = createMouth(0.3);
+    teeth[0].position.y += HIDDEN;
+    inside.position.z += FORWARD;
     this.jaw = jaw;
     this.rest = jaw.map((part) => part.position.clone());
     const head = model.getObjectByName('Head') as THREE.Bone;

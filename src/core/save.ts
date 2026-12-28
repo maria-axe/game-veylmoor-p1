@@ -16,6 +16,9 @@ export function loadCheckpoint(): Checkpoint | null {
   }
 }
 
+/** While developing, more may be asked for with ?start=: &parked, before the door of the cabin; &talk, at the till with the talk still to come. */
+export const isAskedFor = (what: 'parked' | 'talk') => import.meta.env.DEV && new URLSearchParams(location.search).has(what);
+
 /** Remembers the furthest she has been; never goes back. */
 export function saveCheckpoint(checkpoint: Checkpoint) {
   try {

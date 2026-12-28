@@ -74,8 +74,8 @@ export const DEEP = 0.021;
 /** And half its width. */
 export const WIDE = 0.026;
 
-/** The inside of her mouth: it is only seen once the lips part. */
-export function createMouth() {
+/** The inside of her mouth: it is only seen once the lips part. uneven: how much the teeth differ at their edges. */
+export function createMouth(uneven = 1) {
   const mouth = new THREE.Group();
   // red flesh by the lips and below, where the tongue lies, and dark towards the throat
   const bowl = new THREE.SphereGeometry(1, 28, 20);
@@ -97,7 +97,7 @@ export function createMouth() {
       const [x, y] = [at.getX(i), at.getY(i)];
       const tooth = Math.abs(Math.sin(((x + width / 2) / width) * Math.PI * 7));
       const isEdge = isUpper ? y < -height * 0.4 : y > height * 0.4;
-      at.setXYZ(i, x, isEdge ? y + (isUpper ? 1 : -1) * 0.0007 * (1 - tooth) : y, -26 * x * x - 0.0006 * (1 - tooth) ** 4);
+      at.setXYZ(i, x, isEdge ? y + (isUpper ? 1 : -1) * 0.0007 * uneven * (1 - tooth) : y, -26 * x * x - 0.0006 * (1 - tooth) ** 4);
     }
     arc.computeVertexNormals();
     return new THREE.Mesh(arc, enamel);

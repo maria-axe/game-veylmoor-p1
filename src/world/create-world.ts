@@ -12,7 +12,7 @@ import { LivingRoom } from './locations/apartment/living-room/living-room';
 import { Corridor } from './locations/building/corridor/corridor';
 import { AREA_OFFSETS, CABIN_Z, Elevator } from './locations/building/elevator/elevator';
 import type { Carol } from '../player/carol';
-import { saveCheckpoint, type Checkpoint } from '../core/save';
+import { isAskedFor, saveCheckpoint, type Checkpoint } from '../core/save';
 import { groundHeight, HILL } from './shared/ground';
 import { AVENUE } from './locations/outside/layout';
 import { Garage } from './locations/building/garage/garage';
@@ -176,10 +176,12 @@ export function createWorld(scene: THREE.Scene, world: RAPIER.World) {
       if (from === 'garage') return carol.teleport(4.2, streetZ + HALF - 2.45, Math.PI / 2);
       if (from === 'town') {
         const { from: west, to: east } = AVENUE.station;
-        car.park((west + east) / 2 - 6, streetZ - AVENUE.half - 1.5, -Math.PI / 2, 1);
+        car.park((west + east) / 2 - 6, streetZ - AVENUE.half - 1.5, -Math.PI / 2, isAskedFor('talk') ? 0.3 : 1);
       } else forest.resume(from);
       // beside the driver's door first, so that the world about the car is the one drawn
       carol.teleport(car.position.x, car.position.z, Math.PI / 2);
+      if (isAskedFor('talk') && from === 'town') return carol.teleport(street.station.till.x - 0.35, street.station.till.z, -Math.PI / 2);
+      if (isAskedFor('talk') && from === 'station') return carol.teleport(forest.till.x, forest.till.z + 0.35, 0);
       carol.sit(car.seatOfDriver);
     },
     walls: builder.walls,

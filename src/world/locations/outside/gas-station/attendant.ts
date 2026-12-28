@@ -230,21 +230,39 @@ function dress(model: THREE.Object3D, name: string) {
   bone('Head').attach(hat);
 }
 
-/** How far her jaw drops at the loudest of what she says, and how far her lips come forward with it, in radians. */
-const [JAW, LIPS] = [0.12, 0.1];
+const [AXIS, UP] = [new THREE.Vector3(0, 0, 1), new THREE.Vector3(0, 1, 0)];
+/** How far her jaw drops at the loudest of what she says, in radians, and how much narrower her mouth gets for an "o", in shares of itself. */
+const [JAW, NARROW] = [0.1, 0.16];
 
 /** Moves her mouth with her voice, by the bones of her face. */
 function createSpeech(model: THREE.Object3D) {
-  const [jaw, upper, lower] = ['MJaw', 'MUpperLip', 'MBottomLip'].map((name) => model.getObjectByName(`Bip01_${name}`)!);
+  const bone = (name: string) => model.getObjectByName(`Bip01_${name}`)!;
+  const jaw = bone('MJaw');
+  const sides = ['LMouthCorner', 'RMouthCorner', 'LUpperlip', 'RUpperlip', 'LMouthBottom', 'RMouthBottom'].map(bone);
+  // always from how they were: the clip does not put them back in every frame, and what was added to them would add up
+  const shut = jaw.quaternion.clone();
+  const apart = sides.map((side) => side.position.z);
+
+  // it is dark in there, whatever light falls on her face
+  const throat = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12).scale(0.021, 0.014, 0.012), new THREE.MeshBasicMaterial({ color: 0x1e0908 }));
+  model.updateMatrixWorld(true);
+  const [left, right] = ['LMouthCorner', 'RMouthCorner'].map((name) => bone(name).getWorldPosition(new THREE.Vector3()));
+  throat.position.addVectors(left, right).multiplyScalar(0.5);
+  const across = left.sub(right).normalize();
+  throat.quaternion.setFromUnitVectors(new THREE.Vector3(1, 0, 0), across);
+  throat.position.addScaledVector(across.cross(UP).normalize(), -0.021).addScaledVector(UP, -0.006);
+  throat.updateMatrixWorld();
+  bone('Head').attach(throat);
+
   const now = { talk: 0, round: 0 };
+  const drop = new THREE.Quaternion();
   let time = 0;
   /** Call after the clip has set her bones. */
   return (dt: number) => {
     time += dt;
     speak(now, attendantVoice(), time, dt);
-    jaw.rotateZ(JAW * now.talk * (1 - 0.35 * now.round));
-    lower.rotateZ(LIPS * now.round);
-    upper.rotateZ(-LIPS * now.round);
+    jaw.quaternion.copy(shut).multiply(drop.setFromAxisAngle(AXIS, JAW * now.talk * (1 - 0.35 * now.round)));
+    sides.forEach((side, i) => (side.position.z = apart[i] * (1 - NARROW * now.round)));
   };
 }
 
