@@ -53,7 +53,7 @@ menus and action prompts.
       audio/                   film-sounds, sound-effects, voice
       ui/                      hud, loading-screen, floor-panel, performance-meter, keep-awake (the screen stays lit, but not while paused)
         menu/                  intro, blood, panels, settings-panel, pause-menu, return (back from the game to the menu)
-        styles/                base, hud, intro, menu, planks (buttons), title, panels, loading (load order matters)
+        styles/                base, hud, intro, menu, planks (buttons), title, panels, loading, turn-phone (load order matters)
       story/                   lines.json, song.json (the words of the song on the menu and when they are sung)
 
 ## Classes

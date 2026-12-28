@@ -1,0 +1,6 @@
+/* only on a phone held upright: the film and the game are framed for a wide picture */
+#turn-phone { display: none; position: fixed; z-index: 11; left: 50%; top: calc(env(safe-area-inset-top) + 150px); transform: translateX(-50%); margin: 0; align-items: center; gap: 12px; padding: 9px 16px; white-space: nowrap; pointer-events: none; font-size: 14px; letter-spacing: 0.04em; color: #ddd6cc; background: #000a; border-radius: 6px; text-shadow: 0 1px 2px #000; }
+#turn-phone i { flex: none; width: 10px; height: 18px; border: 1.5px solid #ddd6cc; border-radius: 3px; animation: turn-phone 3s ease-in-out infinite; }
+@keyframes turn-phone { 0%, 25% { transform: none; } 55%, 85% { transform: rotate(90deg); } 100% { transform: none; } }
+@media (pointer: coarse) and (orientation: portrait) { #turn-phone { display: flex; } }
+@media (prefers-reduced-motion: reduce) { #turn-phone i { animation: none; transform: rotate(90deg); } }
