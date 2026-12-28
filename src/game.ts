@@ -10,6 +10,7 @@ import { createGameFrame } from './core/game-loop';
 import { createOpening } from './film/opening';
 import { Input } from './input/input';
 import { Carol } from './player/carol';
+import { followTalk } from './story/conversation';
 import { openFilmScreen } from './ui/film-screen';
 import { interactButton, showGadgetHint, showObjective, showPrompt, showViewHint, touchControls } from './ui/hud';
 import { LoadingScreen } from './ui/loading-screen';
@@ -98,6 +99,7 @@ export async function createGame() {
       opening.update(timer.getDelta());
       return draw(carol.position, opening.exposure, opening.render);
     }
+    followTalk(carol.position);
     showObjective(level.objective(carol.position));
     gameFrame(dt);
   });

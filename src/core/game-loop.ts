@@ -8,6 +8,7 @@ import { listenFrom } from '../audio/street-sounds';
 import type { Carol } from '../player/carol';
 import { type Gadget, type Interactable, pickTarget, type Sees } from './interaction';
 import { isTouchDevice } from './settings';
+import { talking } from './talking';
 
 /** What the loop needs from the world. */
 export interface Level {
@@ -64,7 +65,7 @@ export function createGameFrame({ draw, world, level, carol, input, camera, inte
     for (const item of level.interactables) item.aim?.(camera, carol.position);
     // seated, the other seats are out of the question, but what is at hand is not
     const items = level.interactables.filter((item) => !item.isVehicle && !(carol.isSitting && item.seat));
-    target = carol.isBusy ? undefined : pickTarget(items, carol.position, view, target, sees);
+    target = carol.isBusy || talking.isChoosing ? undefined : pickTarget(items, carol.position, view, target, sees);
     // the car has its own key: in her seat it is the way out, on foot the way in
     const car = carol.door ?? (carol.isSitting || carol.isBusy ? undefined : level.interactables.find((item) => item.isVehicle && item.prompt() !== null && carol.position.distanceTo(item.position) < CAR_REACH));
     let isPressed = input.takeInteract();

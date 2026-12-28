@@ -1,7 +1,7 @@
 import { penOf } from '../../../../core/pen';
 import * as THREE from 'three';
 import { say } from '../../../../audio/voice';
-import { hold } from '../../../../core/hold';
+import { talking } from '../../../../core/talking';
 import type { Interactable } from '../../../../core/interaction';
 import { talkInTown } from '../../../../story/conversation';
 import { showSubtitle } from '../../../../ui/hud';
@@ -171,12 +171,14 @@ export function buildShop(builder: Builder, z: number, site: Site, look: Materia
     };
     const till: Interactable = {
       position: new THREE.Vector3(middle + tillX - 0.6, 1.2, z + tillAt),
-      prompt: () => (!hold.isTalking && total() > 0 ? `Pagar ${money(total())}` : null),
+      prompt: () => (!talking.isOn && total() > 0 ? `Pagar ${money(total())}` : null),
       use: () => {
         // the first time she pays for petrol, the two of them talk before the card goes through
         if (petrol() > 0 && !hasTalked) {
-          hasTalked = true;
-          return talkInTown(pay);
+          return talkInTown(till.position, () => {
+            hasTalked = true;
+            pay();
+          });
         }
         const isForPetrol = petrol() > 0;
         pay();

@@ -83,7 +83,8 @@ then do the pumps out there give it. She arrives with a little over half a tank.
 
 ## The talk at the town station (added 2026-12-25)
 
-Replies are picked with the mouse or a tap, at both stations. In town the talk happens the first time she pays
+Replies are picked with the mouse, a tap or their number, at both stations. She can walk about all through the talk
+(changed 2026-12-28): away from the counter it waits for her, and if she drives off it is had again from the start. In town the talk happens the first time she pays
 for petrol, before the card goes through; the woman is kind and mentions the Last Stop.
 
 | File | Who | English | Subtitle |

@@ -1,4 +1,4 @@
-import { hold } from '../core/hold';
+import { talking } from '../core/talking';
 
 /** What the story needs to know to tell what comes next. */
 export interface Progress {
@@ -44,7 +44,7 @@ function aboutCabin({ firewood: { carried, laid, needed, isLit, hasEntered }, th
 /** The next thing to do, for whoever missed what Carol said. */
 export function objective(progress: Progress) {
   const { isInCar, fuelMissing, isCarAtPump } = progress;
-  if (hold.isTalking) return 'Escolha o que responder';
+  if (talking.isOn) return talking.isLeft ? 'Volte ao balcão para terminar a conversa' : 'Escolha o que responder';
   if (progress.isAtCabin) {
     if (progress.isPastTurn) return 'Volte: a cabana fica na estrada de terra';
     if (isInCar) {

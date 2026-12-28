@@ -7,6 +7,7 @@ import { muffle, WALLS, within, type Room } from '../../../audio/indoors';
 import { say } from '../../../audio/voice';
 import { talkAtStation } from '../../../story/conversation';
 import { isAskedFor, saveCheckpoint } from '../../../core/save';
+import { talking } from '../../../core/talking';
 import { fade } from '../../../ui/hud';
 import type { Builder } from '../../shared/builder';
 import { Location } from '../../shared/location';
@@ -71,7 +72,6 @@ export class Forest extends Location {
   private cabin: ReturnType<typeof buildCabin>;
   /** True once the two have had their talk. */
   hasTalked = false;
-  private hasStartedTalk = false;
 
   /** How the pumps out here stand. */
   get pumps() {
@@ -170,7 +170,7 @@ export class Forest extends Location {
     // both of these are saved after the talk: it is not had again, and she keeps the key
     const isToTalk = from === 'station' && isAskedFor('talk');
     this.hasSeenStation = this.hasCommented = true;
-    this.hasTalked = this.hasStartedTalk = !isToTalk;
+    this.hasTalked = !isToTalk;
     if (from === 'station') {
       if (!isToTalk) this.station.settle();
       return this.car.moveTo(-850, this.z - 9, -Math.PI / 2, 0);
@@ -437,10 +437,9 @@ export class Forest extends Location {
     const station = buildOldStation(this.builder, this.group, (LOT.from + LOT.to) / 2, this.z);
     this.interactables.push({
       position: station.till,
-      prompt: () => (this.hasStartedTalk ? null : 'Falar com o atendente'),
+      prompt: () => (this.hasTalked || talking.isOn ? null : 'Falar com o atendente'),
       use: () => {
-        this.hasStartedTalk = true;
-        talkAtStation(() => {
+        talkAtStation(station.till, () => {
           this.hasTalked = true;
           station.settle();
           saveCheckpoint('station');

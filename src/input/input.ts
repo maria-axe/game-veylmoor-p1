@@ -1,5 +1,5 @@
-import { hold } from '../core/hold';
 import { settings } from '../core/settings';
+import { lockPointer } from './pointer';
 import { Stick } from './stick';
 
 /** How fast the right stick, pushed fully, turns the view: as many pixels of the mouse in a second. */
@@ -60,9 +60,7 @@ export class Input {
     });
     canvas.addEventListener('click', (e) => {
       if ((e as PointerEvent).pointerType === 'touch') return;
-      // raw mouse, without the system's acceleration; not every system allows it
-      const locking: Promise<void> | undefined = canvas.requestPointerLock({ unadjustedMovement: true });
-      locking?.catch(() => canvas.requestPointerLock());
+      lockPointer(canvas);
     });
     interact.addEventListener('pointerdown', () => (this.interactPressed = true));
 
@@ -88,7 +86,6 @@ export class Input {
 
   /** x: right, y: forward. Length at most 1. */
   move(): { x: number; y: number } {
-    if (hold.isTalking) return { x: 0, y: 0 };
     const held = (...codes: string[]) => Number(codes.some((code) => this.keys.has(code)));
     let x = held('KeyD', 'ArrowRight') - held('KeyA', 'ArrowLeft');
     let y = held('KeyW', 'ArrowUp') - held('KeyS', 'ArrowDown');
@@ -111,7 +108,7 @@ export class Input {
   takeJump() {
     const pressed = this.jumpPressed;
     this.jumpPressed = false;
-    return pressed && !hold.isTalking;
+    return pressed;
   }
 
   /** C: the other way of seeing her in the car. */
@@ -125,7 +122,7 @@ export class Input {
   takeGadget() {
     const pressed = this.gadgetPressed;
     this.gadgetPressed = false;
-    return pressed && !hold.isTalking;
+    return pressed;
   }
 
   /** dt: the stick turns the view for as long as it is pushed, the mouse and the finger only as far as they went. */
@@ -144,12 +141,12 @@ export class Input {
   takeVehicle() {
     const pressed = this.vehiclePressed;
     this.vehiclePressed = false;
-    return pressed && !hold.isTalking;
+    return pressed;
   }
 
   takeInteract() {
     const pressed = this.interactPressed;
     this.interactPressed = false;
-    return pressed && !hold.isTalking;
+    return pressed;
   }
 }

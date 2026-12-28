@@ -30,10 +30,12 @@
   #prompt { left: auto; right: calc(var(--side) + var(--stick) + 12px); bottom: calc(var(--foot) + var(--stick) + 33px); transform: none; font-size: 13px; }
   #prompt kbd, #view-hint, #gadget-hint { display: none; }
   #subtitle { left: 26%; right: 26%; bottom: var(--foot); font-size: clamp(13px, 1.9vw, 16px); line-height: 1.3; }
-  /* while she chooses what to say there is nowhere to walk */
-  #choices:not([hidden]) ~ :is(.stick, #jump, #interact, #prompt, #gadget) { display: none; }
+  /* between the sticks: she can walk while she chooses */
+  #choices { width: min(560px, calc(100% - 2 * (var(--side) + var(--stick) + 18px))); bottom: var(--foot); }
+  #choices kbd { display: none; }
 }
 /* upright there is no room between the sticks: the words go above them */
 @media (pointer: coarse) and (orientation: portrait) {
   #subtitle { left: 6%; right: 6%; bottom: calc(var(--foot) + var(--stick) + 84px); font-size: 14px; }
+  #choices { width: 92%; bottom: calc(var(--foot) + var(--stick) + 84px); }
 }
