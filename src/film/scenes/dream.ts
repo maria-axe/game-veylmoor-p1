@@ -96,7 +96,7 @@ export function createDream({ stage, actor, props, light, dread }: Crew): Scene 
       [23.2, () => actor.express('doubt', 0.7)],
       [23.9, () => (heart = playSound('heart', { volume: 0.5, isLoop: true, rise: 3 }))],
       [25.5, () => say('whoIsIt')],
-      [30, () => say('call')],
+      [30, () => say('callAgain')],
       // cold light on what comes round the frame
       [30.4, () => light(1, from(1.1, 2.0, 0.2), 0x9db4e6, 2.6, 3.2)],
       [30.5, () => actor.walk([[door.x + 1.12, door.z]], 0.42)],

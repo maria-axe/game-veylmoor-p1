@@ -28,5 +28,5 @@ asset, credited or not, are in the `LICENSES.md` files under `public/`.
 ## To disclose where a store asks about AI
 
 - The man's 3D model (Grab3D, CC0) is AI-assisted; Carol's walk and run come from the same source.
-- The voices are synthetic (Chatterbox Turbo). The grandmother's follows a reader of LibriTTS-R (CC BY 4.0).
+- The voices are synthetic (Chatterbox Turbo). The grandmother's (Qwen3-TTS, Chatterbox VC) follows "I own you" by carmsie (Freesound, CC0).
 - The song of the intro and the menu, voice included, is generated (ACE-Step 1.5); its words are the game's own.

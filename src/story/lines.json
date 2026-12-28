@@ -1,10 +1,11 @@
 {
-  "call": { "speaker": "Grandmother", "audio": "audio/grandmother-call.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
+  "call": { "speaker": "Grandmother", "audio": "audio/grandmother-calls.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
+  "callAgain": { "speaker": "Grandmother", "audio": "audio/grandmother-calls-again.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.4 },
   "someone": { "speaker": "Carol", "mood": "worry", "isAloud": true, "audio": "audio/someone_there.wav", "en": "Hello?... Is someone there?", "pt": "Tem alguém aí?", "seconds": 2.4 },
   "whoIsIt": { "speaker": "Carol", "mood": "worry", "isAloud": true, "audio": "audio/who_is_it.wav", "en": "Who is it?... Who's there?", "pt": "Quem é?... Quem está aí?", "seconds": 2.6 },
   "nightmare": { "speaker": "Carol", "mood": "worry", "audio": "audio/nightmare.wav", "en": "Okay... it was just a nightmare. God, I need a glass of water.", "pt": "Ah... foi só um pesadelo. Meu Deus, preciso de um copo d'água.", "seconds": 5.6 },
   "silly": { "speaker": "Carol", "mood": "smile", "audio": "audio/silly.wav", "en": "Stop being silly, Carol. That's what you get for watching horror movies before bed.", "pt": "Para de ser boba, Carol. É isso que dá ficar assistindo filme de terror antes de dormir.", "seconds": 5.3 },
-  "callTv": { "speaker": "Grandmother", "audio": "audio/grandmother-call-tv.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
+  "callTv": { "speaker": "Grandmother", "audio": "audio/grandmother-calls-tv.wav", "en": "Carol...", "pt": "Carol...", "seconds": 2.2 },
   "needGas": { "speaker": "Carol", "mood": "worry", "audio": "audio/need_gas.wav", "en": "I'm running low on gas. I should fill up before I leave town. There's a station on the avenue.", "pt": "Estou com pouco combustível. Preciso abastecer antes de sair da cidade. Tem um posto na avenida.", "seconds": 7.2 },
   "station": { "speaker": "Carol", "audio": "audio/station.wav", "en": "There it is. I'd better go inside, and pay first.", "pt": "Ali está. Melhor entrar e pagar primeiro.", "seconds": 4.0 },
   "tankFull": { "speaker": "Carol", "mood": "smile", "audio": "audio/tank_full.wav", "en": "All set. Now... let's get on the road.", "pt": "Pronto. Agora... vamos pegar a estrada.", "seconds": 3.6 },
