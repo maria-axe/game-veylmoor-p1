@@ -13,6 +13,8 @@ const BLOOD = NAME + 7 * BETWEEN_LETTERS + FALL * 0.8;
 const BUTTONS = BLOOD + 2;
 /** Where the loop of the house takes over from the last picture of the film. */
 const HOUSE_FROM = 1.5;
+/** How long the rest waits for the film at most, in seconds. */
+const PATIENCE = 4;
 /** What is heard on the menu once the song is over: the woods at night, and how loud. */
 const NIGHT = [
   ['audio/forest/wind.wav', 0.5],
@@ -56,7 +58,6 @@ export function createIntro() {
   // phones get smaller pictures, which are quicker to arrive
   const size = isTouchDevice() ? '-phone' : '';
   film.src = `video/intro${size}.mp4`;
-  house.src = `video/house${size}.mp4`;
   house.addEventListener('loadedmetadata', () => (house.currentTime = HOUSE_FROM), { once: true });
 
   /** What leads to the menu, and the words of the song: all of it can be skipped. */
@@ -66,8 +67,25 @@ export function createIntro() {
   let hasArrived = false;
   /** When it was skipped, or 0. */
   let skipped = 0;
+  /** When the first screen was left: the touch that did it does not skip the film as well. */
+  let begunAt = 0;
+  /** When the first picture was seen, had the film never had to wait since. */
+  let shownAt = 0;
+  /** Since when the film has been waiting for more of itself, or 0. */
+  let heldAt = 0;
   let hasStarted!: () => void;
   const started = new Promise<void>((done) => (hasStarted = done));
+  let isCleared!: () => void;
+  const cleared = new Promise<void>((done) => (isCleared = done));
+  /** The film comes first; all the rest is kept from slowing it down until this. */
+  const clear = () => {
+    if (!house.src) house.src = `video/house${size}.mp4`;
+    isCleared();
+  };
+  film.addEventListener('canplay', clear, { once: true });
+  film.addEventListener('error', clear, { once: true });
+  // some phones fetch nothing of a film before a touch
+  setTimeout(clear, PATIENCE * 1000);
   let hasRested!: () => void;
   const rested = new Promise<void>((done) => (hasRested = done));
 
@@ -92,8 +110,8 @@ export function createIntro() {
       ...letters.map((letter, i) => fall(letter, NAME + i * BETWEEN_LETTERS, i % 2 ? 1 : -1)),
       ...[...nav.children].map((button, i) => appear(button as HTMLElement, BUTTONS + i * 0.14, 0.8)),
     ];
-    const began = performance.now();
-    blood.run(() => (skipped ? performance.now() - skipped : performance.now() - began - BLOOD * 1000) / 1000).then(hasRested);
+    shownAt = performance.now();
+    blood.run(() => (skipped ? performance.now() - skipped : (heldAt || performance.now()) - shownAt - BLOOD * 1000) / 1000).then(hasRested);
     // the menu can be used as soon as its buttons are there, while the blood still runs
     arrival.at(-1)!.finished.then(arrive, () => {});
   }
@@ -109,6 +127,23 @@ export function createIntro() {
     music.play().catch(() => {});
   }
 
+  /** The film has run out of pictures, on a slow line: the song, its words and the name wait with it. */
+  function hold() {
+    if (skipped || heldAt || !arrival.length || film.ended) return;
+    heldAt = performance.now();
+    music.pause();
+    for (const animation of [...arrival, ...words]) if (animation.playState === 'running') animation.pause();
+  }
+
+  function goOn() {
+    if (!heldAt) return;
+    shownAt += performance.now() - heldAt;
+    heldAt = 0;
+    if (skipped) return;
+    if (!music.ended) music.play().catch(() => {});
+    for (const animation of [...arrival, ...words]) if (animation.playState === 'paused') animation.play();
+  }
+
   /** The menu may be used. */
   function arrive() {
     if (hasArrived) return;
@@ -120,7 +155,9 @@ export function createIntro() {
   }
 
   function skip() {
-    if (film.currentTime < 0.5) return;
+    if (performance.now() - begunAt < 500) return;
+    if (!arrival.length) writeName();
+    clear();
     arrival.forEach((animation) => animation.finish());
     skipped = performance.now();
     film.pause();
@@ -180,13 +217,20 @@ export function createIntro() {
     if (hasBegun) return;
     hasBegun = true;
     begin.hidden = true;
-    writeName();
-    sing();
-    // without the film the menu still comes, over black
-    await film.play().catch(() => {});
-    screen.classList.add('playing');
+    begunAt = performance.now();
     addEventListener('keydown', skip);
     screen.addEventListener('click', skip);
+    screen.classList.add('playing');
+    // heard for a moment, so that phones let it be heard later: it waits for the film, as its words and the name do
+    music.play().catch(() => {});
+    music.pause();
+    // without the film the menu still comes, over black
+    await film.play().catch(() => {});
+    if (!skipped) {
+      music.currentTime = 0;
+      writeName();
+      sing();
+    }
     // lets the first picture out before the page is held up
     setTimeout(hasStarted, 400);
   }
@@ -195,11 +239,14 @@ export function createIntro() {
   begin.firstElementChild!.textContent = touches ? 'Tap to begin' : 'Click to begin';
   find('#skip').textContent = touches ? 'Tap to skip' : 'Click to skip';
   updateSettings();
+  film.addEventListener('waiting', hold);
+  film.addEventListener('playing', goOn);
   film.addEventListener('ended', showHouse);
   music.addEventListener('ended', () => hearNight(4));
   // the click goes on to the page, which fills the screen with it (main.ts)
   begin.addEventListener('click', play);
   if (isSkipped) {
+    clear();
     begin.hidden = true;
     showHouse();
     arrive();
@@ -218,6 +265,8 @@ export function createIntro() {
   return {
     /** Resolves once the film is running, or was skipped: from then on the page may be held up. */
     started,
+    /** Resolves once the film has enough to begin with, or was skipped: from then on other things may be fetched. */
+    cleared,
     /** Resolves once the name has done bleeding and only the house still moves. */
     rested,
     updateSettings,

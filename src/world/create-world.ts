@@ -146,8 +146,6 @@ export async function createWorld(scene: THREE.Scene, world: RAPIER.World) {
   // far down the avenue the fog has long swallowed her building and all in it
   const leaveOutFarOff = leftOut(scene, street.parts, (box) => box.min.x > -8.5 && box.min.z <= streetZ + 15);
 
-  let pictures: Promise<void> | undefined;
-
   const rehearse = async (renderer: THREE.WebGLRenderer) => {
     const eye = seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -222,21 +220,16 @@ export async function createWorld(scene: THREE.Scene, world: RAPIER.World) {
     /** Resolves when all the furniture has arrived. */
     ready,
 
-    /** Sends the pictures to the graphics card, one at a time: light enough to go on behind the film of the intro. */
-    async sendPictures(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
+    /** Gets pictures and shaders ready, side by side, and draws all there is once, little by little: light enough to go on behind the film of the intro. */
+    async prepare(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
       await ready;
-      await (pictures ??= uploadTextures(renderer, scene, isHurried));
-    },
-
-    /** Draws everything a little at a time behind the menu, so that there is less to wait for later, until isHurried says the player is waiting. */
-    async warmUp(renderer: THREE.WebGLRenderer, isHurried: () => boolean) {
-      await ready;
-      await (pictures ??= uploadTextures(renderer, scene, isHurried));
-      await compileShaders(renderer, scene, isHurried);
+      await Promise.all([uploadTextures(renderer, scene, isHurried), compileShaders(renderer, scene, isHurried)]);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       await drawByParts(renderer, scene, seeEverything(new THREE.PerspectiveCamera(80, 1, 0.1, 200)), isHurried);
-      if (!isHurried()) await rehearse(renderer);
     },
+
+    /** Draws it all as it will be, behind the menu, so that there is less to wait for later. */
+    warmUp: rehearse,
 
     /** Draws everything and each mirror just before the game shows, so nothing stutters the first time. Needed even after warmUp: the driver keeps some of its work for then. */
     async rehearse(renderer: THREE.WebGLRenderer) {

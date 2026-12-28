@@ -42,8 +42,18 @@ export function carolMood(): Expression | null {
 }
 
 const players = new Map<LineId, HTMLAudioElement>(
-  Object.entries(lines).map(([id, line]) => [id as LineId, new Audio(line.audio)]),
+  Object.entries(lines).map(([id, line]) => {
+    const player = new Audio();
+    player.preload = 'none';
+    player.src = line.audio;
+    return [id as LineId, player];
+  }),
 );
+
+/** Has every line sent for, once nothing more urgent is on its way. */
+export function fetchVoices() {
+  for (const player of players.values()) player.preload = 'auto';
+}
 
 /** Phones only allow audio after a touch: call on the start click. */
 export function unlockAudio() {

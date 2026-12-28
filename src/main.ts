@@ -1,6 +1,6 @@
 import { unlockSoundEffects } from './audio/sound-effects';
 import { unlockStreetSounds } from './audio/street-sounds';
-import { unlockAudio } from './audio/voice';
+import { fetchVoices, unlockAudio } from './audio/voice';
 import { clearSave, loadCheckpoint, type Checkpoint } from './core/save';
 import { enterFullScreen } from './ui/full-screen';
 import { createIntro } from './ui/menu/intro';
@@ -16,8 +16,9 @@ const goOn = document.querySelector<HTMLButtonElement>('#continue')!;
 const start = document.querySelector<HTMLButtonElement>('#start')!;
 const saved = loadCheckpoint();
 
-// the code arrives while the first screen waits for a touch; the world is built behind the intro
-const code = import('./game');
+// the code follows the start of the film; the world is built behind the intro
+const code = intro.cleared.then(() => import('./game'));
+
 const game = intro.started.then(async () => (await code).createGame());
 game.then(
   () => {
@@ -27,10 +28,13 @@ game.then(
   },
   (error) => console.error('Could not build the game', error),
 );
-// whatever the graphics card is given holds up the pictures of the film, on a first visit for many seconds: it gets only pictures, one at a time, until the menu has come to rest
+// behind the film the graphics card gets everything a little at a time; to draw it all in one go would hold the film up, and waits until the menu has come to rest
 game
-  .then(async ({ sendPictures, warmUp }) => {
-    await Promise.all([sendPictures(), intro.rested]);
+  .then(async ({ prepare, warmUp }) => {
+    await prepare();
+    // needed last of all
+    fetchVoices();
+    await intro.rested;
     await warmUp();
   })
   .catch((error) => console.error('Could not prepare the game', error));

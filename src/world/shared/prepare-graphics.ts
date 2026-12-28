@@ -38,6 +38,23 @@ class Part extends THREE.Object3D {
   override traverseVisible() {}
 }
 
+/** Seconds between one shader and the next, in which the film shows some pictures. */
+const REST = 0.05;
+
+/**
+ * Waits for the shaders after the first so many. Graphics cards that compile on the side are only asked now and then whether
+ * they have done: to wait for all they were given (breathe) would stop the film for as long.
+ */
+async function compiled(renderer: THREE.WebGLRenderer, from: number) {
+  const context = renderer.getContext();
+  if (!context.getExtension('KHR_parallel_shader_compile')) return void (await breathe(renderer));
+  const fresh = renderer.info.programs!.slice(from) as unknown as { isReady(): boolean }[];
+  const start = performance.now();
+  context.flush();
+  while (!fresh.every((program) => program.isReady()) && performance.now() - start < 3000) await wait(8);
+  await wait(REST * 1000);
+}
+
 /**
  * Has the shaders compiled without drawing, material by material, each finished before the next is asked for: all at
  * once they keep the graphics card from anything else for up to half a minute. Once isHurried says so the rest goes in one go,
@@ -57,7 +74,7 @@ export async function compileShaders(renderer: THREE.WebGLRenderer, scene: THREE
     if (isHurried()) return void (await renderer.compileAsync(scene, eye));
     const before = renderer.info.programs!.length;
     renderer.compile(new Part(things), eye, scene);
-    if (renderer.info.programs!.length > before) await breathe(renderer);
+    if (renderer.info.programs!.length > before) await compiled(renderer, before);
   }
 }
 

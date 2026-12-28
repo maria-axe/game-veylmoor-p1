@@ -59,14 +59,15 @@ export async function createGame() {
   let warmed: Promise<void> | undefined;
   /** The player has left the menu and waits. */
   let isHurried = false;
-  /** Gets pictures and shaders ready and draws all there is once, by parts that hold the page up for a moment each; asked for again, it goes on with the same. */
-  const warmUp = () => (warmed ??= Promise.all([level.ready, carol.ready]).then(() => {
+  let prepared: Promise<void> | undefined;
+  /** Pictures, shaders and a first drawing by parts: what is light enough to go on behind the film of the intro. */
+  const prepare = () => (prepared ??= Promise.all([level.ready, carol.ready]).then(() => {
+    // before the shaders, which are others with it
     surroundings?.adopt();
-    return level.warmUp(renderer, () => isHurried);
+    return level.prepare(renderer, () => isHurried);
   }));
-  /** The part of it that is light enough to go on behind the film of the intro. */
-  const sendPictures = () => Promise.all([level.ready, carol.ready]).then(() => level.sendPictures(renderer, () => isHurried));
-
+  /** Draws it all as it will be, which holds the page up for longer: behind the menu, unless the player is already waiting. */
+  const warmUp = () => (warmed ??= prepare().then(() => (isHurried ? undefined : level.warmUp(renderer))));
   /** Loads and enters the game: from the beginning, or from where a saved one stopped. onEnter: the first picture is about to be seen. */
   async function play(from: Checkpoint | null, onEnter: () => void) {
     isHurried = true;
@@ -112,5 +113,5 @@ export async function createGame() {
     gameFrame(dt);
   });
 
-  return { play, sendPictures, warmUp };
+  return { play, prepare, warmUp };
 }

@@ -15,9 +15,12 @@ The first click fills the screen, that of the intro too.
   The recording may cost what the game may not: whole trees on the far shore, a moon that throws real shadows, shafts of its light, twice the size.
 - `ui/menu/blood.ts` works the blood out drop by drop and lights it; it stops after 14 s. The loading screen and the pause have the same.
 - The buttons are old planks with blood on them (`textures/menu`, `styles/planks.css`), painted beforehand with the same light.
-- The graphics card needs half a minute on a first visit (nothing kept yet) to get shaders ready and see everything once, and holds up the film
-  meanwhile: measure with empty caches. So all of it (`compileShaders`, `drawByParts`) but the pictures, which go one at a time (`uploadTextures`), begins only when
-  the menu has come to rest; a player who does not wait has the rest of it behind the loading screen.
+- The graphics card needs half a minute to get everything ready. That goes on behind the film, a little at a time (`prepare`): pictures and shaders side by side,
+  then a first drawing by parts. It costs the film about one picture in seven, in short hitches, and saves 10 to 13 s after "New game" (the user's choice, 2026-12-28).
+  Only the drawing in one go (`warmUp`), which holds the page up for seconds, waits until the menu has come to rest. A player who does not wait has the rest of it behind the loading screen.
+  Measure with empty caches and on a second visit: the driver leaves other work for the first drawing.
+- On a first visit the film is fetched before anything else: the game's code, the house and the spoken lines follow once it can play (`cleared`),
+  or after 4 s. The song, its words and the name wait for its first picture, and whenever it runs out of them; it can be skipped before it has arrived.
 - The world is built one place at a time (`createWorld`), with the page let in between: a skip is answered within about a second and a half.
   Whatever is asked for each plant (`isLake`) must be cheap: it once held the page up for eight seconds.
 - The northern lights are only in the recording, not in the game.
